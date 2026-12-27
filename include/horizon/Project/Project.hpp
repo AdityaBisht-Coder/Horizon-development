@@ -18,7 +18,9 @@ namespace horizon
     {
         std::string name = "UntitledProject";
         std::string version = "0.1.0";
-        std::string engineVersion = "0.30.0";
+        std::string engineVersion = "0.31.0";
+        // Project-relative asset registry path (v0.31+).
+        std::string assetRegistryFile = "asset_registry.hreg";
         std::string startupScene = "scenes/main.hscene";
         std::string assetsDir = "assets";
         std::string scenesDir = "scenes";
@@ -55,5 +57,6 @@ namespace horizon
             const ProjectConfig& config,
             const std::string& relativeOrAbsolute
         );
+        static std::filesystem::path getAssetRegistryPath(const ProjectConfig& config);
     };
 }

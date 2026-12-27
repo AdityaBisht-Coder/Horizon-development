@@ -64,6 +64,7 @@ namespace horizon
         file << "ASSETS_DIR " << std::quoted(config.assetsDir) << "\n";
         file << "SCENES_DIR " << std::quoted(config.scenesDir) << "\n";
         file << "SCRIPTS_DIR " << std::quoted(config.scriptsDir) << "\n";
+        file << "ASSET_REGISTRY " << std::quoted(config.assetRegistryFile) << "\n";
         file << "SCRIPT_ASSEMBLY " << std::quoted(config.scriptAssembly) << "\n";
         file << "WINDOW " << config.windowWidth << " " << config.windowHeight << "\n";
         file << "QUALITY " << qualityToString(config.defaultQuality) << "\n";
@@ -115,6 +116,7 @@ namespace horizon
             else if (token == "ASSETS_DIR") file >> std::quoted(cfg.assetsDir);
             else if (token == "SCENES_DIR") file >> std::quoted(cfg.scenesDir);
             else if (token == "SCRIPTS_DIR") file >> std::quoted(cfg.scriptsDir);
+            else if (token == "ASSET_REGISTRY") file >> std::quoted(cfg.assetRegistryFile);
             else if (token == "SCRIPT_ASSEMBLY") file >> std::quoted(cfg.scriptAssembly);
             else if (token == "WINDOW") file >> cfg.windowWidth >> cfg.windowHeight;
             else if (token == "QUALITY")
@@ -221,6 +223,9 @@ namespace horizon
         {
             return false;
         }
+        AssetRegistry registry;
+        registry.scanDirectory(root, cfg.assetsDir);
+        registry.save(getAssetRegistryPath(cfg));
 
         outConfig = std::move(cfg);
         return true;
@@ -260,5 +265,10 @@ namespace horizon
         const std::filesystem::path p(relativeOrAbsolute);
         if (p.is_absolute()) return p;
         return config.projectRoot / p;
+    }
+
+    std::filesystem::path ProjectManager::getAssetRegistryPath(const ProjectConfig& config)
+    {
+        return resolvePath(config, config.assetRegistryFile.empty() ? "asset_registry.hreg" : config.assetRegistryFile);
     }
 }

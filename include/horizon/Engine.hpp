@@ -26,6 +26,22 @@ namespace horizon
         std::string scenePath;
     };
 
+    enum class EngineInitStage
+    {
+        Uninitialized = 0,
+        WindowReady,
+        GladReady,
+        InputReady,
+        AudioReady,
+        ScriptingReady,
+        ImGuiContextReady,
+        ImGuiGlfwReady,
+        ImGuiGl3Ready,
+        RendererReady,
+        ViewportFboReady,
+        FullyInitialized
+    };
+
     class Engine
     {
     public:
@@ -46,6 +62,7 @@ namespace horizon
         void shutdown();
 
         bool isRunning() const;
+        EngineInitStage getInitStage() const noexcept;
 
         Profiler& getProfiler() noexcept;
         const Profiler& getProfiler() const noexcept;
@@ -67,14 +84,13 @@ namespace horizon
         Editor editor;
         Profiler profiler;
 
+        EngineInitStage initStage = EngineInitStage::Uninitialized;
         bool standaloneMode = false;
-        bool running;
-        bool initialized;
-        bool imguiInitialized;
+        bool running = false;
         bool vsyncSetting = true;
         bool exitRequested = false;
 
-        bool previousTabPressed;
+        bool previousTabPressed = false;
         bool previousF5Pressed = false;
         bool previousSavePressed = false;
         bool previousUndoPressed = false;

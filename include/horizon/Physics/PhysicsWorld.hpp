@@ -3,6 +3,7 @@
 #include "horizon/Core/Math.hpp"
 #include "horizon/Scene/World.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -23,6 +24,16 @@ namespace horizon
         float distance = 0.0f;
         Vec3 point;
         Vec3 normal;
+    };
+
+    struct PhysicsStats
+    {
+        std::size_t totalBodies = 0;
+        std::size_t broadphaseCandidatePairs = 0;
+        std::size_t narrowphaseTests = 0;
+        std::size_t collisionsDetected = 0;
+        std::size_t allPairsBaseline = 0;
+        double stepTimeMs = 0.0;
     };
 
     class PhysicsWorld
@@ -58,14 +69,24 @@ namespace horizon
         void setFixedTimeStep(float dt) noexcept;
         float getFixedTimeStep() const noexcept;
 
+        void setBroadphaseCellSize(float cellSize) noexcept;
+        float getBroadphaseCellSize() const noexcept;
+
+        void setProfilingEnabled(bool enabled) noexcept;
+        bool isProfilingEnabled() const noexcept;
+        const PhysicsStats& getLastStats() const noexcept;
+
         const std::vector<CollisionEvent>& getLastEvents() const noexcept;
         bool hadTriggerOverlap(std::uint64_t idA, std::uint64_t idB) const noexcept;
 
     private:
         Vec3 gravity = Vec3(0.0f, -14.0f, 0.0f);
         float fixedTimeStep = 1.0f / 60.0f;
+        float broadphaseCellSize = 4.0f;
         float accumulator = 0.0f;
         int maxSubSteps = 4;
+        bool profilingEnabled = true;
+        PhysicsStats lastStats{};
 
         std::vector<CollisionEvent> lastEvents;
     };

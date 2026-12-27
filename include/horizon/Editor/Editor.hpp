@@ -3,9 +3,11 @@
 #include "horizon/Assets/AssetManager.hpp"
 #include "horizon/Audio/AudioEngine.hpp"
 #include "horizon/Camera.hpp"
+#include "horizon/Core/Math.hpp"
 #include "horizon/Core/Profiler.hpp"
 #include "horizon/Editor/EditorHistory.hpp"
 #include "horizon/Game/PlayableGame.hpp"
+#include "horizon/Physics/PhysicsWorld.hpp"
 #include "horizon/Project/BuildPipeline.hpp"
 #include "horizon/Project/Project.hpp"
 #include "horizon/Renderer.hpp"
@@ -31,6 +33,7 @@ namespace horizon
         Renderer& renderer;
         Camera& camera;
         Profiler& profiler;
+        PhysicsWorld& physics;
         AudioEngine& audio;
         PlayableGame& game;
         ScriptEngine& scripts;
@@ -65,9 +68,18 @@ namespace horizon
         void triggerDuplicate(World& world);
         void triggerDelete(World& world);
 
+        bool hasUnsavedChanges() const noexcept { return sceneDirty; }
+        void requestExitWithGuard();
+        void reportLoadFailure(const std::string& title, const std::string& detail);
+        void setLoadedScenePath(const std::filesystem::path& path);
+
         GizmoRenderState getGizmoState() const noexcept;
         void getViewportTargetSize(int& outW, int& outH) const noexcept;
         bool isViewportHovered() const noexcept { return viewportHovered; }
+
+        // Exposed cleanly for headless unit testing of editor undo/redo & dirty state!
+        EditorHistory& getHistory() noexcept { return history; }
+        void setDirtyForTest(bool dirty) noexcept { sceneDirty = dirty; }
 
     private:
         void createPrimitiveObject(World& world, AssetManager& assets, MeshType type, const std::string& baseName);
@@ -75,14 +87,15 @@ namespace horizon
         void createEmptyObject(World& world);
 
         void refreshSceneList();
-        bool saveCurrentScene(World& world, bool saveAs);
-        bool loadScene(const std::filesystem::path& path, World& world);
+        bool saveCurrentScene(World& world, bool saveAs, const ProjectConfig* project = nullptr);
+        bool loadScene(const std::filesystem::path& path, World& world, AssetManager* assets = nullptr, const ProjectConfig* project = nullptr);
         void performPendingAction(EditorContext& ctx);
 
         void renderMenuBar(EditorContext& ctx);
         void renderToolbar(EditorContext& ctx);
         void renderHierarchySidebar(EditorContext& ctx, float y, float h);
         void renderViewportPanel(EditorContext& ctx, float x, float y, float w, float h);
+        void handleViewportGizmoDrag(EditorContext& ctx, float imgMinX, float imgMinY, float imgW, float imgH);
         void renderInspectorSidebar(EditorContext& ctx, float x, float y, float w, float h);
         void renderBottomDrawer(EditorContext& ctx, float x, float y, float w, float h);
         void renderStatusBar(EditorContext& ctx, float h);
@@ -97,6 +110,7 @@ namespace horizon
         void renderUnsavedPopup(EditorContext& ctx);
         void renderAboutPopup();
         void renderNewProjectPopup(EditorContext& ctx);
+        void renderLoadErrorPopup(EditorContext& ctx);
         void renderPlayModeHud(EditorContext& ctx);
 
         bool isSelected(std::uint64_t id) const;
@@ -104,7 +118,7 @@ namespace horizon
         void toggleSelection(std::uint64_t id);
         void clearSelection();
 
-        void pushUndoSnapshot(const World& world);
+        void pushUndoSnapshot(const World& world, const std::string& label = {});
         void markDirty(const std::string& message);
 
         enum class PendingSceneAction
@@ -112,7 +126,9 @@ namespace horizon
             None,
             NewScene,
             LoadScene,
-            LoadDemoScene
+            LoadDemoScene,
+            NewProject,
+            ExitApp
         };
 
         std::uint64_t selectedObjectId = 0;
@@ -131,7 +147,7 @@ namespace horizon
         // Workspace layout state (persisted to editor_layout.ini).
         float leftWidth = 270.0f;
         float rightWidth = 320.0f;
-        float bottomHeight = 205.0f;
+        float bottomHeight = 210.0f;
         int activeBottomTab = 0;
         bool showLeftPanel = true;
         bool showRightPanel = true;
@@ -139,15 +155,26 @@ namespace horizon
         bool gameViewMode = false;
         bool layoutLoaded = false;
 
+        // Interactive 3D Gizmo drag state.
         GizmoMode gizmoMode = GizmoMode::Move;
         GizmoSpace gizmoSpace = GizmoSpace::Global;
         bool snapEnabled = false;
         float gridSnap = 0.5f;
         float angleSnap = 15.0f;
+        bool gizmoDragging = false;
+        int gizmoActiveAxis = -1; // 0=X, 1=Y, 2=Z
+        float gizmoDragStartMouseX = 0.0f;
+        float gizmoDragStartMouseY = 0.0f;
+        Vec3 gizmoStartPos;
+        Vec3 gizmoStartRot;
+        Vec3 gizmoStartScale;
 
         int viewportWidth = 640;
         int viewportHeight = 400;
         bool viewportHovered = false;
+
+        // Active Inspector edit transaction tracking (prevents pre/post snapshot bugs).
+        bool inspectorEditChanged = false;
 
         char sceneName[128] = "Untitled";
         char hierarchyFilter[64] = "";
@@ -173,9 +200,12 @@ namespace horizon
         ExportReport lastExportReport;
         bool hasExportReport = false;
 
+        bool showLoadErrorPopup = false;
+        std::string loadErrorTitle;
+        std::string loadErrorDetail;
+
         bool sceneStorageInitialized = false;
         bool sceneDirty = false;
-        bool pendingTransformUndo = false;
         bool showUnsavedChangesPopup = false;
         bool showAboutPopup = false;
         bool showNewProjectPopup = false;

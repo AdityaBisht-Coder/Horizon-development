@@ -8,6 +8,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 namespace horizon
@@ -41,6 +42,26 @@ namespace horizon
             return static_cast<std::int32_t>(rdU32(p));
         }
 
+        constexpr int kMaxTextureDim = 8192;
+        constexpr std::uint64_t kMaxDecodedBytes = 128ull * 1024ull * 1024ull;
+
+        bool validateDimensions(int w, int h, std::string* err)
+        {
+            if (w <= 0 || h <= 0 || w > kMaxTextureDim || h > kMaxTextureDim)
+            {
+                if (err) *err = "Invalid texture dimensions (must be 1.." + std::to_string(kMaxTextureDim) + ").";
+                return false;
+            }
+            const std::uint64_t decoded =
+                static_cast<std::uint64_t>(w) * static_cast<std::uint64_t>(h) * 4ull;
+            if (decoded > kMaxDecodedBytes)
+            {
+                if (err) *err = "Texture exceeds maximum decoded memory limit (128 MB).";
+                return false;
+            }
+            return true;
+        }
+
         std::shared_ptr<TextureData> decodeBmp(
             const std::vector<std::uint8_t>& buf,
             const std::string& name,
@@ -53,21 +74,43 @@ namespace horizon
                 return nullptr;
             }
             const std::uint32_t pixelOffset = rdU32(buf.data() + 10);
+            const std::uint32_t dibSize = rdU32(buf.data() + 14);
             const std::int32_t w = rdI32(buf.data() + 18);
             const std::int32_t hRaw = rdI32(buf.data() + 22);
             const std::uint16_t bpp = rdU16(buf.data() + 28);
             const std::uint32_t comp = rdU32(buf.data() + 30);
 
-            if (w <= 0 || hRaw == 0 || (bpp != 24 && bpp != 32) || (comp != 0 && comp != 3))
+            if (dibSize < 40 || pixelOffset < 54 || pixelOffset >= buf.size())
             {
-                if (err) *err = "Unsupported BMP format (requires uncompressed 24/32-bit).";
+                if (err) *err = "Malformed BMP header offset or DIB size.";
                 return nullptr;
             }
-            const bool topDown = (hRaw < 0);
+            if (hRaw == 0 || hRaw == std::numeric_limits<std::int32_t>::min())
+            {
+                if (err) *err = "Invalid BMP height.";
+                return nullptr;
+            }
             const int h = std::abs(hRaw);
-            const int bytesPerPx = bpp / 8;
-            const std::size_t rowStride = ((static_cast<std::size_t>(w) * bytesPerPx) + 3u) & ~3u;
-            if (pixelOffset + rowStride * static_cast<std::size_t>(h) > buf.size())
+            if (!validateDimensions(w, h, err))
+            {
+                return nullptr;
+            }
+            if ((bpp != 24 && bpp != 32) || (comp != 0 && comp != 3))
+            {
+                if (err) *err = "Unsupported BMP format (requires uncompressed or BI_BITFIELDS 24/32-bit).";
+                return nullptr;
+            }
+            if (comp == 3 && (bpp != 32 || dibSize < 52 || buf.size() < 66))
+            {
+                if (err) *err = "Malformed BMP BI_BITFIELDS header.";
+                return nullptr;
+            }
+
+            const bool topDown = (hRaw < 0);
+            const std::uint64_t bytesPerPx = static_cast<std::uint64_t>(bpp / 8);
+            const std::uint64_t rowStride = ((static_cast<std::uint64_t>(w) * bytesPerPx) + 3ull) & ~3ull;
+            const std::uint64_t totalSrcBytes = rowStride * static_cast<std::uint64_t>(h);
+            if (totalSrcBytes > static_cast<std::uint64_t>(buf.size()) - pixelOffset)
             {
                 if (err) *err = "Truncated BMP pixel data.";
                 return nullptr;
@@ -82,7 +125,7 @@ namespace horizon
             for (int y = 0; y < h; ++y)
             {
                 const int srcY = topDown ? y : (h - 1 - y);
-                const std::uint8_t* srcRow = buf.data() + pixelOffset + static_cast<std::size_t>(srcY) * rowStride;
+                const std::uint8_t* srcRow = buf.data() + pixelOffset + static_cast<std::size_t>(srcY) * static_cast<std::size_t>(rowStride);
                 std::uint8_t* dstRow = tex->pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(w) * 4u;
                 for (int x = 0; x < w; ++x)
                 {
@@ -112,22 +155,33 @@ namespace horizon
             const int h = rdU16(buf.data() + 14);
             const int bpp = buf[16];
             const std::uint8_t desc = buf[17];
+            const bool rightOrigin = (desc & 0x10) != 0;
             const bool topOrigin = (desc & 0x20) != 0;
 
-            if (w <= 0 || h <= 0 || (bpp != 24 && bpp != 32) || (imageType != 2 && imageType != 10))
+            if (!validateDimensions(w, h, err))
+            {
+                return nullptr;
+            }
+            if ((bpp != 24 && bpp != 32) || (imageType != 2 && imageType != 10))
             {
                 if (err) *err = "Unsupported TGA format (requires 24/32-bit uncompressed or RLE).";
                 return nullptr;
             }
 
-            const int bytesPerPx = bpp / 8;
+            const std::size_t bytesPerPx = static_cast<std::size_t>(bpp / 8);
             const std::size_t pixelCount = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
-            std::vector<std::uint8_t> raw(pixelCount * 4u, 255);
             std::size_t pos = 18u + idLen;
+            if (pos >= buf.size())
+            {
+                if (err) *err = "Truncated TGA image header.";
+                return nullptr;
+            }
 
+            std::vector<std::uint8_t> raw(pixelCount * 4u, 255);
             if (imageType == 2)
             {
-                if (pos + pixelCount * bytesPerPx > buf.size())
+                const std::uint64_t need = static_cast<std::uint64_t>(pixelCount) * bytesPerPx;
+                if (need > static_cast<std::uint64_t>(buf.size() - pos))
                 {
                     if (err) *err = "Truncated TGA pixel data.";
                     return nullptr;
@@ -144,17 +198,31 @@ namespace horizon
             else
             {
                 std::size_t written = 0;
-                while (written < pixelCount && pos < buf.size())
+                while (written < pixelCount)
                 {
+                    if (pos >= buf.size())
+                    {
+                        if (err) *err = "Incomplete TGA RLE stream.";
+                        return nullptr;
+                    }
                     const std::uint8_t header = buf[pos++];
                     const std::size_t count = (header & 0x7Fu) + 1u;
+                    if (written + count > pixelCount)
+                    {
+                        if (err) *err = "Malformed TGA RLE packet exceeds image bounds.";
+                        return nullptr;
+                    }
                     if (header & 0x80u)
                     {
-                        if (pos + bytesPerPx > buf.size()) break;
+                        if (bytesPerPx > buf.size() - pos)
+                        {
+                            if (err) *err = "Truncated TGA RLE packet.";
+                            return nullptr;
+                        }
                         const std::uint8_t b = buf[pos], g = buf[pos + 1], r = buf[pos + 2];
                         const std::uint8_t a = (bpp == 32) ? buf[pos + 3] : 255;
                         pos += bytesPerPx;
-                        for (std::size_t k = 0; k < count && written < pixelCount; ++k, ++written)
+                        for (std::size_t k = 0; k < count; ++k, ++written)
                         {
                             raw[written * 4 + 0] = r;
                             raw[written * 4 + 1] = g;
@@ -164,9 +232,13 @@ namespace horizon
                     }
                     else
                     {
-                        for (std::size_t k = 0; k < count && written < pixelCount; ++k, ++written)
+                        if (count * bytesPerPx > buf.size() - pos)
                         {
-                            if (pos + bytesPerPx > buf.size()) break;
+                            if (err) *err = "Truncated TGA raw RLE packet.";
+                            return nullptr;
+                        }
+                        for (std::size_t k = 0; k < count; ++k, ++written)
+                        {
                             raw[written * 4 + 0] = buf[pos + 2];
                             raw[written * 4 + 1] = buf[pos + 1];
                             raw[written * 4 + 2] = buf[pos + 0];
@@ -185,11 +257,16 @@ namespace horizon
             for (int y = 0; y < h; ++y)
             {
                 const int srcY = topOrigin ? y : (h - 1 - y);
-                std::memcpy(
-                    tex->pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(w) * 4u,
-                    raw.data() + static_cast<std::size_t>(srcY) * static_cast<std::size_t>(w) * 4u,
-                    static_cast<std::size_t>(w) * 4u
-                );
+                for (int x = 0; x < w; ++x)
+                {
+                    const int srcX = rightOrigin ? (w - 1 - x) : x;
+                    const std::size_t sIdx = (static_cast<std::size_t>(srcY) * static_cast<std::size_t>(w) + static_cast<std::size_t>(srcX)) * 4u;
+                    const std::size_t dIdx = (static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 4u;
+                    tex->pixels[dIdx + 0] = raw[sIdx + 0];
+                    tex->pixels[dIdx + 1] = raw[sIdx + 1];
+                    tex->pixels[dIdx + 2] = raw[sIdx + 2];
+                    tex->pixels[dIdx + 3] = raw[sIdx + 3];
+                }
             }
             return tex;
         }
@@ -220,14 +297,15 @@ namespace horizon
             const int w = std::atoi(nextToken().c_str());
             const int h = std::atoi(nextToken().c_str());
             const int maxVal = std::atoi(nextToken().c_str());
-            if (w <= 0 || h <= 0 || maxVal != 255 || pos >= buf.size())
+            if (!validateDimensions(w, h, err) || maxVal != 255 || pos >= buf.size())
             {
-                if (err) *err = "Invalid PPM header.";
+                if (err && err->empty()) *err = "Invalid PPM header.";
                 return nullptr;
             }
             ++pos; // single whitespace separator
             const std::size_t count = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
-            if (pos + count * 3u > buf.size())
+            const std::uint64_t need = static_cast<std::uint64_t>(count) * 3ull;
+            if (need > static_cast<std::uint64_t>(buf.size() - pos))
             {
                 if (err) *err = "Truncated PPM data.";
                 return nullptr;
@@ -457,6 +535,7 @@ namespace horizon
         }
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glBindTexture(GL_TEXTURE_2D, 0);
+        uploadedGeneration = data.generation;
         return true;
     }
 
@@ -473,5 +552,6 @@ namespace horizon
             glDeleteTextures(1, &textureId);
             textureId = 0;
         }
+        uploadedGeneration = 0;
     }
 }

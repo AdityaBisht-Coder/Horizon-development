@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace horizon
@@ -37,6 +38,11 @@ namespace horizon
         bool removeObject(const std::string& name);
         bool removeObject(std::uint64_t id);
 
+        bool isEntityAlive(std::uint64_t id) const noexcept;
+        bool wasEntityDestroyed(std::uint64_t id) const noexcept;
+        std::uint64_t getRevision() const noexcept;
+        void markModified() noexcept;
+
         GameObject* findObjectById(std::uint64_t id);
         const GameObject* findObjectById(std::uint64_t id) const;
 
@@ -67,7 +73,9 @@ namespace horizon
 
     private:
         std::vector<std::unique_ptr<GameObject>> objects;
+        std::unordered_set<std::uint64_t> destroyedIds;
         SceneLightingSettings lightingSettings;
         std::uint64_t nextObjectId = 1;
+        std::uint64_t revision = 1;
     };
 }

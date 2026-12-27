@@ -223,4 +223,12 @@ namespace horizon
             char* outUtf8, std::int32_t bufferSize
         ) = nullptr;
     };
+
+    // Compile-time C-ABI layout guards matching managed/Horizon.Runtime/ScriptHost.cs.
+    static_assert(sizeof(ScriptVec3) == 12, "ScriptVec3 must be 12 tightly packed bytes.");
+    static_assert(sizeof(ScriptFieldInfo) == 68, "ScriptFieldInfo must be 64-byte UTF-8 name + int32 type.");
+    static_assert(alignof(ScriptVec3) == 4, "ScriptVec3 alignment must be 4.");
+    static_assert(sizeof(std::uint64_t) == 8, "Entity handles must be 64-bit.");
+    static_assert(sizeof(std::uint8_t) == 1, "ABI booleans must be 1 byte.");
+    static_assert(sizeof(HorizonNativeApi::abiVersion) == 4, "ABI version must be uint32.");
 }

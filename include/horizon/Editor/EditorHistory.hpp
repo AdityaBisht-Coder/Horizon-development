@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace horizon
@@ -11,70 +12,46 @@ namespace horizon
     class EditorHistory
     {
     public:
-        explicit EditorHistory(std::size_t maxSnapshots = 32)
-            : limit(maxSnapshots > 0 ? maxSnapshots : 16)
-        {
-        }
+        explicit EditorHistory(std::size_t maxSnapshots = 48);
 
-        void pushSnapshot(const World& world)
-        {
-            auto snapshot = std::make_unique<World>();
-            world.cloneInto(*snapshot);
-            undoStack.push_back(std::move(snapshot));
-            if (undoStack.size() > limit)
-            {
-                undoStack.erase(undoStack.begin());
-            }
-            redoStack.clear();
-        }
+        // Immediate single-step snapshot (captured BEFORE mutating world).
+        void pushSnapshot(const World& world, const std::string& label = {});
 
-        bool canUndo() const noexcept { return !undoStack.empty(); }
-        bool canRedo() const noexcept { return !redoStack.empty(); }
+        // Multi-frame edit transaction API (used by sliders, text edits, gizmo drags).
+        // Captures pre-edit state once when editing begins; commits exactly ONE undo
+        // entry when editing ends so drags never spam full-world snapshots.
+        void beginTransaction(const World& world, const std::string& label = {});
+        bool commitTransaction(bool changed);
+        void cancelTransaction();
+        bool isTransactionActive() const noexcept;
+        const std::string& getTransactionLabel() const noexcept;
 
-        bool undo(World& world)
-        {
-            if (undoStack.empty())
-            {
-                return false;
-            }
-            auto current = std::make_unique<World>();
-            world.cloneInto(*current);
-            redoStack.push_back(std::move(current));
+        bool canUndo() const noexcept;
+        bool canRedo() const noexcept;
 
-            std::unique_ptr<World> previous = std::move(undoStack.back());
-            undoStack.pop_back();
-            world.swap(*previous);
-            return true;
-        }
+        bool undo(World& world);
+        bool redo(World& world);
 
-        bool redo(World& world)
-        {
-            if (redoStack.empty())
-            {
-                return false;
-            }
-            auto current = std::make_unique<World>();
-            world.cloneInto(*current);
-            undoStack.push_back(std::move(current));
+        void clear();
 
-            std::unique_ptr<World> next = std::move(redoStack.back());
-            redoStack.pop_back();
-            world.swap(*next);
-            return true;
-        }
-
-        void clear()
-        {
-            undoStack.clear();
-            redoStack.clear();
-        }
-
-        std::size_t getUndoCount() const noexcept { return undoStack.size(); }
-        std::size_t getRedoCount() const noexcept { return redoStack.size(); }
+        std::size_t getUndoCount() const noexcept;
+        std::size_t getRedoCount() const noexcept;
+        std::string getLastUndoLabel() const;
+        std::string getLastRedoLabel() const;
 
     private:
+        struct Entry
+        {
+            std::string label;
+            std::unique_ptr<World> snapshot;
+        };
+
         std::size_t limit;
-        std::vector<std::unique_ptr<World>> undoStack;
-        std::vector<std::unique_ptr<World>> redoStack;
+        std::vector<Entry> undoStack;
+        std::vector<Entry> redoStack;
+
+        bool transactionActive = false;
+        std::string pendingLabel;
+        std::unique_ptr<World> pendingSnapshot;
     };
 }

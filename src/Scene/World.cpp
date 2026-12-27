@@ -9,57 +9,54 @@ namespace horizon
 {
     GameObject& World::createObject(const std::string& name)
     {
-        if (nextObjectId == 0 ||
-            nextObjectId == std::numeric_limits<std::uint64_t>::max())
+        while (nextObjectId == 0 ||
+               destroyedIds.count(nextObjectId) > 0 ||
+               findObjectById(nextObjectId) != nullptr)
         {
-            throw std::overflow_error(
-                "World: GameObject ID limit reached."
-            );
+            if (nextObjectId >= std::numeric_limits<std::uint64_t>::max() - 1)
+            {
+                throw std::overflow_error("World: GameObject ID limit reached.");
+            }
+            ++nextObjectId;
         }
-
         return createObject(name, nextObjectId);
     }
 
-    GameObject& World::createObject(
-        const std::string& name,
-        std::uint64_t id
-    )
+    GameObject& World::createObject(const std::string& name, std::uint64_t id)
     {
-        if (id == 0 ||
-            id == std::numeric_limits<std::uint64_t>::max())
+        if (id == 0 || id == std::numeric_limits<std::uint64_t>::max())
         {
-            throw std::invalid_argument(
-                "World: Invalid GameObject ID."
-            );
+            throw std::invalid_argument("World: Invalid GameObject ID.");
         }
 
         for (const auto& object : objects)
         {
             if (object && object->getId() == id)
             {
-                throw std::invalid_argument(
-                    "World: Duplicate GameObject ID."
-                );
+                throw std::invalid_argument("World: Duplicate GameObject ID.");
             }
         }
+
+        // Explicit creation with an ID (e.g., scene load or undo restore) removes it from retired set.
+        destroyedIds.erase(id);
 
         auto object = std::make_unique<GameObject>(name, id);
         GameObject& reference = *object;
         objects.push_back(std::move(object));
         nextObjectId = std::max(nextObjectId, id + 1);
+        ++revision;
         return reference;
     }
 
     bool World::removeObject(const std::string& name)
     {
-        for (auto iterator = objects.begin();
-             iterator != objects.end();
-             ++iterator)
+        for (auto iterator = objects.begin(); iterator != objects.end(); ++iterator)
         {
             if (*iterator && (*iterator)->getName() == name)
             {
                 const std::uint64_t removedId = (*iterator)->getId();
                 objects.erase(iterator);
+                destroyedIds.insert(removedId);
                 for (auto& child : objects)
                 {
                     if (child && child->getParentId() == removedId)
@@ -67,6 +64,7 @@ namespace horizon
                         child->setParentId(0);
                     }
                 }
+                ++revision;
                 return true;
             }
         }
@@ -75,13 +73,12 @@ namespace horizon
 
     bool World::removeObject(std::uint64_t id)
     {
-        for (auto iterator = objects.begin();
-             iterator != objects.end();
-             ++iterator)
+        for (auto iterator = objects.begin(); iterator != objects.end(); ++iterator)
         {
             if (*iterator && (*iterator)->getId() == id)
             {
                 objects.erase(iterator);
+                destroyedIds.insert(id);
                 for (auto& child : objects)
                 {
                     if (child && child->getParentId() == id)
@@ -89,10 +86,35 @@ namespace horizon
                         child->setParentId(0);
                     }
                 }
+                ++revision;
                 return true;
             }
         }
         return false;
+    }
+
+    bool World::isEntityAlive(std::uint64_t id) const noexcept
+    {
+        if (id == 0 || destroyedIds.count(id) > 0)
+        {
+            return false;
+        }
+        return findObjectById(id) != nullptr;
+    }
+
+    bool World::wasEntityDestroyed(std::uint64_t id) const noexcept
+    {
+        return id != 0 && destroyedIds.count(id) > 0;
+    }
+
+    std::uint64_t World::getRevision() const noexcept
+    {
+        return revision;
+    }
+
+    void World::markModified() noexcept
+    {
+        ++revision;
     }
 
     GameObject* World::findObjectById(std::uint64_t id)
@@ -171,7 +193,6 @@ namespace horizon
             return nullptr;
         }
 
-        // Copy fields before mutating the objects vector.
         const std::string newName = generateUniqueName(source->getName());
         const std::string tag = source->getTag();
         const bool visible = source->isVisible();
@@ -204,7 +225,7 @@ namespace horizon
             copy.getScripts().push_back(std::move(cloned));
         }
         copy.setMesh(mesh);
-
+        ++revision;
         return &copy;
     }
 
@@ -213,7 +234,6 @@ namespace horizon
         Mat4 result = object.getTransform().toMatrix();
         std::uint64_t currentParent = object.getParentId();
 
-        // Guard against any cyclic hierarchy.
         constexpr int kMaxDepth = 32;
         int depth = 0;
         while (currentParent != 0 && depth < kMaxDepth)
@@ -227,7 +247,6 @@ namespace horizon
             currentParent = parent->getParentId();
             ++depth;
         }
-
         return result;
     }
 
@@ -240,28 +259,31 @@ namespace horizon
     void World::clear()
     {
         objects.clear();
+        destroyedIds.clear();
         lightingSettings = SceneLightingSettings{};
         nextObjectId = 1;
+        ++revision;
     }
 
     void World::swap(World& other) noexcept
     {
         objects.swap(other.objects);
+        destroyedIds.swap(other.destroyedIds);
         std::swap(lightingSettings, other.lightingSettings);
         std::swap(nextObjectId, other.nextObjectId);
+        std::swap(revision, other.revision);
     }
 
     void World::cloneInto(World& target) const
     {
         World temp;
         temp.lightingSettings = lightingSettings;
+        temp.destroyedIds = destroyedIds;
+        temp.revision = revision;
 
         for (const auto& obj : objects)
         {
-            if (!obj)
-            {
-                continue;
-            }
+            if (!obj) continue;
             GameObject& copy = temp.createObject(obj->getName(), obj->getId());
             copy.setTag(obj->getTag());
             copy.setVisible(obj->isVisible());
@@ -283,32 +305,16 @@ namespace horizon
             copy.setMesh(obj->getMesh());
         }
 
+        // Preserve retired IDs and high-water mark so cloned/restored worlds never alias destroyed IDs.
+        temp.destroyedIds = destroyedIds;
         temp.nextObjectId = std::max(temp.nextObjectId, nextObjectId);
+        temp.revision = revision;
         target.swap(temp);
     }
 
-    const std::vector<std::unique_ptr<GameObject>>& World::getObjects() const
-    {
-        return objects;
-    }
-
-    std::size_t World::getObjectCount() const
-    {
-        return objects.size();
-    }
-
-    std::uint64_t World::getNextObjectId() const noexcept
-    {
-        return nextObjectId;
-    }
-
-    SceneLightingSettings& World::getLightingSettings() noexcept
-    {
-        return lightingSettings;
-    }
-
-    const SceneLightingSettings& World::getLightingSettings() const noexcept
-    {
-        return lightingSettings;
-    }
+    const std::vector<std::unique_ptr<GameObject>>& World::getObjects() const { return objects; }
+    std::size_t World::getObjectCount() const { return objects.size(); }
+    std::uint64_t World::getNextObjectId() const noexcept { return nextObjectId; }
+    SceneLightingSettings& World::getLightingSettings() noexcept { return lightingSettings; }
+    const SceneLightingSettings& World::getLightingSettings() const noexcept { return lightingSettings; }
 }

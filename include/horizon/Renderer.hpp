@@ -70,6 +70,8 @@ namespace horizon
         );
 
         void destroy();
+        void invalidateTexture(const std::string& name);
+        void clearTextureCache();
 
         GraphicsSettings& getGraphicsSettings() noexcept;
         const GraphicsSettings& getGraphicsSettings() const noexcept;
@@ -92,7 +94,7 @@ namespace horizon
         MeshGPU& getOrUploadMesh(const std::shared_ptr<Mesh>& mesh);
         unsigned int resolveTextureId(const std::string& name, const AssetManager* assets, bool isNormalMap);
 
-        void renderShadowPass(const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix);
+        void renderShadowPass(const Camera& camera, const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix);
         void renderSkybox(const Mat4& view, const Mat4& projection, const Vec3& dirLightDir, bool hasDirLight);
         void renderGizmoOverlay(const World& world, const Mat4& viewProjection, const GizmoRenderState& gizmo);
 
@@ -107,6 +109,8 @@ namespace horizon
         std::unique_ptr<GpuTexture> defaultWhiteTex;
         std::unique_ptr<GpuTexture> defaultNormalTex;
         std::unordered_map<std::string, std::unique_ptr<GpuTexture>> textureCache;
+        std::uint64_t lastTextureCacheVersion = 0;
+        bool warnedPointLightCap = false;
 
         unsigned int gridVAO = 0, gridVBO = 0;
         int gridVertexCount = 0;

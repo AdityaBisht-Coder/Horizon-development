@@ -1,6 +1,9 @@
 #include "horizon/Scene/SceneSerializer.hpp"
 
+#include "horizon/Assets/AssetManager.hpp"
+#include "horizon/Assets/AssetRegistry.hpp"
 #include "horizon/Assets/ObjLoader.hpp"
+#include "horizon/Core/Logger.hpp"
 #include "horizon/Core/Version.hpp"
 #include "horizon/Scene/Mesh.hpp"
 
@@ -155,7 +158,8 @@ namespace horizon
     bool SceneSerializer::save(
         const World& world,
         const std::string& filepath,
-        std::string* errorMessage
+        std::string* errorMessage,
+        const std::filesystem::path& projectRoot
     )
     {
         const auto fail = [errorMessage](const std::string& message)
@@ -303,7 +307,17 @@ namespace horizon
             }
             else if (mesh->getType() == MeshType::CustomObj)
             {
-                file << "MESH obj " << std::quoted(mesh->getAssetPath()) << "\n";
+                std::string savedPath = mesh->getAssetPath();
+                if (!projectRoot.empty() && !savedPath.empty())
+                {
+                    std::filesystem::path resolved;
+                    std::string migrated;
+                    if (PathResolver::resolveInProject(projectRoot, savedPath, resolved, &migrated, nullptr))
+                    {
+                        savedPath = migrated;
+                    }
+                }
+                file << "MESH obj " << std::quoted(savedPath) << "\n";
             }
             else
             {
@@ -477,7 +491,9 @@ namespace horizon
     bool SceneSerializer::load(
         const std::string& filepath,
         World& world,
-        std::string* errorMessage
+        std::string* errorMessage,
+        const std::filesystem::path& projectRoot,
+        AssetManager* assets
     )
     {
         const auto fail = [errorMessage](const std::string& message)
@@ -779,13 +795,49 @@ namespace horizon
                         }
                         else
                         {
+                            std::string loadPath = objPath;
+                            std::string storedAssetPath = objPath;
+                            if (!projectRoot.empty())
+                            {
+                                std::filesystem::path resolved;
+                                std::string migrated;
+                                std::string pathErr;
+                                if (PathResolver::resolveInProject(projectRoot, objPath, resolved, &migrated, &pathErr))
+                                {
+                                    loadPath = resolved.string();
+                                    storedAssetPath = migrated;
+                                }
+                            }
+
                             std::string objErr;
-                            mesh = ObjLoader::loadFromFile(objPath, &objErr);
+                            if (assets != nullptr)
+                            {
+                                mesh = assets->loadObjMesh(storedAssetPath, &objErr);
+                            }
+                            else
+                            {
+                                mesh = ObjLoader::loadFromFile(loadPath, &objErr);
+                            }
+
                             if (!mesh)
                             {
-                                return fail("Failed to load OBJ mesh '" + objPath + "': " + objErr);
+                                // Keep scene load informative without crashing on missing asset.
+                                if (assets != nullptr)
+                                {
+                                    Logger::instance().error(
+                                        "Missing OBJ mesh '" + storedAssetPath + "': " + objErr
+                                    );
+                                    mesh.reset();
+                                }
+                                else
+                                {
+                                    return fail("Failed to load OBJ mesh '" + objPath + "': " + objErr);
+                                }
                             }
-                            objCache[objPath] = mesh;
+                            else
+                            {
+                                objCache[objPath] = mesh;
+                            }
                         }
                     }
                     else if (meshType != MeshType::None)

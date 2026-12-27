@@ -45,6 +45,8 @@ namespace horizon
     class ScriptCompiler
     {
     public:
+        static void setConfiguredCompilerPath(const std::filesystem::path& path);
+        static std::filesystem::path getConfiguredCompilerPath();
         static std::filesystem::path findCSharpCompiler();
         static DotNetSdkStatus detectDotNetEnvironment();
 

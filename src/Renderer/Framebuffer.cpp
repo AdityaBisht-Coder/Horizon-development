@@ -1,9 +1,23 @@
 #include "horizon/Renderer/Framebuffer.hpp"
 
+#include "horizon/Core/Logger.hpp"
+
 #include <glad/gl.h>
+
+#include <string>
 
 namespace horizon
 {
+    namespace
+    {
+        constexpr int kMaxFramebufferDim = 8192;
+
+        bool isValidDimension(int w, int h)
+        {
+            return w > 0 && h > 0 && w <= kMaxFramebufferDim && h <= kMaxFramebufferDim;
+        }
+    }
+
     Framebuffer::~Framebuffer()
     {
         destroy();
@@ -11,7 +25,14 @@ namespace horizon
 
     bool Framebuffer::createColorDepth(int w, int h)
     {
-        if (w <= 0 || h <= 0) return false;
+        if (!isValidDimension(w, h))
+        {
+            Logger::instance().error(
+                "Framebuffer: Invalid color-depth dimensions " +
+                std::to_string(w) + "x" + std::to_string(h)
+            );
+            return false;
+        }
         destroy();
 
         width = w;
@@ -19,6 +40,11 @@ namespace horizon
         depthOnly = false;
 
         glGenFramebuffers(1, &fbo);
+        if (fbo == 0)
+        {
+            Logger::instance().error("Framebuffer: glGenFramebuffers failed.");
+            return false;
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 
         glGenTextures(1, &colorTexture);
@@ -35,10 +61,14 @@ namespace horizon
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depthRbo);
 
-        const bool complete = (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+        const unsigned int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        if (!complete)
+        if (status != GL_FRAMEBUFFER_COMPLETE)
         {
+            Logger::instance().error(
+                "Framebuffer: Incomplete color-depth framebuffer (status=" +
+                std::to_string(status) + ")."
+            );
             destroy();
             return false;
         }
@@ -47,7 +77,14 @@ namespace horizon
 
     bool Framebuffer::createDepthOnly(int w, int h)
     {
-        if (w <= 0 || h <= 0) return false;
+        if (!isValidDimension(w, h))
+        {
+            Logger::instance().error(
+                "Framebuffer: Invalid depth-only dimensions " +
+                std::to_string(w) + "x" + std::to_string(h)
+            );
+            return false;
+        }
         destroy();
 
         width = w;
@@ -55,6 +92,11 @@ namespace horizon
         depthOnly = true;
 
         glGenFramebuffers(1, &fbo);
+        if (fbo == 0)
+        {
+            Logger::instance().error("Framebuffer: glGenFramebuffers failed for shadow map.");
+            return false;
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 
         glGenTextures(1, &depthTexture);
@@ -74,10 +116,14 @@ namespace horizon
         glDrawBuffer(GL_NONE);
         glReadBuffer(GL_NONE);
 
-        const bool complete = (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+        const unsigned int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        if (!complete)
+        if (status != GL_FRAMEBUFFER_COMPLETE)
         {
+            Logger::instance().error(
+                "Framebuffer: Incomplete depth framebuffer (status=" +
+                std::to_string(status) + ")."
+            );
             destroy();
             return false;
         }
@@ -86,7 +132,7 @@ namespace horizon
 
     bool Framebuffer::resize(int w, int h)
     {
-        if (w <= 0 || h <= 0) return false;
+        if (!isValidDimension(w, h)) return false;
         if (fbo != 0 && width == w && height == h) return true;
         return depthOnly ? createDepthOnly(w, h) : createColorDepth(w, h);
     }
@@ -103,6 +149,7 @@ namespace horizon
 
     void Framebuffer::bind() const
     {
+        if (fbo == 0) return;
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glViewport(0, 0, width, height);
     }

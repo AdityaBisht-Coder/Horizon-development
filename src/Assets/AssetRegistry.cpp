@@ -1,0 +1,549 @@
+#include "horizon/Assets/AssetRegistry.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <chrono>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
+
+namespace horizon
+{
+    namespace
+    {
+        std::string toLowerAscii(std::string s)
+        {
+            std::transform(s.begin(), s.end(), s.begin(),
+                [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            return s;
+        }
+
+        std::uint64_t fnv1aUpdate(std::uint64_t hash, const unsigned char* data, std::size_t len)
+        {
+            for (std::size_t i = 0; i < len; ++i)
+            {
+                hash ^= data[i];
+                hash *= 1099511628211ull;
+            }
+            return hash;
+        }
+
+        AssetType stringToAssetType(const std::string& s)
+        {
+            if (s == "model") return AssetType::Model;
+            if (s == "texture") return AssetType::Texture;
+            if (s == "audio") return AssetType::Audio;
+            if (s == "scene") return AssetType::Scene;
+            if (s == "prefab") return AssetType::Prefab;
+            if (s == "script") return AssetType::Script;
+            return AssetType::Unknown;
+        }
+    }
+
+    std::string assetTypeToString(AssetType type)
+    {
+        switch (type)
+        {
+        case AssetType::Model: return "model";
+        case AssetType::Texture: return "texture";
+        case AssetType::Audio: return "audio";
+        case AssetType::Scene: return "scene";
+        case AssetType::Prefab: return "prefab";
+        case AssetType::Script: return "script";
+        case AssetType::Unknown: break;
+        }
+        return "unknown";
+    }
+
+    AssetType assetTypeFromExtension(const std::filesystem::path& path)
+    {
+        const std::string ext = toLowerAscii(path.extension().string());
+        if (ext == ".obj") return AssetType::Model;
+        if (ext == ".bmp" || ext == ".tga" || ext == ".ppm") return AssetType::Texture;
+        if (ext == ".wav") return AssetType::Audio;
+        if (ext == ".hscene") return AssetType::Scene;
+        if (ext == ".hprefab") return AssetType::Prefab;
+        if (ext == ".cs" || ext == ".dll") return AssetType::Script;
+        return AssetType::Unknown;
+    }
+
+    // =============================================================
+    // PATH RESOLVER
+    // =============================================================
+
+    std::string PathResolver::normalizeSlashes(const std::filesystem::path& p)
+    {
+        std::string s = p.lexically_normal().generic_string();
+        if (s.rfind("./", 0) == 0)
+        {
+            s.erase(0, 2);
+        }
+        return s;
+    }
+
+    bool PathResolver::isInsideDirectory(
+        const std::filesystem::path& root,
+        const std::filesystem::path& candidate
+    )
+    {
+        if (root.empty()) return false;
+        std::error_code ec;
+        const std::filesystem::path normRoot = std::filesystem::weakly_canonical(root, ec);
+        if (ec) return false;
+        const std::filesystem::path normCand = std::filesystem::weakly_canonical(candidate, ec);
+        if (ec) return false;
+
+        auto rIt = normRoot.begin();
+        auto cIt = normCand.begin();
+        for (; rIt != normRoot.end(); ++rIt, ++cIt)
+        {
+            if (cIt == normCand.end()) return false;
+#ifdef _WIN32
+            if (toLowerAscii(rIt->string()) != toLowerAscii(cIt->string())) return false;
+#else
+            if (*rIt != *cIt) return false;
+#endif
+        }
+        return true;
+    }
+
+    std::string PathResolver::makeRelativeNormalized(
+        const std::filesystem::path& projectRoot,
+        const std::filesystem::path& fullPath
+    )
+    {
+        std::error_code ec;
+        const std::filesystem::path normRoot = std::filesystem::weakly_canonical(projectRoot, ec);
+        const std::filesystem::path normFull = std::filesystem::weakly_canonical(fullPath, ec);
+        if (ec)
+        {
+            return normalizeSlashes(fullPath);
+        }
+        const std::filesystem::path rel = normFull.lexically_relative(normRoot);
+        if (rel.empty())
+        {
+            return normalizeSlashes(fullPath);
+        }
+        return normalizeSlashes(rel);
+    }
+
+    bool PathResolver::resolveInProject(
+        const std::filesystem::path& projectRoot,
+        const std::string& inputPath,
+        std::filesystem::path& outResolved,
+        std::string* outMigratedRelative,
+        std::string* errorMessage
+    )
+    {
+        if (outMigratedRelative) outMigratedRelative->clear();
+        if (inputPath.empty())
+        {
+            if (errorMessage) *errorMessage = "Asset path is empty.";
+            return false;
+        }
+        if (projectRoot.empty())
+        {
+            if (errorMessage) *errorMessage = "Project root directory is empty.";
+            return false;
+        }
+
+        // Normalize Windows backslashes so cross-machine paths resolve identically.
+        std::string normalized = inputPath;
+        std::replace(normalized.begin(), normalized.end(), '\\', '/');
+        const std::filesystem::path candidate(normalized);
+
+        if (candidate.is_absolute())
+        {
+            if (!isInsideDirectory(projectRoot, candidate))
+            {
+                if (errorMessage) *errorMessage = "Asset path escapes project directory: " + inputPath;
+                return false;
+            }
+            outResolved = std::filesystem::weakly_canonical(candidate);
+            if (outMigratedRelative)
+            {
+                *outMigratedRelative = makeRelativeNormalized(projectRoot, outResolved);
+            }
+            if (errorMessage) errorMessage->clear();
+            return true;
+        }
+
+        // Reject explicit parent escapes quickly.
+        const std::filesystem::path combined = (projectRoot / candidate).lexically_normal();
+        if (!isInsideDirectory(projectRoot, combined))
+        {
+            if (errorMessage) *errorMessage = "Relative asset path escapes project root: " + inputPath;
+            return false;
+        }
+
+        std::error_code ec;
+        outResolved = std::filesystem::weakly_canonical(combined, ec);
+        if (ec)
+        {
+            outResolved = combined;
+        }
+        if (outMigratedRelative)
+        {
+            *outMigratedRelative = normalizeSlashes(candidate);
+        }
+        if (errorMessage) errorMessage->clear();
+        return true;
+    }
+
+    // =============================================================
+    // ASSET REGISTRY
+    // =============================================================
+
+    std::string AssetRegistry::generateGuid(const std::string& seedPath)
+    {
+        static std::atomic<std::uint64_t> counter{ 1 };
+        const std::uint64_t seq = counter.fetch_add(1, std::memory_order_relaxed);
+        const std::uint64_t now = static_cast<std::uint64_t>(
+            std::chrono::steady_clock::now().time_since_epoch().count()
+        );
+
+        std::uint64_t h1 = 14695981039346656037ull;
+        h1 = fnv1aUpdate(h1, reinterpret_cast<const unsigned char*>(seedPath.data()), seedPath.size());
+        h1 = fnv1aUpdate(h1, reinterpret_cast<const unsigned char*>(&now), sizeof(now));
+
+        std::uint64_t h2 = 14695981039346656037ull;
+        h2 = fnv1aUpdate(h2, reinterpret_cast<const unsigned char*>(&seq), sizeof(seq));
+        h2 = fnv1aUpdate(h2, reinterpret_cast<const unsigned char*>(seedPath.data()), seedPath.size());
+
+        std::ostringstream oss;
+        oss << std::hex << std::setfill('0')
+            << std::setw(16) << h1
+            << std::setw(16) << h2;
+        return oss.str();
+    }
+
+    std::uint64_t AssetRegistry::computeFileHash(const std::filesystem::path& path)
+    {
+        std::ifstream file(path, std::ios::binary);
+        if (!file.is_open()) return 0;
+        std::uint64_t hash = 14695981039346656037ull;
+        unsigned char buf[4096];
+        while (file)
+        {
+            file.read(reinterpret_cast<char*>(buf), sizeof(buf));
+            const auto got = static_cast<std::size_t>(file.gcount());
+            if (got > 0) hash = fnv1aUpdate(hash, buf, got);
+        }
+        return hash;
+    }
+
+    bool AssetRegistry::save(const std::filesystem::path& registryPath, std::string* errorMessage) const
+    {
+        std::error_code ec;
+        if (registryPath.has_parent_path())
+        {
+            std::filesystem::create_directories(registryPath.parent_path(), ec);
+        }
+
+        const std::filesystem::path tempPath = registryPath.string() + ".tmp";
+        {
+            std::ofstream f(tempPath, std::ios::out | std::ios::trunc);
+            if (!f.is_open())
+            {
+                if (errorMessage) *errorMessage = "Could not open asset registry temp file.";
+                return false;
+            }
+
+            const auto all = getAllRecords();
+            f << "HORIZON_ASSET_REGISTRY 1\n";
+            f << "COUNT " << all.size() << "\n";
+            for (const auto& rec : all)
+            {
+                f << "ASSET "
+                  << std::quoted(rec.guid) << " "
+                  << std::quoted(rec.relativePath) << " "
+                  << assetTypeToString(rec.type) << " "
+                  << rec.fileSize << " "
+                  << rec.lastWriteTicks << " "
+                  << rec.contentHash << " "
+                  << rec.importGeneration << "\n";
+            }
+            f << "END_REGISTRY\n";
+            f.flush();
+            if (!f.good())
+            {
+                if (errorMessage) *errorMessage = "Failed writing asset registry.";
+                return false;
+            }
+        }
+
+        std::filesystem::rename(tempPath, registryPath, ec);
+        if (ec)
+        {
+            // Windows rename may fail if target exists; replace explicitly.
+            std::filesystem::remove(registryPath, ec);
+            ec.clear();
+            std::filesystem::rename(tempPath, registryPath, ec);
+            if (ec)
+            {
+                std::filesystem::remove(tempPath, ec);
+                if (errorMessage) *errorMessage = "Could not finalize asset registry: " + ec.message();
+                return false;
+            }
+        }
+
+        if (errorMessage) errorMessage->clear();
+        return true;
+    }
+
+    bool AssetRegistry::load(const std::filesystem::path& registryPath, std::string* errorMessage)
+    {
+        std::ifstream f(registryPath);
+        if (!f.is_open())
+        {
+            if (errorMessage) *errorMessage = "Asset registry not found: " + registryPath.string();
+            return false;
+        }
+
+        std::string header;
+        int version = 0;
+        if (!(f >> header >> version) || header != "HORIZON_ASSET_REGISTRY" || version != 1)
+        {
+            if (errorMessage) *errorMessage = "Invalid or unsupported asset registry file.";
+            return false;
+        }
+
+        std::string token;
+        std::size_t count = 0;
+        if (!(f >> token >> count) || token != "COUNT" || count > 250000)
+        {
+            if (errorMessage) *errorMessage = "Invalid asset registry COUNT.";
+            return false;
+        }
+
+        std::unordered_map<std::string, AssetRecord> loadedByGuid;
+        std::unordered_map<std::string, std::string> loadedByPath;
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            AssetRecord rec;
+            std::string typeStr;
+            if (!(f >> token >> std::quoted(rec.guid) >> std::quoted(rec.relativePath)
+                    >> typeStr >> rec.fileSize >> rec.lastWriteTicks
+                    >> rec.contentHash >> rec.importGeneration) || token != "ASSET")
+            {
+                if (errorMessage) *errorMessage = "Malformed ASSET entry in registry.";
+                return false;
+            }
+            rec.type = stringToAssetType(typeStr);
+            rec.relativePath = PathResolver::normalizeSlashes(rec.relativePath);
+            loadedByPath[rec.relativePath] = rec.guid;
+            loadedByGuid[rec.guid] = std::move(rec);
+        }
+
+        if (!(f >> token) || token != "END_REGISTRY")
+        {
+            if (errorMessage) *errorMessage = "Missing END_REGISTRY marker.";
+            return false;
+        }
+
+        recordsByGuid = std::move(loadedByGuid);
+        guidByRelPath = std::move(loadedByPath);
+        if (errorMessage) errorMessage->clear();
+        return true;
+    }
+
+    AssetRecord* AssetRegistry::registerOrUpdate(
+        const std::filesystem::path& projectRoot,
+        const std::filesystem::path& fullFilePath
+    )
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(fullFilePath, ec) || !std::filesystem::is_regular_file(fullFilePath, ec))
+        {
+            return nullptr;
+        }
+        const AssetType type = assetTypeFromExtension(fullFilePath);
+        if (type == AssetType::Unknown)
+        {
+            return nullptr;
+        }
+
+        const std::string rel = PathResolver::makeRelativeNormalized(projectRoot, fullFilePath);
+        const std::uint64_t fsize = static_cast<std::uint64_t>(std::filesystem::file_size(fullFilePath, ec));
+        const auto mtime = std::filesystem::last_write_time(fullFilePath, ec);
+        const std::int64_t ticks = static_cast<std::int64_t>(mtime.time_since_epoch().count());
+
+        auto pathIt = guidByRelPath.find(rel);
+        if (pathIt != guidByRelPath.end())
+        {
+            AssetRecord& existing = recordsByGuid[pathIt->second];
+            existing.missing = false;
+            if (existing.fileSize != fsize || existing.lastWriteTicks != ticks)
+            {
+                const std::uint64_t newHash = computeFileHash(fullFilePath);
+                if (newHash != existing.contentHash)
+                {
+                    existing.contentHash = newHash;
+                    ++existing.importGeneration;
+                }
+                existing.fileSize = fsize;
+                existing.lastWriteTicks = ticks;
+            }
+            return &existing;
+        }
+
+        AssetRecord rec;
+        rec.guid = generateGuid(rel);
+        rec.relativePath = rel;
+        rec.type = type;
+        rec.fileSize = fsize;
+        rec.lastWriteTicks = ticks;
+        rec.contentHash = computeFileHash(fullFilePath);
+        rec.importGeneration = 1;
+        rec.missing = false;
+
+        guidByRelPath[rel] = rec.guid;
+        auto [it, _] = recordsByGuid.emplace(rec.guid, std::move(rec));
+        return &it->second;
+    }
+
+    bool AssetRegistry::hasChangedOnDisk(
+        const std::filesystem::path& projectRoot,
+        const AssetRecord& record
+    ) const
+    {
+        std::filesystem::path resolved;
+        if (!PathResolver::resolveInProject(projectRoot, record.relativePath, resolved))
+        {
+            return true;
+        }
+        std::error_code ec;
+        if (!std::filesystem::exists(resolved, ec)) return true;
+        const std::uint64_t fsize = static_cast<std::uint64_t>(std::filesystem::file_size(resolved, ec));
+        const std::int64_t ticks = static_cast<std::int64_t>(
+            std::filesystem::last_write_time(resolved, ec).time_since_epoch().count()
+        );
+        if (fsize != record.fileSize) return true;
+        if (ticks != record.lastWriteTicks)
+        {
+            return computeFileHash(resolved) != record.contentHash;
+        }
+        return false;
+    }
+
+    bool AssetRegistry::markMissingIfDeleted(const std::filesystem::path& projectRoot)
+    {
+        bool anyMissing = false;
+        std::error_code ec;
+        for (auto& [guid, rec] : recordsByGuid)
+        {
+            std::filesystem::path resolved;
+            const bool valid = PathResolver::resolveInProject(projectRoot, rec.relativePath, resolved) &&
+                               std::filesystem::exists(resolved, ec);
+            rec.missing = !valid;
+            if (rec.missing) anyMissing = true;
+        }
+        return anyMissing;
+    }
+
+    AssetScanReport AssetRegistry::scanDirectory(
+        const std::filesystem::path& projectRoot,
+        const std::string& assetsSubDir
+    )
+    {
+        AssetScanReport report;
+        std::error_code ec;
+        const std::filesystem::path targetDir = projectRoot / assetsSubDir;
+        if (!std::filesystem::is_directory(targetDir, ec))
+        {
+            markMissingIfDeleted(projectRoot);
+            report.missing = getMissingRecords().size();
+            return report;
+        }
+
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(targetDir, ec))
+        {
+            if (ec) { report.warnings.push_back("Scan error: " + ec.message()); break; }
+            if (!entry.is_regular_file(ec)) continue;
+
+            const AssetType t = assetTypeFromExtension(entry.path());
+            if (t == AssetType::Unknown)
+            {
+                report.unsupportedFiles.push_back(
+                    PathResolver::makeRelativeNormalized(projectRoot, entry.path())
+                );
+                continue;
+            }
+
+            ++report.discovered;
+            const std::string rel = PathResolver::makeRelativeNormalized(projectRoot, entry.path());
+            const auto existingIt = guidByRelPath.find(rel);
+            const std::uint64_t prevGen = (existingIt != guidByRelPath.end())
+                ? recordsByGuid[existingIt->second].importGeneration
+                : 0;
+
+            AssetRecord* rec = registerOrUpdate(projectRoot, entry.path());
+            if (!rec) continue;
+            if (existingIt == guidByRelPath.end()) ++report.added;
+            else if (rec->importGeneration != prevGen) ++report.updated;
+        }
+
+        markMissingIfDeleted(projectRoot);
+        report.missing = getMissingRecords().size();
+        return report;
+    }
+
+    const AssetRecord* AssetRegistry::findByGuid(const std::string& guid) const
+    {
+        const auto it = recordsByGuid.find(guid);
+        return it != recordsByGuid.end() ? &it->second : nullptr;
+    }
+
+    const AssetRecord* AssetRegistry::findByRelativePath(const std::string& relPath) const
+    {
+        const std::string norm = PathResolver::normalizeSlashes(relPath);
+        const auto it = guidByRelPath.find(norm);
+        if (it == guidByRelPath.end()) return nullptr;
+        return findByGuid(it->second);
+    }
+
+    AssetRecord* AssetRegistry::findMutableByGuid(const std::string& guid)
+    {
+        const auto it = recordsByGuid.find(guid);
+        return it != recordsByGuid.end() ? &it->second : nullptr;
+    }
+
+    AssetRecord* AssetRegistry::findMutableByRelativePath(const std::string& relPath)
+    {
+        const std::string norm = PathResolver::normalizeSlashes(relPath);
+        const auto it = guidByRelPath.find(norm);
+        if (it == guidByRelPath.end()) return nullptr;
+        return findMutableByGuid(it->second);
+    }
+
+    std::vector<AssetRecord> AssetRegistry::getAllRecords() const
+    {
+        std::vector<AssetRecord> list;
+        list.reserve(recordsByGuid.size());
+        for (const auto& [_, rec] : recordsByGuid) list.push_back(rec);
+        std::sort(list.begin(), list.end(), [](const AssetRecord& a, const AssetRecord& b) {
+            return a.relativePath < b.relativePath;
+        });
+        return list;
+    }
+
+    std::vector<AssetRecord> AssetRegistry::getMissingRecords() const
+    {
+        std::vector<AssetRecord> list;
+        for (const auto& [_, rec] : recordsByGuid)
+        {
+            if (rec.missing) list.push_back(rec);
+        }
+        return list;
+    }
+
+    std::size_t AssetRegistry::size() const noexcept { return recordsByGuid.size(); }
+
+    void AssetRegistry::clear()
+    {
+        recordsByGuid.clear();
+        guidByRelPath.clear();
+    }
+}

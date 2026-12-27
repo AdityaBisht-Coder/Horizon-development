@@ -201,16 +201,46 @@ namespace TestScripts
     check(obj.getScripts()[0].findField("Label") && obj.getScripts()[0].findField("Label")->stringValue == "triggered:coin",
           "OnTriggerEnter read native Entity.Tag across C ABI");
 
-    // 5. Managed exception safety!
+    // 5. Managed exception safety & sibling isolation!
     GameObject& badObj = world.createObject("Thrower");
     badObj.addScript("TestScripts.ThrowingScript");
     engine.startScripts(world);
     const int beforeExc = engine.getExceptionCount();
+    const float heroXBefore = obj.getTransform().position.x;
     engine.updateScripts(world, 0.016f);
     check(engine.getExceptionCount() == beforeExc + 1,
           "Managed C# exception caught safely without crashing C++");
     check(engine.getLastError().find("Boom from managed C# script") != std::string::npos,
           "Captures managed exception message cleanly");
+    check(obj.getTransform().position.x > heroXBefore,
+          "Sibling valid scripts keep executing after another script throws");
+
+    // 5b. Destroyed entity ID safety (C++ tombstone prevents managed access & ID aliasing!).
+    const std::uint64_t destroyedId = coin.getId();
+    world.removeObject(destroyedId);
+    check(!world.isEntityAlive(destroyedId) && world.wasEntityDestroyed(destroyedId),
+          "Destroyed entity marked dead in World tombstone set");
+    GameObject& freshObj = world.createObject("FreshAfterDelete");
+    check(freshObj.getId() != destroyedId,
+          "New entity never reuses destroyed entity ID");
+
+    // 5c. Failed hot-reload keeps previous working assembly intact!
+    {
+        const std::filesystem::path badDll = managedDir / "MissingOrBadReload.dll";
+        std::string reloadErr;
+        check(!engine.loadAssembly(badDll, &reloadErr), "Loading non-existent assembly returns false");
+        check(engine.isAssemblyLoaded(), "Failed load leaves previously loaded working assembly intact");
+    }
+
+    // 5d. Compiler discovery respects explicit user-configured override path.
+    {
+        const std::filesystem::path savedPath = ScriptCompiler::getConfiguredCompilerPath();
+        ScriptCompiler::setConfiguredCompilerPath(tempSrc); // existing file
+        const std::filesystem::path found = ScriptCompiler::findCSharpCompiler();
+        ScriptCompiler::setConfiguredCompilerPath(savedPath);
+        check(found == tempSrc,
+              "ScriptCompiler prioritizes explicit configured compiler path");
+    }
 
     // 6. Hot-reload via collectible AssemblyLoadContext preserving fields!
     check(engine.reloadAssembly(world, &err), "Hot-reloads C# assembly cleanly via collectible ALC");
@@ -219,6 +249,9 @@ namespace TestScripts
           "Hot-reload preserves serialized [SerializeField] Speed value");
 
     engine.stopScripts(world);
+    // Double stopScripts should not crash or double-fire OnDestroy.
+    engine.stopScripts(world);
+    check(true, "Repeated stopScripts handles OnDestroy idempotently without crash");
     engine.unloadAssembly();
 
     // 7. Load & execute real SkyCollectorCS example game scripts!

@@ -130,10 +130,15 @@ namespace horizon
         float elapsedTime = 0.0f;
         int frameCount = 0;
 
-        static ScriptEngine* activeEngine;
-        static World* activeWorld;
-        static AudioEngine* activeAudio;
-        static const ScriptInputSnapshot* activeInput;
+        struct ScriptCallbackContext
+        {
+            ScriptEngine* engine = nullptr;
+            World* world = nullptr;
+            AudioEngine* audio = nullptr;
+            const ScriptInputSnapshot* input = nullptr;
+        };
+
+        static ScriptCallbackContext callbackCtx;
 
         static HorizonNativeApi buildNativeApi();
     };

@@ -153,12 +153,134 @@ int main()
           "ScriptCompiler generates valid .csproj for external IDE integration");
 
     const std::filesystem::path buildDir = HORIZON_BUILD_DIR;
-    const std::filesystem::path exportDir = tempRoot / "exported";
+    const std::filesystem::path exportDir = tempRoot / "exported game with spaces";
+    // Stage the real compiled script assembly into the template project before exporting
+    // (missing required script DLLs are a hard error in v0.31!).
+    if (!loadedProj.scriptAssembly.empty())
+    {
+        const auto realDll = buildDir / "scripts" / "SkyCollectorCS.Scripts.dll";
+        const auto dstDll = ProjectManager::resolvePath(loadedProj, loadedProj.scriptAssembly);
+        std::filesystem::create_directories(dstDll.parent_path());
+        if (std::filesystem::exists(realDll))
+        {
+            std::filesystem::copy_file(realDll, dstDll, std::filesystem::copy_options::overwrite_existing);
+        }
+        else
+        {
+            // Managed build unavailable on this machine: clear script requirement for native-only export check.
+            loadedProj.scriptAssembly.clear();
+        }
+    }
+    // Add nested asset file to verify recursive asset copy & registry inclusion.
+    const std::filesystem::path nestedAsset = loadedProj.projectRoot / "assets" / "textures" / "nested" / "tile.ppm";
+    std::filesystem::create_directories(nestedAsset.parent_path());
+    {
+        std::ofstream np(nestedAsset, std::ios::binary);
+        np << "P6\n1 1\n255\n\xFF\x80\x00";
+    }
     const ExportReport rep = BuildPipeline::exportStandaloneGame(loadedProj, buildDir, exportDir, ExportProfile::Release);
     check(rep.success && std::filesystem::exists(exportDir / "DemoProj.exe") &&
           std::filesystem::exists(exportDir / "RunGame.bat") &&
+          std::filesystem::exists(exportDir / "export_manifest.txt") &&
+          std::filesystem::exists(exportDir / "assets" / "textures" / "nested" / "tile.ppm") &&
           std::filesystem::exists(exportDir / "managed" / "Horizon.Runtime.dll"),
-          "BuildPipeline exports verified standalone game package");
+          "BuildPipeline exports verified standalone package (spaces in path + nested assets)");
+    check(rep.includedAssetCount >= 1, "ExportReport records includedAssetCount accurately");
+    {
+        std::ifstream mf(exportDir / "export_manifest.txt");
+        std::string mfText((std::istreambuf_iterator<char>(mf)), std::istreambuf_iterator<char>());
+        check(mfText.find("EngineVersion: 0.31.0") != std::string::npos &&
+              mfText.find("Profile: Release") != std::string::npos &&
+              mfText.find("Status: SUCCESS") != std::string::npos &&
+              mfText.find("SourceExecutable:") != std::string::npos,
+              "Export manifest records version 0.31.0, profile, source binary, and SUCCESS status");
+    }
+
+    // 8. Missing required script assembly MUST fail export validation cleanly!
+    {
+        ProjectConfig badProj = loadedProj;
+        badProj.scriptAssembly = "scripts/DoesNotExist.Scripts.dll";
+        const std::filesystem::path badOut = tempRoot / "should_not_exist";
+        const ExportReport badRep = BuildPipeline::exportStandaloneGame(badProj, buildDir, badOut, ExportProfile::Release);
+        check(!badRep.success && !badRep.errors.empty() && !std::filesystem::exists(badOut),
+              "Missing required script assembly fails export cleanly without creating output dir");
+    }
+
+    // 9. Development vs Release profile binary dir resolution!
+    {
+        const std::filesystem::path fakeBuildRoot = tempRoot / "fake_build";
+        std::filesystem::create_directories(fakeBuildRoot / "development");
+        std::filesystem::create_directories(fakeBuildRoot / "release");
+        const auto devDir = BuildPipeline::resolveBinaryDirForProfile(fakeBuildRoot, ExportProfile::Development);
+        const auto relDir = BuildPipeline::resolveBinaryDirForProfile(fakeBuildRoot, ExportProfile::Release);
+        check(devDir.filename() == "development" && relDir.filename() == "release",
+              "resolveBinaryDirForProfile selects development/ and release/ accurately");
+        const auto switchToDev = BuildPipeline::resolveBinaryDirForProfile(relDir, ExportProfile::Development);
+        check(switchToDev.filename() == "development",
+              "resolveBinaryDirForProfile switches release/ sibling to development/");
+    }
+
+    // 10. End-to-end persistence round-trip: save -> destroy world -> reopen project -> restore assets & scene!
+    {
+        ProjectConfig pSave;
+        check(ProjectManager::createProject(tempRoot, "PersistProj", ProjectTemplate::Empty3D, pSave, &err),
+              "Create PersistProj for round-trip persistence test");
+        const std::filesystem::path texFile = pSave.projectRoot / "assets" / "brick.ppm";
+        std::filesystem::create_directories(texFile.parent_path());
+        {
+            std::ofstream f(texFile, std::ios::binary);
+            f << "P6\n1 1\n255\n\xAA\x33\x22";
+        }
+
+        const std::filesystem::path sceneFile = ProjectManager::resolvePath(pSave, pSave.startupScene);
+        {
+            World w;
+            AssetManager am;
+            am.setProjectRoot(pSave.projectRoot);
+            am.importProjectAssets(pSave.assetsDir);
+            am.getRegistry().save(ProjectManager::getAssetRegistryPath(pSave));
+
+            GameObject& wall = w.createObject("BrickWall");
+            wall.setTag("wall");
+            wall.getTransform().position = Vec3(3.0f, 1.5f, -2.0f);
+            wall.setMesh(am.getOrCreatePrimitive(MeshType::Cube));
+            wall.getMaterial().albedoMap = "assets/brick.ppm";
+            wall.getMaterial().metallic = 0.35f;
+            wall.getMaterial().roughness = 0.65f;
+            wall.getPhysics().enabled = true;
+            wall.getPhysics().type = BodyType::Static;
+            wall.getAudioSource().enabled = true;
+            wall.getAudioSource().clipName = "coin";
+            wall.addScript("MyGame.WallScript");
+            check(SceneSerializer::save(w, sceneFile.string(), &err, pSave.projectRoot),
+                  "PersistProj saves scene with projectRoot");
+        }
+
+        // Original World & AssetManager destroyed — reopen fresh!
+        ProjectConfig pReload;
+        check(ProjectManager::load(pSave.projectFile, pReload, &err), "Reopen PersistProj .hproj");
+        AssetManager am2;
+        am2.setProjectRoot(pReload.projectRoot);
+        am2.getRegistry().load(ProjectManager::getAssetRegistryPath(pReload));
+        am2.importProjectAssets(pReload.assetsDir);
+        check(am2.getTexture("assets/brick.ppm") != nullptr,
+              "Reopened project automatically restores project asset texture");
+
+        World w2;
+        check(SceneSerializer::load(ProjectManager::resolvePath(pReload, pReload.startupScene).string(), w2, &err, pReload.projectRoot, &am2),
+              "Reopened project loads saved scene cleanly");
+        const GameObject* wall2 = w2.findObjectByName("BrickWall");
+        check(wall2 != nullptr &&
+              wall2->getTag() == "wall" &&
+              nearlyEqual(wall2->getTransform().position.x, 3.0f) &&
+              wall2->getMaterial().albedoMap == "assets/brick.ppm" &&
+              nearlyEqual(wall2->getMaterial().metallic, 0.35f) &&
+              wall2->getPhysics().enabled &&
+              wall2->getAudioSource().clipName == "coin" &&
+              wall2->getScripts().size() == 1 &&
+              wall2->getScripts()[0].typeName == "MyGame.WallScript",
+              "End-to-end save/destroy/reopen restores transform, PBR, texture, physics, audio, and script");
+    }
 
     // Cleanup temp dir.
     std::error_code ec;
