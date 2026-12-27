@@ -92,6 +92,9 @@ namespace horizon
 
         bool previousTabPressed = false;
         bool previousF5Pressed = false;
+        bool previousFocusPressed = false;
+        bool previousHomePressed = false;
+        bool previousEscapePressed = false;
         bool previousSavePressed = false;
         bool previousUndoPressed = false;
         bool previousRedoPressed = false;

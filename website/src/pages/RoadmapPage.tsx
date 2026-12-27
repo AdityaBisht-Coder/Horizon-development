@@ -8,8 +8,8 @@ export function RoadmapPage() {
           <div className="eyebrow">Transparent Development Plan</div>
           <h1>Roadmap</h1>
           <p>
-            Grounded in the actual Git history, CHANGELOG.md, and known limitations of Horizon Engine
-            v0.31.0. No unverified milestones or arbitrary release dates are promised.
+            Grounded in the actual Git history, CHANGELOG.md, and <code className="inline-code">docs/ROADMAP.md</code>
+            for Horizon Engine v0.32.0. Planned targets carry no promised release dates.
           </p>
         </div>
       </section>
@@ -38,6 +38,13 @@ export function RoadmapPage() {
                     )}
                     <h3 style={{ marginTop: 0 }}>{item.title}</h3>
                     <p>{item.detail}</p>
+                    {item.bullets && (
+                      <ul style={{ margin: '0.65rem 0 0', paddingLeft: '1.2rem', color: 'var(--silver)', fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+                        {item.bullets.map((b) => (
+                          <li key={b}>{b}</li>
+                        ))}
+                      </ul>
+                    )}
                   </article>
                 ))}
               </div>

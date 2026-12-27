@@ -285,9 +285,14 @@ namespace horizon
 
             const bool uiWantsKeyboard = ImGui::GetIO().WantCaptureKeyboard || ImGui::GetIO().WantTextInput;
 
-            if (input.isKeyPressed(GLFW_KEY_ESCAPE) && !uiWantsKeyboard)
+            const bool escKey = input.isKeyPressed(GLFW_KEY_ESCAPE);
+            if (escKey && !previousEscapePressed && !uiWantsKeyboard)
             {
-                if (game.isActive() && !standaloneMode)
+                if (!standaloneMode && !game.isActive() && editor.cancelActiveInteraction(world))
+                {
+                    // Cancelled active gizmo drag or camera navigation without exiting!
+                }
+                else if (game.isActive() && !standaloneMode)
                 {
                     scriptEngine.stopScripts(world);
                     game.stopSession(world, camera);
@@ -302,6 +307,7 @@ namespace horizon
                     break;
                 }
             }
+            previousEscapePressed = escKey;
 
             if (!standaloneMode && !uiWantsKeyboard)
             {
@@ -390,6 +396,14 @@ namespace horizon
                     if (delKey && !previousDeletePressed) editor.triggerDelete(world);
                     previousDeletePressed = delKey;
 
+                    const bool fKey = input.isKeyPressed(GLFW_KEY_F);
+                    if (fKey && !previousFocusPressed) editor.triggerFocusSelected(world, camera);
+                    previousFocusPressed = fKey;
+
+                    const bool homeKey = input.isKeyPressed(GLFW_KEY_HOME);
+                    if (homeKey && !previousHomePressed) editor.triggerResetCamera(camera);
+                    previousHomePressed = homeKey;
+
                     const bool tabKey = input.isKeyPressed(GLFW_KEY_TAB);
                     if (tabKey && !previousTabPressed) input.setCursorCaptured(!input.isCursorCaptured());
                     previousTabPressed = tabKey;
@@ -401,10 +415,14 @@ namespace horizon
                     previousRedoPressed = false;
                     previousDuplicatePressed = false;
                     previousDeletePressed = false;
+                    previousFocusPressed = false;
+                    previousHomePressed = false;
                     previousTabPressed = false;
                 }
 
-                if (input.isCursorCaptured())
+                // Only free-fly rotate if user deliberately toggled Tab capture.
+                // Standard viewport navigation (RMB orbit, MMB pan, wheel zoom) runs strictly in Editor::handleViewportGizmoDrag!
+                if (input.isCursorCaptured() && !editor.hasActiveInteraction())
                 {
                     if (input.isKeyPressed(GLFW_KEY_W)) camera.processKeyboard(CameraDirection::Forward, dt);
                     if (input.isKeyPressed(GLFW_KEY_S)) camera.processKeyboard(CameraDirection::Backward, dt);
@@ -431,7 +449,7 @@ namespace horizon
                     int vw = 640, vh = 400;
                     editor.getViewportTargetSize(vw, vh);
                     viewportFbo.resize(vw, vh);
-                    const GizmoRenderState gizmo = editor.getGizmoState();
+                    const GizmoRenderState gizmo = editor.getGizmoState(world, camera);
                     renderer.renderToFramebuffer(camera, world, viewportFbo, &assets, &gizmo);
                 }
                 else

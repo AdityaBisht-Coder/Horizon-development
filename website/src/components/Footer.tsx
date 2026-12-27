@@ -40,7 +40,7 @@ export function Footer({ onNavigate }: FooterProps) {
             <h4>Resources</h4>
             <ul>
               <li><a href="#docs" onClick={go('docs')}>Documentation Portal</a></li>
-              <li><a href={SITE.handbookFile} download={SITE.handbookName}>PDF Handbook (56 pp.)</a></li>
+              <li><a href={SITE.handbookFile} download={SITE.handbookName}>PDF Handbook (57 pp.)</a></li>
               <li><a href="#about" onClick={go('about')}>About &amp; Philosophy</a></li>
               <li>
                 <a href={SITE.dotnetUrl} target="_blank" rel="noreferrer">

@@ -1,8 +1,8 @@
 export const SITE = {
   name: 'Horizon Engine',
   editorName: 'Horizon Studio',
-  version: '0.31.0',
-  versionTag: 'v0.31.0',
+  version: '0.32.0',
+  versionTag: 'v0.32.0',
   license: 'MIT',
   platform: 'Windows 10/11 (x64)',
   graphicsApi: 'OpenGL 3.3 Core',
@@ -15,16 +15,16 @@ export const SITE = {
   releasesUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/releases',
   dotnetUrl: 'https://dotnet.microsoft.com/en-us/download/dotnet/8.0',
   innoUrl: 'https://www.innosetup.com',
-  installerFile: './downloads/HorizonEngine-0.31.0-Setup.exe',
-  installerName: 'HorizonEngine-0.31.0-Setup.exe',
-  installerSize: '2.48 MB (2,601,000 bytes)',
-  installerSha256: 'F88CC7335E9F900AEC60F66154B65705E94DD2A53DC60EC0E2C1544DD6C23FF8',
-  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.31.0.pdf',
-  handbookName: 'HorizonEngine-Official-Documentation-v0.31.0.pdf',
-  handbookSize: '0.31 MB (56 pages)',
-  handbookSha256: '4731C5DF55B8501EC96F3EB19B8BEACCDCF61BD63562A844ADDB0CCB6C656ACB',
+  installerFile: './downloads/HorizonEngine-0.32.0-Setup.exe',
+  installerName: 'HorizonEngine-0.32.0-Setup.exe',
+  installerSize: '2.50 MB (2,617,572 bytes)',
+  installerSha256: '825915473A597E89ED71915CCE17011125855BDD49DAFD1C082F65F8CD2C3A16',
+  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.32.0.pdf',
+  handbookName: 'HorizonEngine-Official-Documentation-v0.32.0.pdf',
+  handbookSize: '0.32 MB (57 pages)',
+  handbookSha256: 'E2EDAAC137492D2484A7F5E8F8B2BF9368BA34AA471645CF22BC614C01D47C10',
   logo: './assets/horizon-logo.png',
-  testSummary: '13/13 CTest suites passing in Release & Debug (MSVC /W4)',
+  testSummary: '14/14 CTest suites passing in Release & Debug (MSVC /W4)',
 } as const;
 
 export type PageRoute =
@@ -46,6 +46,57 @@ export const NAV_ITEMS: { id: PageRoute; label: string }[] = [
   { id: 'about', label: 'About' },
 ];
 
+export interface ArchiveRelease {
+  version: string;
+  tag: string;
+  title: string;
+  notes: string;
+  installer?: {
+    name: string;
+    href: string;
+    size: string;
+    sha256: string;
+  };
+  handbook?: {
+    name: string;
+    href: string;
+    size: string;
+    sha256: string;
+  };
+  archiveNote?: string;
+}
+
+export const PREVIOUS_RELEASES: ArchiveRelease[] = [
+  {
+    version: '0.31.0',
+    tag: 'v0.31.0',
+    title: 'Stabilisation, Reliability & Engineering Improvement Release',
+    notes:
+      'Pre-edit EditorHistory transactions, Unsaved Changes modal, PathResolver & AssetRegistry (.hreg GUIDs), validate-before-unload C# hot-reload, spatial-hash physics broadphase, decoder hardening, atomic staged exports, Windows installer, and 56-page handbook.',
+    installer: {
+      name: 'HorizonEngine-0.31.0-Setup.exe',
+      href: './downloads/HorizonEngine-0.31.0-Setup.exe',
+      size: '2.48 MB (2,601,000 bytes)',
+      sha256: 'F88CC7335E9F900AEC60F66154B65705E94DD2A53DC60EC0E2C1544DD6C23FF8',
+    },
+    handbook: {
+      name: 'HorizonEngine-Official-Documentation-v0.31.0.pdf',
+      href: './downloads/HorizonEngine-Official-Documentation-v0.31.0.pdf',
+      size: '0.31 MB (56 pages)',
+      sha256: '670F0092B340DC85392849407E23C28CCCAB20412541BE55E13D386F71B6B638',
+    },
+  },
+  {
+    version: '0.30.0',
+    tag: 'v0.30.0',
+    title: 'Game Development Platform & Modernization',
+    notes:
+      'Introduced ProjectManager (.hproj templates), BuildPipeline standalone export, CLI flags (--game, --scene, --version), SkyCollectorCS reference game, and standardized build/dist layout.',
+    archiveNote:
+      'No standalone Windows Setup installer or PDF handbook was published for v0.30.0 (preserved locally as a portable snapshot under dist/HorizonEngine-v0.30.0/).',
+  },
+];
+
 export const FAQ_ITEMS = [
   {
     q: 'Is Horizon Engine completely free and open source?',
@@ -61,11 +112,11 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Which asset formats are currently supported?',
-    a: 'Verified supported formats in v0.31.0 are .obj 3D models, .bmp (24/32-bit uncompressed), .tga (uncompressed and RLE), .ppm (P6 binary) textures, and uncompressed PCM .wav audio. PNG, JPEG, FBX, glTF, MP3, and OGG decoders are not implemented.',
+    a: 'Verified supported formats in v0.32.0 are .obj 3D models, .bmp (24/32-bit uncompressed), .tga (uncompressed and RLE), .ppm (P6 binary) textures, and uncompressed PCM .wav audio. PNG, JPEG, FBX, glTF, MP3, and OGG decoders are not implemented (PNG/JPG and glTF 2.0 are planned for v0.33.0).',
   },
   {
-    q: 'Are v0.30 projects compatible with v0.31.0?',
-    a: 'Yes. HORIZON_PROJECT 1 and HORIZON_SCENE 1/2 files remain compatible. Opening an older project automatically scans assets/, creates asset_registry.hreg, and migrates in-project absolute paths to portable relative paths.',
+    q: 'Are v0.30 and v0.31 projects compatible with v0.32.0?',
+    a: 'Yes. HORIZON_PROJECT 1, HORIZON_SCENE 1/2, and HORIZON_ASSET_REGISTRY 1 files remain compatible. Opening an older project automatically scans assets/, creates asset_registry.hreg, and migrates in-project absolute paths to portable relative paths.',
   },
   {
     q: 'Does the installer delete my projects when upgrading or uninstalling?',

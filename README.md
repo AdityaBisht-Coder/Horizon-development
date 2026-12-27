@@ -5,15 +5,22 @@
 <details open>
 <summary><strong>Project snapshot</strong></summary>
 
-- **Current version:** 0.31.0
+- **Current version:** 0.32.0
 - **Brand / Identity:** Horizon Studio · Graphite (`#16171A`) · Dark Charcoal (`#1F2126`) · Antique Brass (`#C59B4E`) · Warm Silver (`#C8C4BC`)
 - **Native Core:** C++20 · OpenGL 3.3 Core · GLFW 3.4 · Dear ImGui 1.91.9b
 - **Scripting:** C# (.NET 8+ CoreCLR via `hostfxr`, C-ABI v2)
 - **Scene / Project / Registry Formats:** `HORIZON_SCENE 2` (v1 compatible) · `HORIZON_PROJECT 1` · `HORIZON_ASSET_REGISTRY 1` · `.hprefab`
-- **Automated Tests:** 13 CTest suites (12 native + 1 optional managed `ScriptingTest`)
-- **Distribution:** `dist/HorizonEngine-v0.31.0/`
+- **Automated Tests:** 14 CTest suites (13 native + 1 optional managed `ScriptingTest`)
+- **Distribution:** `dist/HorizonEngine-v0.32.0/`
 
 </details>
+
+## What's New in v0.32.0 (Complete Viewport Interaction System)
+
+- **Pivot Viewport Camera:** Right-click drag to **orbit** (hover never rotates camera), middle-click drag to **pan**, scroll wheel to **zoom** smoothly, **`F`** to focus selected object (or scene bounds), and **`Home`** to reset camera.
+- **Exact Ray-Based Object Picking:** Left-click directly on visible scene meshes (or enabled lights) to select using Möller–Trumbore triangle intersection with transformed-AABB broadphase; empty space deselects; `Ctrl+Click` toggles multi-selection synchronized with Hierarchy and Inspector.
+- **Interactive 3D Transform Gizmos:** Distance-scaled **Move** (X/Y/Z 4-fin arrows), **Rotate** (3 full 48-segment X/Y/Z rings), and **Scale** (X/Y/Z end-cubes + Antique Brass Uniform center cube) with hover/active feedback, Local/Global modes, configurable `SnapCfg` (`0.5` units / `15°` / `0.1`), `Escape` cancel, and multi-object single-transaction undo/redo.
+- **Strict Input Priority State Machine:** `GizmoDrag` > `CameraOrbit`/`CameraPan` > `ObjectPick` > Editor UI, with `ImGui` capture protection and safe release outside viewport bounds.
 
 ## What's New in v0.31.0 (Stabilisation & Reliability)
 
@@ -42,7 +49,7 @@ managed/           # Horizon.Core.dll SDK & Horizon.Runtime.dll host
 examples/          # FirstPlayable & SkyCollectorCS reference projects
 docs/              # SDK, Editor, Rendering/Physics & Export guides
 scripts/           # Packaging helper scripts
-tests/             # 13 automated CTest + 3 interactive tests
+tests/             # 14 automated CTest + 3 interactive tests
 archive/legacy/    # Preserved historical binaries
 build/development/ # Debug builds
 build/release/     # Release builds
@@ -50,6 +57,16 @@ dist/              # Packaged distributions
 ```
 
 ## Quick Start
+
+### Option 1: Windows Installer (`v0.32.0`)
+
+Build or run the Inno Setup Windows installer (`dist/HorizonEngine-0.32.0-Setup.exe`) for a guided installation with `.NET 8+` runtime checking, selectable components (`Core`, `Example Projects`, `Documentation`), Start Menu/Desktop shortcuts, optional `.hproj` Play Game association, and safe uninstallation. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for full details.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1
+```
+
+### Option 2: Build from Source
 
 See [BUILDING.md](BUILDING.md) for complete build steps.
 
@@ -68,8 +85,10 @@ build\release\Horizon.exe --game examples\SkyCollectorCS\SkyCollectorCS.hproj
 
 ## Documentation
 
-- [CHANGELOG.md](CHANGELOG.md) — Full history (`v0.13.0` → `v0.31.0`)
+- [CHANGELOG.md](CHANGELOG.md) — Full history (`v0.13.0` → `v0.32.0`)
 - [BUILDING.md](BUILDING.md) — Requirements, optional .NET configuration, testing, packaging
+- [docs/INSTALLATION.md](docs/INSTALLATION.md) — Windows installer, runtime requirements, upgrading & uninstallation
+- [docs/ROADMAP.md](docs/ROADMAP.md) — Completed `v0.32.0` baseline and planned roadmap through `v0.35.0`
 - [docs/EDITOR_GUIDE.md](docs/EDITOR_GUIDE.md) — Horizon Studio layout, undo/redo transactions & interactive gizmos
 - [docs/RENDERING_AND_PHYSICS.md](docs/RENDERING_AND_PHYSICS.md) — PBR, shadows, soft glow, broadphase, colliders & limits
 - [docs/SCRIPTING_SDK.md](docs/SCRIPTING_SDK.md) — C# SDK, ABI v2, entity lifetime, compiler discovery & hot-reload

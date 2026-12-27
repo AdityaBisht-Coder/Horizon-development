@@ -9,18 +9,21 @@ namespace horizon
 {
     Camera::Camera()
         : position{ 0.0f, 2.2f, 6.5f },
+          pivot{ 0.0f, 0.5f, 0.0f },
           front{ 0.0f, 0.0f, -1.0f },
           up{ 0.0f, 1.0f, 0.0f },
           right{ 1.0f, 0.0f, 0.0f },
           worldUp{ 0.0f, 1.0f, 0.0f },
           yaw(-90.0f),
           pitch(-14.0f),
+          orbitDistance(7.0f),
           movementSpeed(6.0f),
           mouseSensitivity(0.12f),
           zoom(45.0f),
           viewMatrix{}
     {
         updateVectors();
+        syncPivotFromPosition();
         updateViewMatrix();
     }
 
@@ -64,6 +67,7 @@ namespace horizon
             break;
         }
 
+        syncPivotFromPosition();
         updateViewMatrix();
     }
 
@@ -85,6 +89,7 @@ namespace horizon
         }
 
         updateVectors();
+        syncPivotFromPosition();
         updateViewMatrix();
     }
 
@@ -94,11 +99,161 @@ namespace horizon
         zoom = std::clamp(zoom, 10.0f, 90.0f);
     }
 
+    void Camera::orbit(float deltaX, float deltaY)
+    {
+        yaw += deltaX * orbitSensitivity;
+        pitch = std::clamp(pitch - deltaY * orbitSensitivity, -89.0f, 89.0f);
+        updateVectors();
+        updatePositionFromPivot();
+        updateViewMatrix();
+    }
+
+    void Camera::pan(float deltaX, float deltaY)
+    {
+        const float scale = (projectionMode == ProjectionMode::Orthographic)
+            ? (orthoSize * panSensitivity * 1.4f)
+            : (std::max(1.0f, orbitDistance) * panSensitivity);
+
+        const Vec3 r(right[0], right[1], right[2]);
+        const Vec3 u(up[0], up[1], up[2]);
+        const Vec3 offset = r * (-deltaX * scale) + u * (deltaY * scale);
+
+        position[0] += offset.x;
+        position[1] += offset.y;
+        position[2] += offset.z;
+
+        pivot[0] += offset.x;
+        pivot[1] += offset.y;
+        pivot[2] += offset.z;
+
+        updateViewMatrix();
+    }
+
+    void Camera::zoomToPivot(float scrollDelta)
+    {
+        if (std::fabs(scrollDelta) <= 1e-6f) return;
+
+        // Smooth exponential zoom prevents sudden jumps at close or far distances.
+        const float factor = std::exp(-scrollDelta * zoomSensitivity);
+
+        if (projectionMode == ProjectionMode::Orthographic)
+        {
+            orthoSize = std::clamp(orthoSize * factor, 1.0f, 100.0f);
+        }
+        else
+        {
+            orbitDistance = std::clamp(orbitDistance * factor, minZoomDistance, maxZoomDistance);
+            updatePositionFromPivot();
+            updateViewMatrix();
+        }
+    }
+
+    void Camera::focusOnBounds(const Vec3& center, float boundsRadius)
+    {
+        pivot[0] = center.x;
+        pivot[1] = center.y;
+        pivot[2] = center.z;
+
+        const float safeRadius = std::max(0.35f, boundsRadius);
+        const float halfFovRad = toRadians(std::clamp(zoom, 10.0f, 90.0f) * 0.5f);
+        const float fitDist = (safeRadius / std::sin(halfFovRad)) * 1.35f;
+
+        if (projectionMode == ProjectionMode::Orthographic)
+        {
+            orthoSize = std::clamp(safeRadius * 3.2f, 2.0f, 80.0f);
+            orbitDistance = std::clamp(std::max(orbitDistance, safeRadius * 4.0f), minZoomDistance, maxZoomDistance);
+        }
+        else
+        {
+            orbitDistance = std::clamp(fitDist, minZoomDistance, maxZoomDistance);
+        }
+
+        updateVectors();
+        updatePositionFromPivot();
+        updateViewMatrix();
+    }
+
+    void Camera::resetSceneView()
+    {
+        pivot[0] = 0.0f;
+        pivot[1] = 0.5f;
+        pivot[2] = 0.0f;
+        yaw = -90.0f;
+        pitch = -20.0f;
+        orbitDistance = 10.5f;
+        zoom = 45.0f;
+        orthoSize = 10.0f;
+        updateVectors();
+        updatePositionFromPivot();
+        updateViewMatrix();
+    }
+
+    void Camera::setPivot(const Vec3& newPivot)
+    {
+        pivot[0] = newPivot.x;
+        pivot[1] = newPivot.y;
+        pivot[2] = newPivot.z;
+        const Vec3 pos(position[0], position[1], position[2]);
+        orbitDistance = std::clamp((pos - newPivot).length(), minZoomDistance, maxZoomDistance);
+        updateViewMatrix();
+    }
+
+    Vec3 Camera::getPivot() const noexcept
+    {
+        return Vec3(pivot[0], pivot[1], pivot[2]);
+    }
+
+    void Camera::setOrbitDistance(float distance)
+    {
+        orbitDistance = std::clamp(distance, minZoomDistance, maxZoomDistance);
+        updatePositionFromPivot();
+        updateViewMatrix();
+    }
+
+    float Camera::getOrbitDistance() const noexcept
+    {
+        return orbitDistance;
+    }
+
+    void Camera::setZoomLimits(float minDist, float maxDist) noexcept
+    {
+        minZoomDistance = std::max(0.2f, minDist);
+        maxZoomDistance = std::max(minZoomDistance + 0.5f, maxDist);
+        orbitDistance = std::clamp(orbitDistance, minZoomDistance, maxZoomDistance);
+    }
+
+    float Camera::getMinZoomDistance() const noexcept { return minZoomDistance; }
+    float Camera::getMaxZoomDistance() const noexcept { return maxZoomDistance; }
+    void Camera::setZoomSensitivity(float sensitivity) noexcept { zoomSensitivity = std::clamp(sensitivity, 0.01f, 1.0f); }
+    float Camera::getZoomSensitivity() const noexcept { return zoomSensitivity; }
+    void Camera::setOrbitSensitivity(float sensitivity) noexcept { orbitSensitivity = std::clamp(sensitivity, 0.02f, 2.0f); }
+    void Camera::setPanSensitivity(float sensitivity) noexcept { panSensitivity = std::clamp(sensitivity, 0.0002f, 0.02f); }
+
+    Mat4 Camera::getViewMatrixMat4() const noexcept
+    {
+        Mat4 result{};
+        for (std::size_t i = 0; i < 16; ++i) result[i] = viewMatrix[i];
+        return result;
+    }
+
+    Mat4 Camera::getProjectionMatrix(float aspectRatio, float nearPlane, float farPlane) const noexcept
+    {
+        const float aspect = aspectRatio > 1e-4f ? aspectRatio : 1.0f;
+        if (projectionMode == ProjectionMode::Orthographic)
+        {
+            const float halfH = orthoSize * 0.5f;
+            const float halfW = halfH * aspect;
+            return Mat4::orthographic(-halfW, halfW, -halfH, halfH, nearPlane, farPlane);
+        }
+        return Mat4::perspective(toRadians(zoom), aspect, nearPlane, farPlane);
+    }
+
     void Camera::setPosition(float x, float y, float z)
     {
         position[0] = x;
         position[1] = y;
         position[2] = z;
+        syncPivotFromPosition();
         updateViewMatrix();
     }
 
@@ -107,6 +262,7 @@ namespace horizon
         yaw = newYaw;
         pitch = std::clamp(newPitch, -89.0f, 89.0f);
         updateVectors();
+        syncPivotFromPosition();
         updateViewMatrix();
     }
 
@@ -121,15 +277,21 @@ namespace horizon
             targetX - position[0],
             targetY - position[1],
             targetZ - position[2]
-        ).normalized();
-
-        if (dir.lengthSquared() <= 1e-6f)
+        );
+        const float dist = dir.length();
+        if (dist <= 1e-6f)
         {
             return;
         }
+        const Vec3 ndir = dir / dist;
 
-        pitch = std::clamp(toDegrees(std::asin(std::clamp(dir.y, -1.0f, 1.0f))), -89.0f, 89.0f);
-        yaw = toDegrees(std::atan2(dir.z, dir.x));
+        pivot[0] = targetX;
+        pivot[1] = targetY;
+        pivot[2] = targetZ;
+        orbitDistance = std::clamp(dist, minZoomDistance, maxZoomDistance);
+
+        pitch = std::clamp(toDegrees(std::asin(std::clamp(ndir.y, -1.0f, 1.0f))), -89.0f, 89.0f);
+        yaw = toDegrees(std::atan2(ndir.z, ndir.x));
         updateVectors();
         updateViewMatrix();
     }
@@ -179,6 +341,20 @@ namespace horizon
         up[0] = u.x;    up[1] = u.y;    up[2] = u.z;
     }
 
+    void Camera::updatePositionFromPivot()
+    {
+        position[0] = pivot[0] - front[0] * orbitDistance;
+        position[1] = pivot[1] - front[1] * orbitDistance;
+        position[2] = pivot[2] - front[2] * orbitDistance;
+    }
+
+    void Camera::syncPivotFromPosition()
+    {
+        pivot[0] = position[0] + front[0] * orbitDistance;
+        pivot[1] = position[1] + front[1] * orbitDistance;
+        pivot[2] = position[2] + front[2] * orbitDistance;
+    }
+
     void Camera::updateViewMatrix()
     {
         const Vec3 pos(position[0], position[1], position[2]);
@@ -207,48 +383,13 @@ namespace horizon
         viewMatrix[15] = 1.0f;
     }
 
-    const float* Camera::getViewMatrix() const
-    {
-        return viewMatrix;
-    }
-
-    const float* Camera::getPosition() const
-    {
-        return position;
-    }
-
-    const float* Camera::getFront() const
-    {
-        return front;
-    }
-
-    const float* Camera::getUp() const
-    {
-        return up;
-    }
-
-    const float* Camera::getRight() const
-    {
-        return right;
-    }
-
-    float Camera::getYaw() const
-    {
-        return yaw;
-    }
-
-    float Camera::getPitch() const
-    {
-        return pitch;
-    }
-
-    float Camera::getZoom() const
-    {
-        return zoom;
-    }
-
-    float Camera::getMovementSpeed() const
-    {
-        return movementSpeed;
-    }
+    const float* Camera::getViewMatrix() const { return viewMatrix; }
+    const float* Camera::getPosition() const { return position; }
+    const float* Camera::getFront() const { return front; }
+    const float* Camera::getUp() const { return up; }
+    const float* Camera::getRight() const { return right; }
+    float Camera::getYaw() const { return yaw; }
+    float Camera::getPitch() const { return pitch; }
+    float Camera::getZoom() const { return zoom; }
+    float Camera::getMovementSpeed() const { return movementSpeed; }
 }
