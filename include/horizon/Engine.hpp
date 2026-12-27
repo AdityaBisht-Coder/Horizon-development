@@ -1,17 +1,31 @@
 #pragma once
 
-#include "horizon/Window.hpp"
-#include "horizon/Input.hpp"
+#include "horizon/Assets/AssetManager.hpp"
+#include "horizon/Audio/AudioEngine.hpp"
 #include "horizon/Camera.hpp"
-#include "horizon/Scene/World.hpp"
-#include "horizon/Renderer.hpp"
 #include "horizon/Core/Profiler.hpp"
 #include "horizon/Editor/Editor.hpp"
+#include "horizon/Game/PlayableGame.hpp"
+#include "horizon/Input.hpp"
+#include "horizon/Physics/PhysicsWorld.hpp"
+#include "horizon/Project/Project.hpp"
+#include "horizon/Renderer.hpp"
+#include "horizon/Renderer/Framebuffer.hpp"
+#include "horizon/Scene/World.hpp"
+#include "horizon/Scripting/ScriptEngine.hpp"
+#include "horizon/Window.hpp"
 
 #include <string>
 
 namespace horizon
 {
+    struct EngineLaunchOptions
+    {
+        bool standaloneGameMode = false;
+        std::string projectPath;
+        std::string scenePath;
+    };
+
     class Engine
     {
     public:
@@ -24,7 +38,8 @@ namespace horizon
         bool initialize(
             int width,
             int height,
-            const std::string& title
+            const std::string& title,
+            const EngineLaunchOptions& options = {}
         );
 
         void run();
@@ -36,18 +51,37 @@ namespace horizon
         const Profiler& getProfiler() const noexcept;
 
     private:
-        // Declaration order ensures correct reverse destruction.
         Window window;
         Input input;
         Camera camera;
+        AssetManager assets;
+        ProjectConfig project;
         World world;
+        PhysicsWorld physics;
+        AudioEngine audio;
+        ScriptEngine scriptEngine;
+        ScriptInputSnapshot scriptInput;
+        PlayableGame game;
+        Framebuffer viewportFbo;
         Renderer renderer;
         Editor editor;
         Profiler profiler;
 
+        bool standaloneMode = false;
         bool running;
         bool initialized;
         bool imguiInitialized;
+        bool vsyncSetting = true;
+        bool exitRequested = false;
+
         bool previousTabPressed;
+        bool previousF5Pressed = false;
+        bool previousSavePressed = false;
+        bool previousUndoPressed = false;
+        bool previousRedoPressed = false;
+        bool previousDuplicatePressed = false;
+        bool previousDeletePressed = false;
+        bool previousPausePressed = false;
+        bool previousRestartPressed = false;
     };
 }

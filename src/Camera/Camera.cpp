@@ -1,65 +1,22 @@
-
 #include "horizon/Camera.hpp"
+
+#include "horizon/Core/Math.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace
-{
-    constexpr float PI = 3.14159265358979323846f;
-
-    float toRadians(float degrees)
-    {
-        return degrees * PI / 180.0f;
-    }
-
-    float dot(
-        const float* a,
-        const float* b)
-    {
-        return
-            a[0] * b[0] +
-            a[1] * b[1] +
-            a[2] * b[2];
-    }
-
-    void cross(
-        const float* a,
-        const float* b,
-        float* result)
-    {
-        result[0] = a[1] * b[2] - a[2] * b[1];
-        result[1] = a[2] * b[0] - a[0] * b[2];
-        result[2] = a[0] * b[1] - a[1] * b[0];
-    }
-
-    void normalize(float* vector)
-    {
-        const float length = std::sqrt(dot(vector, vector));
-
-        if (length <= 0.000001f)
-        {
-            return;
-        }
-
-        vector[0] /= length;
-        vector[1] /= length;
-        vector[2] /= length;
-    }
-}
-
 namespace horizon
 {
     Camera::Camera()
-        : position{0.0f, 0.0f, 3.0f},
-          front{0.0f, 0.0f, -1.0f},
-          up{0.0f, 1.0f, 0.0f},
-          right{1.0f, 0.0f, 0.0f},
-          worldUp{0.0f, 1.0f, 0.0f},
+        : position{ 0.0f, 2.2f, 6.5f },
+          front{ 0.0f, 0.0f, -1.0f },
+          up{ 0.0f, 1.0f, 0.0f },
+          right{ 1.0f, 0.0f, 0.0f },
+          worldUp{ 0.0f, 1.0f, 0.0f },
           yaw(-90.0f),
-          pitch(0.0f),
-          movementSpeed(4.0f),
-          mouseSensitivity(0.1f),
+          pitch(-14.0f),
+          movementSpeed(6.0f),
+          mouseSensitivity(0.12f),
           zoom(45.0f),
           viewMatrix{}
     {
@@ -69,7 +26,8 @@ namespace horizon
 
     void Camera::processKeyboard(
         CameraDirection direction,
-        float deltaTime)
+        float deltaTime
+    )
     {
         const float velocity = movementSpeed * deltaTime;
 
@@ -94,6 +52,16 @@ namespace horizon
             for (int i = 0; i < 3; ++i)
                 position[i] += right[i] * velocity;
             break;
+
+        case CameraDirection::Up:
+            for (int i = 0; i < 3; ++i)
+                position[i] += worldUp[i] * velocity;
+            break;
+
+        case CameraDirection::Down:
+            for (int i = 0; i < 3; ++i)
+                position[i] -= worldUp[i] * velocity;
+            break;
         }
 
         updateViewMatrix();
@@ -102,7 +70,8 @@ namespace horizon
     void Camera::processMouseMovement(
         float xOffset,
         float yOffset,
-        bool constrainPitch)
+        bool constrainPitch
+    )
     {
         xOffset *= mouseSensitivity;
         yOffset *= mouseSensitivity;
@@ -121,49 +90,120 @@ namespace horizon
 
     void Camera::processMouseScroll(float yOffset)
     {
-        zoom -= yOffset;
-        zoom = std::clamp(zoom, 1.0f, 90.0f);
+        zoom -= yOffset * 2.0f;
+        zoom = std::clamp(zoom, 10.0f, 90.0f);
+    }
+
+    void Camera::setPosition(float x, float y, float z)
+    {
+        position[0] = x;
+        position[1] = y;
+        position[2] = z;
+        updateViewMatrix();
+    }
+
+    void Camera::setYawPitch(float newYaw, float newPitch)
+    {
+        yaw = newYaw;
+        pitch = std::clamp(newPitch, -89.0f, 89.0f);
+        updateVectors();
+        updateViewMatrix();
+    }
+
+    void Camera::setZoom(float newZoom)
+    {
+        zoom = std::clamp(newZoom, 10.0f, 90.0f);
+    }
+
+    void Camera::lookAt(float targetX, float targetY, float targetZ)
+    {
+        const Vec3 dir = Vec3(
+            targetX - position[0],
+            targetY - position[1],
+            targetZ - position[2]
+        ).normalized();
+
+        if (dir.lengthSquared() <= 1e-6f)
+        {
+            return;
+        }
+
+        pitch = std::clamp(toDegrees(std::asin(std::clamp(dir.y, -1.0f, 1.0f))), -89.0f, 89.0f);
+        yaw = toDegrees(std::atan2(dir.z, dir.x));
+        updateVectors();
+        updateViewMatrix();
+    }
+
+    void Camera::setMovementSpeed(float speed)
+    {
+        movementSpeed = std::clamp(speed, 0.5f, 50.0f);
+    }
+
+    void Camera::setProjectionMode(ProjectionMode mode) noexcept
+    {
+        projectionMode = mode;
+    }
+
+    ProjectionMode Camera::getProjectionMode() const noexcept
+    {
+        return projectionMode;
+    }
+
+    void Camera::setOrthoSize(float size) noexcept
+    {
+        orthoSize = std::clamp(size, 1.0f, 100.0f);
+    }
+
+    float Camera::getOrthoSize() const noexcept
+    {
+        return orthoSize;
     }
 
     void Camera::updateVectors()
     {
-        const float yawRadians = toRadians(yaw);
-        const float pitchRadians = toRadians(pitch);
+        const float yawRad = toRadians(yaw);
+        const float pitchRad = toRadians(pitch);
 
-        front[0] = std::cos(yawRadians) * std::cos(pitchRadians);
-        front[1] = std::sin(pitchRadians);
-        front[2] = std::sin(yawRadians) * std::cos(pitchRadians);
+        const Vec3 f = Vec3(
+            std::cos(yawRad) * std::cos(pitchRad),
+            std::sin(pitchRad),
+            std::sin(yawRad) * std::cos(pitchRad)
+        ).normalized();
 
-        normalize(front);
+        const Vec3 wUp(worldUp[0], worldUp[1], worldUp[2]);
+        const Vec3 r = f.cross(wUp).normalized();
+        const Vec3 u = r.cross(f).normalized();
 
-        cross(front, worldUp, right);
-        normalize(right);
-
-        cross(right, front, up);
-        normalize(up);
+        front[0] = f.x; front[1] = f.y; front[2] = f.z;
+        right[0] = r.x; right[1] = r.y; right[2] = r.z;
+        up[0] = u.x;    up[1] = u.y;    up[2] = u.z;
     }
 
     void Camera::updateViewMatrix()
     {
-        // Right vector.
-        viewMatrix[0] = right[0];
-        viewMatrix[1] = up[0];
-        viewMatrix[2] = -front[0];
+        const Vec3 pos(position[0], position[1], position[2]);
+        const Vec3 f(front[0], front[1], front[2]);
+        const Vec3 r(right[0], right[1], right[2]);
+        const Vec3 u(up[0], up[1], up[2]);
+
+        viewMatrix[0] = r.x;
+        viewMatrix[1] = u.x;
+        viewMatrix[2] = -f.x;
         viewMatrix[3] = 0.0f;
 
-        viewMatrix[4] = right[1];
-        viewMatrix[5] = up[1];
-        viewMatrix[6] = -front[1];
+        viewMatrix[4] = r.y;
+        viewMatrix[5] = u.y;
+        viewMatrix[6] = -f.y;
         viewMatrix[7] = 0.0f;
 
-        viewMatrix[8] = right[2];
-        viewMatrix[9] = up[2];
-        viewMatrix[10] = -front[2];
+        viewMatrix[8] = r.z;
+        viewMatrix[9] = u.z;
+        viewMatrix[10] = -f.z;
         viewMatrix[11] = 0.0f;
 
-        viewMatrix[12] = -dot(right, position);
-        viewMatrix[13] = -dot(up, position);
-        viewMatrix[14] = dot(front, position);
+        viewMatrix[12] = -r.dot(pos);
+        viewMatrix[13] = -u.dot(pos);
+        viewMatrix[14] = f.dot(pos);
         viewMatrix[15] = 1.0f;
     }
 
@@ -182,8 +222,33 @@ namespace horizon
         return front;
     }
 
+    const float* Camera::getUp() const
+    {
+        return up;
+    }
+
+    const float* Camera::getRight() const
+    {
+        return right;
+    }
+
+    float Camera::getYaw() const
+    {
+        return yaw;
+    }
+
+    float Camera::getPitch() const
+    {
+        return pitch;
+    }
+
     float Camera::getZoom() const
     {
         return zoom;
+    }
+
+    float Camera::getMovementSpeed() const
+    {
+        return movementSpeed;
     }
 }

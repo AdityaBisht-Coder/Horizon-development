@@ -1,7 +1,10 @@
-﻿
-cmake_minimum_required(VERSION 3.20)
+﻿cmake_minimum_required(VERSION 3.20)
 
-project(HorizonEngine VERSION 0.14.7.2 LANGUAGES C CXX)
+if(POLICY CMP0169)
+    cmake_policy(SET CMP0169 OLD)
+endif()
+
+project(HorizonEngine VERSION 0.30.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,7 +27,6 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/glfw/glfw.git
     GIT_TAG 3.4
 )
-
 FetchContent_MakeAvailable(glfw)
 
 find_package(OpenGL REQUIRED)
@@ -38,9 +40,7 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG v1.91.9b
 )
-
 FetchContent_GetProperties(imgui)
-
 if(NOT imgui_POPULATED)
     FetchContent_Populate(imgui)
 endif()
@@ -50,19 +50,39 @@ add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui_draw.cpp
     ${imgui_SOURCE_DIR}/imgui_tables.cpp
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-
     ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
 )
+target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
 
-target_include_directories(imgui PUBLIC
-    ${imgui_SOURCE_DIR}
-    ${imgui_SOURCE_DIR}/backends
-)
+# =====================================
+# SHARED ENGINE SOURCES (HEADLESS)
+# =====================================
 
-target_link_libraries(imgui PUBLIC
-    glfw
-    OpenGL::GL
+set(HORIZON_CORE_SOURCES
+    src/Core/Logger.cpp
+    src/Core/Profiler.cpp
+    src/Camera/Camera.cpp
+    src/Input/InputMap.cpp
+    src/Assets/ObjLoader.cpp
+    src/Assets/AssetManager.cpp
+    src/Renderer/Texture.cpp
+    src/Scene/Transform.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
+    src/Scene/Mesh.cpp
+    src/Scene/SceneSerializer.cpp
+    src/Scene/SceneStorage.cpp
+    src/Scene/Prefab.cpp
+    src/Physics/PhysicsWorld.cpp
+    src/Audio/AudioEngine.cpp
+    src/Scripting/DotNetHost.cpp
+    src/Scripting/ScriptCompiler.cpp
+    src/Scripting/ScriptEngine.cpp
+    src/Game/PlayableGame.cpp
+    src/Project/Project.cpp
+    src/Project/BuildPipeline.cpp
 )
 
 # =====================================
@@ -71,201 +91,265 @@ target_link_libraries(imgui PUBLIC
 
 add_executable(Horizon
     src/main.cpp
-
-    # Engine Core
     src/Core/Engine.cpp
-    src/Core/Profiler.cpp
-
-    # Editor
+    src/Editor/EditorTheme.cpp
     src/Editor/Editor.cpp
-
-    # Platform
     src/Platform/Window.cpp
-
-    # Input
     src/Input/Input.cpp
-
-    # Camera
-    src/Camera/Camera.cpp
-
-    # Rendering
+    src/Renderer/Framebuffer.cpp
     src/Renderer/Shader.cpp
     src/Renderer/Renderer.cpp
-
-    # OpenGL loader
     external/glad/src/gl.c
-
-    # Scene System
-    src/Scene/Transform.cpp
-    src/Scene/GameObject.cpp
-    src/Scene/World.cpp
-    src/Scene/Mesh.cpp
-    src/Scene/SceneSerializer.cpp
-    src/Scene/SceneStorage.cpp
+    ${HORIZON_CORE_SOURCES}
 )
 
-target_include_directories(Horizon PRIVATE
-    include
-    external/glad/include
-)
-
-target_link_libraries(Horizon PRIVATE
-    glfw
-    OpenGL::GL
-    imgui
-)
-
+target_include_directories(Horizon PRIVATE include external/glad/include)
+target_link_libraries(Horizon PRIVATE glfw OpenGL::GL imgui)
+if(WIN32)
+    target_link_libraries(Horizon PRIVATE winmm)
+else()
+    target_link_libraries(Horizon PRIVATE ${CMAKE_DL_LIBS})
+endif()
 if(MSVC)
     target_compile_options(Horizon PRIVATE /W4)
 endif()
 
 # =====================================
-# WINDOW TEST
+# MANAGED C# ASSEMBLIES (ROSLYN CSC)
 # =====================================
 
-add_executable(WindowTest
-    tests/WindowTest.cpp
-    src/Platform/Window.cpp
+find_program(ROSLYN_CSC
+    NAMES csc.exe csc
+    PATHS
+        "C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn"
+        "C:/Program Files/Microsoft Visual Studio/2022/Community/MSBuild/Current/Bin/Roslyn"
+        "C:/Program Files/Microsoft Visual Studio/2022/Professional/MSBuild/Current/Bin/Roslyn"
+        "C:/Program Files/Microsoft Visual Studio/2022/Enterprise/MSBuild/Current/Bin/Roslyn"
+        "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/MSBuild/Current/Bin/Roslyn"
 )
 
-target_include_directories(WindowTest PRIVATE
-    include
+file(GLOB DOTNET_SHARED_DIRS
+    "C:/Program Files/dotnet/shared/Microsoft.NETCore.App/8.*"
+    "C:/Program Files/dotnet/shared/Microsoft.NETCore.App/9.*"
+    "C:/Program Files/dotnet/shared/Microsoft.NETCore.App/10.*"
 )
+list(SORT DOTNET_SHARED_DIRS ORDER DESCENDING)
 
-target_link_libraries(WindowTest PRIVATE
-    glfw
-    OpenGL::GL
-)
+set(HORIZON_MANAGED_DIR "${CMAKE_BINARY_DIR}/managed")
+set(HORIZON_SCRIPTS_DIR "${CMAKE_BINARY_DIR}/scripts")
+
+if(ROSLYN_CSC AND DOTNET_SHARED_DIRS)
+    list(GET DOTNET_SHARED_DIRS 0 DOTNET_REF_DIR)
+    message(STATUS "C# Roslyn compiler: ${ROSLYN_CSC}")
+    message(STATUS ".NET shared runtime refs: ${DOTNET_REF_DIR}")
+
+    set(DOTNET_CORE_REFS
+        "/reference:${DOTNET_REF_DIR}/System.Private.CoreLib.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Runtime.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Collections.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Console.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Linq.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Runtime.InteropServices.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Runtime.Loader.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Memory.dll"
+        "/reference:${DOTNET_REF_DIR}/System.Threading.dll"
+        "/reference:${DOTNET_REF_DIR}/netstandard.dll"
+    )
+
+    set(HORIZON_CORE_DLL "${HORIZON_MANAGED_DIR}/Horizon.Core.dll")
+    set(HORIZON_RUNTIME_DLL "${HORIZON_MANAGED_DIR}/Horizon.Runtime.dll")
+    set(SKYCOLLECTOR_CS_DLL "${HORIZON_SCRIPTS_DIR}/SkyCollectorCS.Scripts.dll")
+
+    add_custom_command(
+        OUTPUT "${HORIZON_CORE_DLL}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${HORIZON_MANAGED_DIR}"
+        COMMAND "${ROSLYN_CSC}" /target:library /nologo /nostdlib+ /noconfig /optimize+ /nullable:disable
+            "/out:${HORIZON_CORE_DLL}"
+            ${DOTNET_CORE_REFS}
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.Core/Types.cs"
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.Core/EngineApi.cs"
+        DEPENDS
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.Core/Types.cs"
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.Core/EngineApi.cs"
+        COMMENT "Compiling C# SDK: Horizon.Core.dll"
+        VERBATIM
+    )
+
+    add_custom_command(
+        OUTPUT "${HORIZON_RUNTIME_DLL}" "${HORIZON_MANAGED_DIR}/Horizon.runtimeconfig.json"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${HORIZON_MANAGED_DIR}"
+        COMMAND "${ROSLYN_CSC}" /target:library /nologo /nostdlib+ /noconfig /optimize+ /unsafe+ /nullable:disable
+            "/out:${HORIZON_RUNTIME_DLL}"
+            ${DOTNET_CORE_REFS}
+            "/reference:${HORIZON_CORE_DLL}"
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.Runtime/ScriptHost.cs"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.runtimeconfig.json"
+            "${HORIZON_MANAGED_DIR}/Horizon.runtimeconfig.json"
+        DEPENDS
+            "${HORIZON_CORE_DLL}"
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.Runtime/ScriptHost.cs"
+            "${CMAKE_SOURCE_DIR}/managed/Horizon.runtimeconfig.json"
+        COMMENT "Compiling C# Runtime Host: Horizon.Runtime.dll"
+        VERBATIM
+    )
+
+    add_custom_command(
+        OUTPUT "${SKYCOLLECTOR_CS_DLL}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${HORIZON_SCRIPTS_DIR}"
+        COMMAND "${ROSLYN_CSC}" /target:library /nologo /nostdlib+ /noconfig /optimize+ /nullable:disable
+            "/out:${SKYCOLLECTOR_CS_DLL}"
+            ${DOTNET_CORE_REFS}
+            "/reference:${HORIZON_CORE_DLL}"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/GameManager.cs"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/PlayerController.cs"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/CoinSpinner.cs"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/HazardPatrol.cs"
+        DEPENDS
+            "${HORIZON_CORE_DLL}"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/GameManager.cs"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/PlayerController.cs"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/CoinSpinner.cs"
+            "${CMAKE_SOURCE_DIR}/examples/SkyCollectorCS/HazardPatrol.cs"
+        COMMENT "Compiling C# Example Game: SkyCollectorCS.Scripts.dll"
+        VERBATIM
+    )
+
+    add_custom_target(HorizonManaged ALL
+        DEPENDS
+            "${HORIZON_CORE_DLL}"
+            "${HORIZON_RUNTIME_DLL}"
+            "${HORIZON_MANAGED_DIR}/Horizon.runtimeconfig.json"
+            "${SKYCOLLECTOR_CS_DLL}"
+    )
+    add_dependencies(Horizon HorizonManaged)
+endif()
 
 # =====================================
-# SHADER TEST
+# INTERACTIVE TESTS (WINDOW / OPENGL)
 # =====================================
 
-add_executable(ShaderTest
-    tests/ShaderTest.cpp
-    src/Platform/Window.cpp
-    src/Renderer/Shader.cpp
-    external/glad/src/gl.c
-)
+add_executable(WindowTest tests/WindowTest.cpp src/Platform/Window.cpp)
+target_include_directories(WindowTest PRIVATE include)
+target_link_libraries(WindowTest PRIVATE glfw OpenGL::GL)
 
-target_include_directories(ShaderTest PRIVATE
-    include
-    external/glad/include
-)
+add_executable(ShaderTest tests/ShaderTest.cpp src/Platform/Window.cpp src/Renderer/Shader.cpp external/glad/src/gl.c)
+target_include_directories(ShaderTest PRIVATE include external/glad/include)
+target_link_libraries(ShaderTest PRIVATE glfw OpenGL::GL)
 
-target_link_libraries(ShaderTest PRIVATE
-    glfw
-    OpenGL::GL
-)
+add_executable(InputTest tests/InputTest.cpp src/Platform/Window.cpp src/Input/Input.cpp)
+target_include_directories(InputTest PRIVATE include)
+target_link_libraries(InputTest PRIVATE glfw OpenGL::GL)
 
 # =====================================
-# INPUT TEST
+# AUTOMATED HEADLESS TESTS (CTEST)
 # =====================================
 
-add_executable(InputTest
-    tests/InputTest.cpp
-    src/Platform/Window.cpp
-    src/Input/Input.cpp
-)
+add_executable(CameraTest tests/CameraTest.cpp src/Camera/Camera.cpp)
+target_include_directories(CameraTest PRIVATE include)
 
-target_include_directories(InputTest PRIVATE
-    include
-)
-
-target_link_libraries(InputTest PRIVATE
-    glfw
-    OpenGL::GL
-)
-
-# =====================================
-# CAMERA TEST
-# =====================================
-
-add_executable(CameraTest
-    tests/CameraTest.cpp
-    src/Camera/Camera.cpp
-)
-
-target_include_directories(CameraTest PRIVATE
-    include
-)
-
-# =====================================
-# SCENE SERIALIZER TEST
-# =====================================
+add_executable(ProfilerTest tests/ProfilerTest.cpp src/Core/Profiler.cpp)
+target_include_directories(ProfilerTest PRIVATE include)
 
 add_executable(SceneSerializerTest
     tests/SceneSerializerTest.cpp
-
+    src/Assets/ObjLoader.cpp
     src/Scene/Transform.cpp
     src/Scene/GameObject.cpp
     src/Scene/World.cpp
     src/Scene/Mesh.cpp
     src/Scene/SceneSerializer.cpp
 )
+target_include_directories(SceneSerializerTest PRIVATE include)
 
-target_include_directories(SceneSerializerTest PRIVATE
-    include
+add_executable(SceneStorageTest tests/SceneStorageTest.cpp src/Scene/SceneStorage.cpp)
+target_include_directories(SceneStorageTest PRIVATE include)
+
+add_executable(MathTest tests/MathTest.cpp)
+target_include_directories(MathTest PRIVATE include)
+
+add_executable(AssetsTest
+    tests/AssetsTest.cpp
+    src/Scene/Mesh.cpp
+    src/Assets/ObjLoader.cpp
+    src/Renderer/Texture.cpp
+    src/Assets/AssetManager.cpp
+    external/glad/src/gl.c
 )
+target_include_directories(AssetsTest PRIVATE include external/glad/include)
+target_link_libraries(AssetsTest PRIVATE OpenGL::GL)
 
-# =====================================
-# SCENE STORAGE TEST
-# =====================================
-
-add_executable(SceneStorageTest
-    tests/SceneStorageTest.cpp
-    src/Scene/SceneStorage.cpp
+add_executable(PhysicsTest
+    tests/PhysicsTest.cpp
+    src/Scene/Transform.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
+    src/Scene/Mesh.cpp
+    src/Physics/PhysicsWorld.cpp
 )
+target_include_directories(PhysicsTest PRIVATE include)
 
-target_include_directories(SceneStorageTest PRIVATE
-    include
-)
-
-# =====================================
-# PROFILER TEST
-# =====================================
-
-add_executable(ProfilerTest
-    tests/ProfilerTest.cpp
-    src/Core/Profiler.cpp
-)
-
-target_include_directories(ProfilerTest PRIVATE
-    include
-)
-
-
-# =====================================
-# AUTOMATED TESTING - CTEST
-# =====================================
-
-if(BUILD_TESTING)
-
-
-    add_test(
-        NAME CameraTest
-        COMMAND CameraTest
-    )
-
-    add_test(
-    NAME ProfilerTest
-    COMMAND ProfilerTest
-)
-
-    add_test(
-        NAME SceneSerializerTest
-        COMMAND SceneSerializerTest
-    )
-
-    add_test(
-        NAME SceneStorageTest
-        COMMAND SceneStorageTest
-    )
-
+add_executable(AudioTest tests/AudioTest.cpp src/Audio/AudioEngine.cpp)
+target_include_directories(AudioTest PRIVATE include)
+if(WIN32)
+    target_link_libraries(AudioTest PRIVATE winmm)
 endif()
 
-# =====================================
-# CONFIGURATION COMPLETE
-# =====================================
+add_executable(WorldAndGameTest tests/WorldAndGameTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
+target_include_directories(WorldAndGameTest PRIVATE include external/glad/include)
+target_link_libraries(WorldAndGameTest PRIVATE OpenGL::GL)
+if(WIN32)
+    target_link_libraries(WorldAndGameTest PRIVATE winmm)
+endif()
 
-message(STATUS "Horizon Engine configuration complete!")
+add_executable(ScriptingTest tests/ScriptingTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
+target_include_directories(ScriptingTest PRIVATE include external/glad/include)
+target_link_libraries(ScriptingTest PRIVATE OpenGL::GL)
+if(WIN32)
+    target_link_libraries(ScriptingTest PRIVATE winmm)
+endif()
+if(TARGET HorizonManaged)
+    add_dependencies(ScriptingTest HorizonManaged)
+endif()
+target_compile_definitions(ScriptingTest PRIVATE
+    HORIZON_MANAGED_DIR="${HORIZON_MANAGED_DIR}"
+    HORIZON_SCRIPTS_DIR="${HORIZON_SCRIPTS_DIR}"
+)
+
+add_executable(ProjectAndSystemsTest tests/ProjectAndSystemsTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
+target_include_directories(ProjectAndSystemsTest PRIVATE include external/glad/include)
+target_link_libraries(ProjectAndSystemsTest PRIVATE OpenGL::GL)
+if(WIN32)
+    target_link_libraries(ProjectAndSystemsTest PRIVATE winmm)
+endif()
+if(TARGET HorizonManaged)
+    add_dependencies(ProjectAndSystemsTest HorizonManaged)
+endif()
+target_compile_definitions(ProjectAndSystemsTest PRIVATE
+    HORIZON_BUILD_DIR="${CMAKE_BINARY_DIR}"
+)
+
+if(MSVC)
+    foreach(t
+        CameraTest ProfilerTest SceneSerializerTest SceneStorageTest MathTest
+        AssetsTest PhysicsTest AudioTest WorldAndGameTest ScriptingTest ProjectAndSystemsTest
+    )
+        target_compile_options(${t} PRIVATE /W4)
+    endforeach()
+endif()
+
+if(BUILD_TESTING)
+    add_test(NAME CameraTest COMMAND CameraTest)
+    add_test(NAME ProfilerTest COMMAND ProfilerTest)
+    add_test(NAME SceneSerializerTest COMMAND SceneSerializerTest)
+    add_test(NAME SceneStorageTest COMMAND SceneStorageTest)
+    add_test(NAME MathTest COMMAND MathTest)
+    add_test(NAME AssetsTest COMMAND AssetsTest)
+    add_test(NAME PhysicsTest COMMAND PhysicsTest)
+    add_test(NAME AudioTest COMMAND AudioTest)
+    add_test(NAME WorldAndGameTest COMMAND WorldAndGameTest)
+    add_test(NAME ScriptingTest COMMAND ScriptingTest)
+    add_test(NAME ProjectAndSystemsTest COMMAND ProjectAndSystemsTest)
+endif()
+
+message(STATUS "Horizon Engine ${PROJECT_VERSION} configuration complete!")

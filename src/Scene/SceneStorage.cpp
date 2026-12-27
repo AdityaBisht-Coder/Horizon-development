@@ -469,4 +469,65 @@ namespace horizon
 
         return true;
     }
+
+    bool SceneStorage::deleteScene(
+        const std::filesystem::path& scenePath,
+        std::string* errorMessage
+    ) const
+    {
+        const auto fail = [errorMessage](const std::string& message)
+        {
+            if (errorMessage)
+            {
+                *errorMessage = message;
+            }
+            return false;
+        };
+
+        if (scenePath.empty())
+        {
+            return fail("Scene path is empty.");
+        }
+
+        if (toLower(scenePath.extension().string()) != ".hscene")
+        {
+            return fail("Only .hscene files can be deleted.");
+        }
+
+        std::error_code error;
+        const std::filesystem::path scenesDir =
+            std::filesystem::weakly_canonical(getScenesDirectory(), error);
+        if (error)
+        {
+            return fail("Could not resolve Scenes directory: " + error.message());
+        }
+
+        const std::filesystem::path resolvedTarget =
+            std::filesystem::weakly_canonical(scenePath, error);
+        if (error)
+        {
+            return fail("Could not resolve scene path: " + error.message());
+        }
+
+        if (resolvedTarget.parent_path() != scenesDir)
+        {
+            return fail("Refusing to delete file outside Scenes directory.");
+        }
+
+        if (!std::filesystem::exists(resolvedTarget, error) || error)
+        {
+            return fail("Scene file does not exist.");
+        }
+
+        if (!std::filesystem::remove(resolvedTarget, error) || error)
+        {
+            return fail("Could not delete scene file: " + error.message());
+        }
+
+        if (errorMessage)
+        {
+            errorMessage->clear();
+        }
+        return true;
+    }
 }

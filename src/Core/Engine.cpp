@@ -1,5 +1,10 @@
 #include "horizon/Engine.hpp"
 
+#include "horizon/Core/Logger.hpp"
+#include "horizon/Core/Version.hpp"
+#include "horizon/Editor/EditorTheme.hpp"
+#include "horizon/Scene/SceneSerializer.hpp"
+
 #include <glad/gl.h>
 
 #define GLFW_INCLUDE_NONE
@@ -11,14 +16,25 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
-#include <cfloat>
-#include <cstdio>
 #include <iostream>
-#include <memory>
+#include <string>
+#include <vector>
 
 namespace horizon
 {
+    namespace
+    {
+        std::vector<std::string> gPendingDrops;
+
+        void dropCallback(GLFWwindow*, int count, const char** paths)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                if (paths[i]) gPendingDrops.emplace_back(paths[i]);
+            }
+        }
+    }
+
     Engine::Engine()
         : running(false),
           initialized(false),
@@ -35,658 +51,306 @@ namespace horizon
     bool Engine::initialize(
         int width,
         int height,
-        const std::string& title)
+        const std::string& title,
+        const EngineLaunchOptions& options
+    )
     {
-        if (initialized)
-        {
-            return true;
-        }
+        if (initialized) return true;
 
-        std::cout << "Initializing Horizon Engine 0.14.7.2...\n";
+        standaloneMode = options.standaloneGameMode;
+        profiler.reset();
+        Logger::instance().info(std::string("Initializing ") + kEngineTitle + "...");
 
-        // 1. Create the window and OpenGL context.
         if (!window.create(width, height, title))
         {
-            std::cerr << "Engine: Window initialization failed!\n";
+            Logger::instance().error("Engine: Window initialization failed!");
             return false;
         }
+        glfwSetDropCallback(window.nativeHandle(), dropCallback);
 
-        // 2. Initialize OpenGL functions.
         if (!gladLoadGL((GLADloadfunc)glfwGetProcAddress))
         {
-            std::cerr << "Engine: GLAD initialization failed!\n";
+            Logger::instance().error("Engine: GLAD initialization failed!");
             return false;
         }
 
-        std::cout << "OpenGL: "
-                  << glGetString(GL_VERSION)
-                  << '\n';
-
-        // 3. Initialize the input system.
         if (!input.initialize(window.nativeHandle()))
         {
-            std::cerr << "Engine: Input initialization failed!\n";
+            Logger::instance().error("Engine: Input initialization failed!");
             return false;
         }
 
-        // 4. Initialize Dear ImGui.
+        audio.initialize(false);
+
+        // Initialize .NET CoreCLR C# runtime host.
+        {
+            const auto rtConfig = ScriptEngine::findManagedFile("Horizon.runtimeconfig.json");
+            const auto rtDll = ScriptEngine::findManagedFile("Horizon.Runtime.dll");
+            if (!rtConfig.empty() && !rtDll.empty())
+            {
+                std::string err;
+                if (scriptEngine.initialize(rtConfig, rtDll, &err))
+                {
+                    scriptEngine.bindContext(&world, &audio, &scriptInput);
+                    const auto demoScripts = ScriptEngine::findManagedFile("../scripts/SkyCollectorCS.Scripts.dll");
+                    if (!demoScripts.empty()) scriptEngine.loadAssembly(demoScripts, &err);
+                }
+            }
+        }
+
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
-
         ImGuiIO& io = ImGui::GetIO();
         io.IniFilename = nullptr;
+        EditorTheme::apply();
 
-        ImGui::StyleColorsDark();
-
-        ImGuiStyle& style = ImGui::GetStyle();
-        style.WindowRounding = 0.0f;
-        style.FrameRounding = 5.0f;
-        style.GrabRounding = 5.0f;
-
-        // Give the editor a restrained Horizon-blue accent.
-        style.Colors[ImGuiCol_CheckMark] =
-            ImVec4(0.15f, 0.55f, 1.0f, 1.0f);
-        style.Colors[ImGuiCol_SliderGrab] =
-            ImVec4(0.15f, 0.55f, 1.0f, 1.0f);
-        style.Colors[ImGuiCol_Button] =
-            ImVec4(0.08f, 0.20f, 0.36f, 1.0f);
-        style.Colors[ImGuiCol_ButtonHovered] =
-            ImVec4(0.10f, 0.34f, 0.60f, 1.0f);
-        style.Colors[ImGuiCol_ButtonActive] =
-            ImVec4(0.12f, 0.43f, 0.75f, 1.0f);
-        style.Colors[ImGuiCol_Header] =
-            ImVec4(0.08f, 0.20f, 0.36f, 1.0f);
-        style.Colors[ImGuiCol_HeaderHovered] =
-            ImVec4(0.10f, 0.34f, 0.60f, 1.0f);
-        style.Colors[ImGuiCol_HeaderActive] =
-            ImVec4(0.12f, 0.43f, 0.75f, 1.0f);
-
-        if (!ImGui_ImplGlfw_InitForOpenGL(
-                window.nativeHandle(),
-                true))
+        if (!ImGui_ImplGlfw_InitForOpenGL(window.nativeHandle(), true) ||
+            !ImGui_ImplOpenGL3_Init("#version 330"))
         {
-            std::cerr << "Engine: ImGui GLFW initialization failed!\n";
-            ImGui::DestroyContext();
+            Logger::instance().error("Engine: ImGui initialization failed!");
             return false;
         }
-
-        if (!ImGui_ImplOpenGL3_Init("#version 330"))
-        {
-            std::cerr << "Engine: ImGui OpenGL initialization failed!\n";
-            ImGui_ImplGlfw_Shutdown();
-            ImGui::DestroyContext();
-            return false;
-        }
-
         imguiInitialized = true;
 
-        // Used by every early exit after ImGui has been fully initialized.
-        const auto cleanupImGui = [this]()
+        // Load requested project / scene, otherwise default showcase demo.
+        bool sceneLoaded = false;
+        if (!options.projectPath.empty())
         {
-            if (imguiInitialized)
+            std::string err;
+            if (ProjectManager::load(options.projectPath, project, &err))
             {
-                ImGui_ImplOpenGL3_Shutdown();
-                ImGui_ImplGlfw_Shutdown();
-                ImGui::DestroyContext();
-                imguiInitialized = false;
-            }
-        };
-
-        std::cout << "Horizon Boot UI initialized!\n";
-
-        // Draw one splash-screen stage.
-        // Each stage remains visible briefly so messages can be read.
-        const auto showSplashStage =
-            [this](float progress, const char* message, float duration)
-        {
-            using Clock = std::chrono::steady_clock;
-
-            const auto start = Clock::now();
-
-            while (std::chrono::duration<float>(
-                       Clock::now() - start).count() < duration)
-            {
-                if (window.shouldClose())
+                const auto sceneFile = ProjectManager::resolvePath(project, project.startupScene);
+                sceneLoaded = SceneSerializer::load(sceneFile.string(), world, &err);
+                renderer.getGraphicsSettings().applyPreset(project.defaultQuality);
+                window.setTitle(project.name + " — " + kEngineTitle);
+                if (!project.scriptAssembly.empty() && scriptEngine.isInitialized())
                 {
-                    return false;
+                    const auto sdll = ProjectManager::resolvePath(project, project.scriptAssembly);
+                    scriptEngine.loadAssembly(sdll, &err);
                 }
-
-                window.pollEvents();
-
-                glViewport(0, 0, window.width(), window.height());
-
-                glClearColor(
-                    0.025f,
-                    0.035f,
-                    0.075f,
-                    1.0f
-                );
-
-                glClear(GL_COLOR_BUFFER_BIT);
-
-                ImGui_ImplOpenGL3_NewFrame();
-                ImGui_ImplGlfw_NewFrame();
-                ImGui::NewFrame();
-
-                ImGuiIO& frameIO = ImGui::GetIO();
-
-                const float screenWidth = frameIO.DisplaySize.x;
-                const float screenHeight = frameIO.DisplaySize.y;
-
-                ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
-                ImGui::SetNextWindowSize(frameIO.DisplaySize);
-
-                ImGui::Begin(
-                    "HorizonBootScreen",
-                    nullptr,
-                    ImGuiWindowFlags_NoDecoration |
-                    ImGuiWindowFlags_NoMove |
-                    ImGuiWindowFlags_NoResize |
-                    ImGuiWindowFlags_NoSavedSettings |
-                    ImGuiWindowFlags_NoBackground
-                );
-
-                ImDrawList* draw = ImGui::GetWindowDrawList();
-
-                const ImVec2 center(
-                    screenWidth * 0.5f,
-                    screenHeight * 0.38f
-                );
-
-                const float animationTime =
-                    static_cast<float>(ImGui::GetTime());
-
-                const float pulse =
-                    0.75f + 0.25f *
-                    std::sin(animationTime * 2.0f);
-
-                // Background.
-                draw->AddRectFilled(
-                    ImVec2(0.0f, 0.0f),
-                    ImVec2(screenWidth, screenHeight),
-                    IM_COL32(6, 10, 23, 255)
-                );
-
-                // Animated Horizon logo.
-                const char* logo = "HORIZON";
-                const char* subtitle = "ENGINE";
-
-                ImFont* font = ImGui::GetFont();
-
-                const ImVec2 logoSize =
-                    font->CalcTextSizeA(
-                        44.0f,
-                        FLT_MAX,
-                        0.0f,
-                        logo
-                    );
-
-                draw->AddText(
-                    font,
-                    44.0f,
-                    ImVec2(
-                        center.x - logoSize.x * 0.5f,
-                        center.y - 45.0f
-                    ),
-                    IM_COL32(
-                        235,
-                        244,
-                        255,
-                        static_cast<int>(255.0f * pulse)
-                    ),
-                    logo
-                );
-
-                const ImVec2 subtitleSize =
-                    font->CalcTextSizeA(
-                        20.0f,
-                        FLT_MAX,
-                        0.0f,
-                        subtitle
-                    );
-
-                draw->AddText(
-                    font,
-                    20.0f,
-                    ImVec2(
-                        center.x - subtitleSize.x * 0.5f,
-                        center.y + 12.0f
-                    ),
-                    IM_COL32(45, 155, 255, 255),
-                    subtitle
-                );
-
-                // Animated blue accent line.
-                const float lineWidth =
-                    110.0f + 30.0f *
-                    std::sin(animationTime * 2.5f);
-
-                draw->AddLine(
-                    ImVec2(center.x - lineWidth, center.y + 49.0f),
-                    ImVec2(center.x + lineWidth, center.y + 49.0f),
-                    IM_COL32(35, 145, 255, 230),
-                    2.0f
-                );
-
-                // Loading section.
-                const float barWidth =
-                    std::min(480.0f, screenWidth * 0.72f);
-
-                const float barHeight = 8.0f;
-
-                const ImVec2 barStart(
-                    center.x - barWidth * 0.5f,
-                    screenHeight * 0.70f
-                );
-
-                const ImVec2 barEnd(
-                    center.x + barWidth * 0.5f,
-                    barStart.y + barHeight
-                );
-
-                draw->AddText(
-                    ImVec2(barStart.x, barStart.y - 43.0f),
-                    IM_COL32(210, 225, 245, 255),
-                    "INITIALIZING ENGINE SYSTEMS"
-                );
-
-                draw->AddRectFilled(
-                    barStart,
-                    barEnd,
-                    IM_COL32(30, 43, 65, 255),
-                    5.0f
-                );
-
-                draw->AddRectFilled(
-                    barStart,
-                    ImVec2(
-                        barStart.x + barWidth *
-                            std::clamp(progress, 0.0f, 1.0f),
-                        barEnd.y
-                    ),
-                    IM_COL32(35, 145, 255, 255),
-                    5.0f
-                );
-
-                // Current initialization message.
-                draw->AddText(
-                    ImVec2(barStart.x, barStart.y + 22.0f),
-                    IM_COL32(145, 170, 205, 255),
-                    message
-                );
-
-                // Percentage.
-                char percentageText[32];
-
-                std::snprintf(
-                    percentageText,
-                    sizeof(percentageText),
-                    "%.0f%%",
-                    progress * 100.0f
-                );
-
-                const ImVec2 percentageSize =
-                    ImGui::CalcTextSize(percentageText);
-
-                draw->AddText(
-                    ImVec2(
-                        barEnd.x - percentageSize.x,
-                        barStart.y + 22.0f
-                    ),
-                    IM_COL32(80, 175, 255, 255),
-                    percentageText
-                );
-
-                // Footer.
-                const char* footer =
-                    "Horizon Engine 0.14.7.2  |  Windows";
-
-                const ImVec2 footerSize =
-                    ImGui::CalcTextSize(footer);
-
-                draw->AddText(
-                    ImVec2(
-                        center.x - footerSize.x * 0.5f,
-                        screenHeight - 35.0f
-                    ),
-                    IM_COL32(90, 110, 140, 255),
-                    footer
-                );
-
-                ImGui::End();
-
-                ImGui::Render();
-
-                ImGui_ImplOpenGL3_RenderDrawData(
-                    ImGui::GetDrawData()
-                );
-
-                window.swapBuffers();
             }
-
-            return true;
-        };
-
-        // 5. Show the first boot stage.
-        if (!showSplashStage(
-                0.10f,
-                "OpenGL context established...",
-                0.30f))
+        }
+        else if (!options.scenePath.empty())
         {
-            cleanupImGui();
-            return false;
+            std::string err;
+            sceneLoaded = SceneSerializer::load(options.scenePath, world, &err);
         }
 
-        // 6. Input system is ready.
-        std::cout << "Input System initialized!\n";
-
-        if (!showSplashStage(
-                0.25f,
-                "Initializing input system...",
-                0.30f))
+        if (!sceneLoaded)
         {
-            cleanupImGui();
-            return false;
+            PlayableGame::buildDemoScene(world, assets);
+            project.name = "SkyCollectorCS";
+            project.startupScene = "scenes/sky_collector_cs.hscene";
         }
 
-        // 7. Create objects in the World.
-        world.clear();
+        camera.setPosition(0.0f, 7.5f, 14.5f);
+        camera.lookAt(0.0f, 1.0f, -1.5f);
 
-        GameObject& centerCube =
-            world.createObject("CenterCube");
-
-        centerCube.getTransform().position =
-            Vec3(0.0f, 0.0f, 0.0f);
-
-        centerCube.getTransform().scale =
-            Vec3(1.0f, 1.0f, 1.0f);
-
-        centerCube.getMaterial().color =
-            Vec3(0.15f, 0.55f, 1.0f);
-
-        GameObject& leftCube =
-            world.createObject("LeftCube");
-
-        leftCube.getTransform().position =
-            Vec3(-1.8f, 0.0f, 0.0f);
-
-        leftCube.getTransform().scale =
-            Vec3(0.8f, 0.8f, 0.8f);
-
-        leftCube.getTransform().rotation =
-            Vec3(0.0f, 25.0f, 0.0f);
-
-        leftCube.getMaterial().color =
-            Vec3(1.0f, 0.08f, 0.08f);
-
-        GameObject& rightCube =
-            world.createObject("RightCube");
-
-        rightCube.getTransform().position =
-            Vec3(1.8f, 0.0f, 0.0f);
-
-        rightCube.getTransform().scale =
-            Vec3(1.2f, 1.2f, 1.2f);
-
-        rightCube.getTransform().rotation =
-            Vec3(0.0f, -25.0f, 0.0f);
-
-        rightCube.getMaterial().color =
-            Vec3(0.08f, 1.0f, 0.15f);
-
-        std::cout
-            << "World initialized with "
-            << world.getObjectCount()
-            << " GameObjects.\n";
-
-        if (!showSplashStage(
-                0.43f,
-                "Creating world and GameObjects...",
-                0.30f))
-        {
-            cleanupImGui();
-            world.clear();
-            return false;
-        }
-
-        // 8. Create one reusable cube Mesh.
-        std::shared_ptr<Mesh> cubeMesh =
-            Mesh::createCube();
-
-        if (!cubeMesh)
-        {
-            std::cerr << "Engine: Cube Mesh creation failed!\n";
-
-            cleanupImGui();
-            world.clear();
-            return false;
-        }
-
-        centerCube.setMesh(cubeMesh);
-        leftCube.setMesh(cubeMesh);
-        rightCube.setMesh(cubeMesh);
-
-        std::cout << "Mesh System initialized!\n";
-        std::cout << "Material System initialized!\n";
-
-        if (!showSplashStage(
-                0.65f,
-                "Loading meshes and materials...",
-                0.30f))
-        {
-            cleanupImGui();
-            world.clear();
-            return false;
-        }
-
-        // 9. Initialize the renderer.
         if (!renderer.create())
         {
-            std::cerr << "Engine: Renderer initialization failed!\n";
-
-            cleanupImGui();
-            world.clear();
+            Logger::instance().error("Engine: Renderer initialization failed!");
             return false;
         }
 
-        if (!showSplashStage(
-                0.88f,
-                "Initializing Horizon Renderer...",
-                0.35f))
+        viewportFbo.createColorDepth(800, 500);
+
+        if (standaloneMode)
         {
-            renderer.destroy();
-            cleanupImGui();
-            world.clear();
-            return false;
+            game.startSession(world, assets, camera, audio, true);
+            scriptEngine.startScripts(world);
         }
-
-        // 10. Engine initialization complete.
-        if (!showSplashStage(
-                1.0f,
-                "HORIZON ENGINE READY!",
-                0.85f))
-        {
-            renderer.destroy();
-            cleanupImGui();
-            world.clear();
-            return false;
-        }
-
-        // Keep ImGui alive. It now transitions from the boot screen
-        // into the interactive Horizon Editor.
-        input.setCursorCaptured(false);
 
         initialized = true;
         running = true;
-
-        std::cout << "\nHorizon Engine 0.14.7.2 initialized successfully!\n";
-        std::cout << "Horizon Editor initialized!\n";
-
+        exitRequested = false;
+        Logger::instance().info(std::string(kEngineTitle) + " ready!");
         return true;
     }
 
     void Engine::run()
     {
-        if (!initialized)
-        {
-            std::cerr << "Engine must be initialized before running!\n";
-            return;
-        }
-
-        std::cout << "\n================================\n";
-        std::cout << "     HORIZON ENGINE 0.14.7.2\n";
-        std::cout << "================================\n";
-        std::cout << "WASD       - Move camera (when captured)\n";
-        std::cout << "Mouse      - Look around (when captured)\n";
-        std::cout << "Scroll     - Adjust FOV (when captured)\n";
-        std::cout << "TAB        - Capture/release mouse\n";
-        std::cout << "ESC        - Exit\n";
-        std::cout << "================================\n\n";
+        if (!initialized) return;
 
         using Clock = std::chrono::steady_clock;
+        auto prevTime = Clock::now();
 
-        auto previousFrameTime = Clock::now();
-
-        while (running && !window.shouldClose())
+        while (running && !exitRequested && !window.shouldClose())
         {
-            const auto currentFrameTime = Clock::now();
+            const auto now = Clock::now();
+            const float rawDt = std::chrono::duration<float>(now - prevTime).count();
+            prevTime = now;
 
-            const float rawDeltaTime =
-                std::chrono::duration<float>(
-                    currentFrameTime - previousFrameTime
-                ).count();
-
-            previousFrameTime = currentFrameTime;
-
-            // Profile the real frame duration before clamping the value
-            // used by simulation and camera movement.
-            profiler.recordFrame(
-                static_cast<double>(rawDeltaTime)
-            );
-
-            const float deltaTime =
-                std::min(rawDeltaTime, 0.1f);
+            profiler.recordFrame(static_cast<double>(rawDt));
+            const float dt = std::min(rawDt, 0.1f);
 
             window.pollEvents();
             input.update();
 
+            if (vsyncSetting != window.isVSyncEnabled()) window.setVSync(vsyncSetting);
+
             if (input.isKeyPressed(GLFW_KEY_ESCAPE))
             {
-                running = false;
-                break;
+                if (game.isActive() && !standaloneMode) game.stopSession(world, camera);
+                else { running = false; break; }
             }
 
-            const bool tabPressed =
-                input.isKeyPressed(GLFW_KEY_TAB);
+            EditorContext editorCtx{
+                world, assets, renderer, camera, profiler, audio, game, scriptEngine,
+                viewportFbo, project, vsyncSetting, exitRequested, window.width(), window.height()
+            };
 
-            if (tabPressed && !previousTabPressed)
+            if (!gPendingDrops.empty())
             {
-                input.setCursorCaptured(
-                    !input.isCursorCaptured()
-                );
+                editor.handleDroppedFiles(gPendingDrops, editorCtx);
+                gPendingDrops.clear();
             }
 
-            previousTabPressed = tabPressed;
-
-            // Camera controls are active only while the cursor is captured.
-            if (input.isCursorCaptured())
+            if (!standaloneMode)
             {
-                if (input.isKeyPressed(GLFW_KEY_W))
+                const bool f5 = input.isKeyPressed(GLFW_KEY_F5);
+                if (f5 && !previousF5Pressed)
                 {
-                    camera.processKeyboard(
-                        CameraDirection::Forward,
-                        deltaTime
-                    );
+                    if (game.isActive()) { scriptEngine.stopScripts(world); game.stopSession(world, camera); }
+                    else { input.setCursorCaptured(false); game.startSession(world, assets, camera, audio, true); scriptEngine.startScripts(world); }
                 }
+                previousF5Pressed = f5;
+            }
 
-                if (input.isKeyPressed(GLFW_KEY_S))
+            if (game.isActive())
+            {
+                const bool pKey = input.isKeyPressed(GLFW_KEY_P);
+                if (pKey && !previousPausePressed) game.togglePause();
+                previousPausePressed = pKey;
+
+                const bool rKey = input.isKeyPressed(GLFW_KEY_R);
+                if (rKey && !previousRestartPressed) game.restartSession(world, assets, camera, audio);
+                previousRestartPressed = rKey;
+
+                scriptInput.beginFrame();
+                const int keys[] = { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D,
+                                     GLFW_KEY_UP, GLFW_KEY_DOWN, GLFW_KEY_LEFT, GLFW_KEY_RIGHT, GLFW_KEY_SPACE };
+                for (int k : keys) scriptInput.setKey(k, input.isKeyPressed(k));
+
+                PlayerInputState pInput;
+                pInput.moveForward = input.isKeyPressed(GLFW_KEY_W) || input.isKeyPressed(GLFW_KEY_UP);
+                pInput.moveBackward = input.isKeyPressed(GLFW_KEY_S) || input.isKeyPressed(GLFW_KEY_DOWN);
+                pInput.moveLeft = input.isKeyPressed(GLFW_KEY_A) || input.isKeyPressed(GLFW_KEY_LEFT);
+                pInput.moveRight = input.isKeyPressed(GLFW_KEY_D) || input.isKeyPressed(GLFW_KEY_RIGHT);
+                pInput.jumpPressed = input.isKeyPressed(GLFW_KEY_SPACE);
+
+                double physMs = 0.0;
                 {
-                    camera.processKeyboard(
-                        CameraDirection::Backward,
-                        deltaTime
-                    );
+                    ScopedTimerMs t(physMs);
+                    game.update(world, physics, camera, audio, pInput, dt);
+                    if (scriptEngine.isAssemblyLoaded())
+                    {
+                        scriptEngine.bindContext(&world, &audio, &scriptInput);
+                        scriptEngine.updateScripts(world, dt);
+                        scriptEngine.dispatchPhysicsEvents(world, physics.getLastEvents());
+                    }
                 }
-
-                if (input.isKeyPressed(GLFW_KEY_A))
-                {
-                    camera.processKeyboard(
-                        CameraDirection::Left,
-                        deltaTime
-                    );
-                }
-
-                if (input.isKeyPressed(GLFW_KEY_D))
-                {
-                    camera.processKeyboard(
-                        CameraDirection::Right,
-                        deltaTime
-                    );
-                }
-
-                camera.processMouseMovement(
-                    input.mouseDeltaX(),
-                    input.mouseDeltaY()
-                );
-
-                const float scroll =
-                    input.consumeScrollDeltaY();
-
-                if (scroll != 0.0f)
-                {
-                    camera.processMouseScroll(scroll);
-                }
+                profiler.setPhysicsTimeMs(physMs);
+                input.consumeScrollDeltaY();
             }
             else
             {
-                // Discard editor scroll input so it is not applied to the
-                // camera after the user captures the cursor again.
-                input.consumeScrollDeltaY();
+                profiler.setPhysicsTimeMs(0.0);
+                const bool ctrl = input.isKeyPressed(GLFW_KEY_LEFT_CONTROL) || input.isKeyPressed(GLFW_KEY_RIGHT_CONTROL);
+                const bool sKey = ctrl && input.isKeyPressed(GLFW_KEY_S);
+                if (sKey && !previousSavePressed) editor.triggerSave(editorCtx);
+                previousSavePressed = sKey;
+
+                const bool zKey = ctrl && input.isKeyPressed(GLFW_KEY_Z);
+                if (zKey && !previousUndoPressed) editor.triggerUndo(world);
+                previousUndoPressed = zKey;
+
+                const bool yKey = ctrl && input.isKeyPressed(GLFW_KEY_Y);
+                if (yKey && !previousRedoPressed) editor.triggerRedo(world);
+                previousRedoPressed = yKey;
+
+                const bool dKey = ctrl && input.isKeyPressed(GLFW_KEY_D);
+                if (dKey && !previousDuplicatePressed) editor.triggerDuplicate(world);
+                previousDuplicatePressed = dKey;
+
+                const bool delKey = input.isKeyPressed(GLFW_KEY_DELETE) && !ImGui::GetIO().WantTextInput;
+                if (delKey && !previousDeletePressed) editor.triggerDelete(world);
+                previousDeletePressed = delKey;
+
+                const bool tabKey = input.isKeyPressed(GLFW_KEY_TAB);
+                if (tabKey && !previousTabPressed) input.setCursorCaptured(!input.isCursorCaptured());
+                previousTabPressed = tabKey;
+
+                if (input.isCursorCaptured())
+                {
+                    if (input.isKeyPressed(GLFW_KEY_W)) camera.processKeyboard(CameraDirection::Forward, dt);
+                    if (input.isKeyPressed(GLFW_KEY_S)) camera.processKeyboard(CameraDirection::Backward, dt);
+                    if (input.isKeyPressed(GLFW_KEY_A)) camera.processKeyboard(CameraDirection::Left, dt);
+                    if (input.isKeyPressed(GLFW_KEY_D)) camera.processKeyboard(CameraDirection::Right, dt);
+                    if (input.isKeyPressed(GLFW_KEY_E)) camera.processKeyboard(CameraDirection::Up, dt);
+                    if (input.isKeyPressed(GLFW_KEY_Q)) camera.processKeyboard(CameraDirection::Down, dt);
+                    camera.processMouseMovement(input.mouseDeltaX(), input.mouseDeltaY());
+                    const float scroll = input.consumeScrollDeltaY();
+                    if (scroll != 0.0f) camera.processMouseScroll(scroll);
+                }
+                else
+                {
+                    input.consumeScrollDeltaY();
+                }
             }
 
-            // Start the ImGui frame and draw the editor.
-            ImGui_ImplOpenGL3_NewFrame();
-            ImGui_ImplGlfw_NewFrame();
-            ImGui::NewFrame();
+            // Render 3D scene into offscreen Viewport FBO in Editor Mode, or full window in Play/Standalone Mode.
+            double renderMs = 0.0;
+            {
+                ScopedTimerMs t(renderMs);
+                if (!game.isActive() && !standaloneMode)
+                {
+                    int vw = 640, vh = 400;
+                    editor.getViewportTargetSize(vw, vh);
+                    viewportFbo.resize(vw, vh);
+                    const GizmoRenderState gizmo = editor.getGizmoState();
+                    renderer.renderToFramebuffer(camera, world, viewportFbo, &assets, &gizmo);
+                }
+                else
+                {
+                    renderer.render(camera, world, window.width(), window.height(), &assets, nullptr);
+                }
+            }
+            profiler.setRenderTimeMs(renderMs);
+            profiler.setRenderStats(renderer.getLastRenderStats());
 
-            editor.render(world);
-
-            ImGui::Render();
-
-            // Draw the 3D scene first, then composite the editor UI over it.
-            renderer.render(
-                camera,
-                world,
-                window.width(),
-                window.height()
-            );
-
-            ImGui_ImplOpenGL3_RenderDrawData(
-                ImGui::GetDrawData()
-            );
+            double uiMs = 0.0;
+            {
+                ScopedTimerMs t(uiMs);
+                ImGui_ImplOpenGL3_NewFrame();
+                ImGui_ImplGlfw_NewFrame();
+                ImGui::NewFrame();
+                if (!standaloneMode) editor.render(editorCtx);
+                ImGui::Render();
+                ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+            }
+            profiler.setUiTimeMs(uiMs);
 
             window.swapBuffers();
         }
-
-        std::cout << "\nHorizon Engine main loop stopped.\n";
 
         shutdown();
     }
 
     void Engine::shutdown()
     {
-        if (!initialized && !imguiInitialized)
-        {
-            return;
-        }
-
-        std::cout << "Shutting down Horizon Engine...\n";
-
+        if (!initialized && !imguiInitialized) return;
         running = false;
 
         if (initialized)
         {
+            editor.saveWorkspaceLayout();
+            scriptEngine.stopScripts(world);
+            scriptEngine.shutdown();
+            audio.shutdown();
+            viewportFbo.destroy();
             renderer.destroy();
             world.clear();
+            assets.clear();
         }
 
         if (imguiInitialized)
@@ -696,24 +360,10 @@ namespace horizon
             ImGui::DestroyContext();
             imguiInitialized = false;
         }
-
         initialized = false;
-
-        std::cout << "Horizon Engine shutdown complete!\n";
     }
 
-    bool Engine::isRunning() const
-    {
-        return running;
-    }
-
-    Profiler& Engine::getProfiler() noexcept
-    {
-        return profiler;
-    }
-
-    const Profiler& Engine::getProfiler() const noexcept
-    {
-        return profiler;
-    }
+    bool Engine::isRunning() const { return running; }
+    Profiler& Engine::getProfiler() noexcept { return profiler; }
+    const Profiler& Engine::getProfiler() const noexcept { return profiler; }
 }

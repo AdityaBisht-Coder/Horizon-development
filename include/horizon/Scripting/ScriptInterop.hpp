@@ -1,0 +1,226 @@
+#pragma once
+
+#include <cstdint>
+
+#ifdef _WIN32
+#define HORIZON_SCRIPT_CALL __cdecl
+#else
+#define HORIZON_SCRIPT_CALL
+#endif
+
+namespace horizon
+{
+    enum class ScriptFieldType : std::int32_t
+    {
+        Float = 0,
+        Int = 1,
+        Bool = 2,
+        String = 3,
+        Vec3 = 4
+    };
+
+    struct ScriptVec3
+    {
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+    };
+
+    struct ScriptFieldInfo
+    {
+        char name[64]{};
+        std::int32_t type = 0;
+    };
+
+    // Stable C-ABI native callback table passed from C++20 to Horizon.Runtime.dll.
+    // All entity references use stable uint64_t GameObject IDs (never raw pointers).
+    struct HorizonNativeApi
+    {
+        std::uint32_t abiVersion;
+
+        // Logging
+        void (HORIZON_SCRIPT_CALL* logInfo)(const char* utf8Message);
+        void (HORIZON_SCRIPT_CALL* logWarning)(const char* utf8Message);
+        void (HORIZON_SCRIPT_CALL* logError)(const char* utf8Message);
+
+        // Entity queries & lifecycle
+        std::uint8_t (HORIZON_SCRIPT_CALL* entityExists)(std::uint64_t entityId);
+        std::uint64_t (HORIZON_SCRIPT_CALL* findEntityByName)(const char* utf8Name);
+        std::uint64_t (HORIZON_SCRIPT_CALL* findEntityByTag)(const char* utf8Tag);
+        std::int32_t (HORIZON_SCRIPT_CALL* findEntitiesByTag)(
+            const char* utf8Tag,
+            std::uint64_t* outIds,
+            std::int32_t maxCount
+        );
+        std::uint64_t (HORIZON_SCRIPT_CALL* createEntity)(const char* utf8Name);
+        std::uint8_t (HORIZON_SCRIPT_CALL* destroyEntity)(std::uint64_t entityId);
+        std::int32_t (HORIZON_SCRIPT_CALL* getEntityCount)();
+
+        std::int32_t (HORIZON_SCRIPT_CALL* getEntityName)(
+            std::uint64_t entityId, char* outUtf8, std::int32_t bufferSize
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setEntityName)(
+            std::uint64_t entityId, const char* utf8Name
+        );
+        std::int32_t (HORIZON_SCRIPT_CALL* getEntityTag)(
+            std::uint64_t entityId, char* outUtf8, std::int32_t bufferSize
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setEntityTag)(
+            std::uint64_t entityId, const char* utf8Tag
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* getEntityVisible)(std::uint64_t entityId);
+        std::uint8_t (HORIZON_SCRIPT_CALL* setEntityVisible)(
+            std::uint64_t entityId, std::uint8_t visible
+        );
+
+        // Transform
+        std::uint8_t (HORIZON_SCRIPT_CALL* getPosition)(
+            std::uint64_t entityId, ScriptVec3* outPos
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setPosition)(
+            std::uint64_t entityId, ScriptVec3 pos
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* getRotation)(
+            std::uint64_t entityId, ScriptVec3* outRot
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setRotation)(
+            std::uint64_t entityId, ScriptVec3 rot
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* getScale)(
+            std::uint64_t entityId, ScriptVec3* outScale
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setScale)(
+            std::uint64_t entityId, ScriptVec3 scale
+        );
+
+        // Material
+        std::uint8_t (HORIZON_SCRIPT_CALL* getMaterialColor)(
+            std::uint64_t entityId, ScriptVec3* outColor
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setMaterialColor)(
+            std::uint64_t entityId, ScriptVec3 color
+        );
+
+        // Physics
+        std::uint8_t (HORIZON_SCRIPT_CALL* getVelocity)(
+            std::uint64_t entityId, ScriptVec3* outVel
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setVelocity)(
+            std::uint64_t entityId, ScriptVec3 vel
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* isGrounded)(std::uint64_t entityId);
+
+        // Input
+        std::uint8_t (HORIZON_SCRIPT_CALL* getKey)(std::int32_t keyCode);
+        std::uint8_t (HORIZON_SCRIPT_CALL* getKeyDown)(std::int32_t keyCode);
+        std::uint8_t (HORIZON_SCRIPT_CALL* getKeyUp)(std::int32_t keyCode);
+
+        // Time
+        float (HORIZON_SCRIPT_CALL* getDeltaTime)();
+        float (HORIZON_SCRIPT_CALL* getFixedDeltaTime)();
+        float (HORIZON_SCRIPT_CALL* getElapsedTime)();
+        std::int32_t (HORIZON_SCRIPT_CALL* getFrameCount)();
+
+        // Audio
+        std::uint8_t (HORIZON_SCRIPT_CALL* playAudio)(
+            const char* utf8ClipName, float volume
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* playAudioChannel)(
+            const char* utf8ClipName, float volume, std::int32_t channel
+        );
+
+        // Material PBR (ABI v2)
+        std::uint8_t (HORIZON_SCRIPT_CALL* getMaterialMetallic)(
+            std::uint64_t entityId, float* outVal
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setMaterialMetallic)(
+            std::uint64_t entityId, float val
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* getMaterialRoughness)(
+            std::uint64_t entityId, float* outVal
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* setMaterialRoughness)(
+            std::uint64_t entityId, float val
+        );
+
+        // Physics queries (ABI v2)
+        std::uint8_t (HORIZON_SCRIPT_CALL* raycast)(
+            ScriptVec3 origin, ScriptVec3 direction, float maxDist,
+            std::uint64_t ignoreId, std::uint32_t layerMask,
+            std::uint64_t* outEntityId, float* outDist, ScriptVec3* outPoint
+        );
+    };
+
+    // Managed host entry points exported via [UnmanagedCallersOnly] in Horizon.Runtime.dll.
+    struct ManagedHostFunctions
+    {
+        std::int32_t (HORIZON_SCRIPT_CALL* initialize)(const HorizonNativeApi* api) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* loadScriptAssembly)(const char* utf8DllPath) = nullptr;
+        void (HORIZON_SCRIPT_CALL* unloadScriptAssembly)() = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getScriptTypeCount)() = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getScriptTypeName)(
+            std::int32_t index, char* outUtf8, std::int32_t bufferSize
+        ) = nullptr;
+
+        std::uint64_t (HORIZON_SCRIPT_CALL* createInstance)(
+            std::uint64_t entityId, const char* utf8TypeName
+        ) = nullptr;
+        void (HORIZON_SCRIPT_CALL* destroyInstance)(std::uint64_t instanceId) = nullptr;
+
+        void (HORIZON_SCRIPT_CALL* invokeAwake)(std::uint64_t instanceId) = nullptr;
+        void (HORIZON_SCRIPT_CALL* invokeStart)(std::uint64_t instanceId) = nullptr;
+        void (HORIZON_SCRIPT_CALL* invokeUpdate)(std::uint64_t instanceId, float deltaTime) = nullptr;
+        void (HORIZON_SCRIPT_CALL* invokeFixedUpdate)(std::uint64_t instanceId, float fixedDt) = nullptr;
+        void (HORIZON_SCRIPT_CALL* invokeOnCollision)(
+            std::uint64_t instanceId, std::uint64_t otherEntityId
+        ) = nullptr;
+        void (HORIZON_SCRIPT_CALL* invokeOnTrigger)(
+            std::uint64_t instanceId, std::uint64_t otherEntityId
+        ) = nullptr;
+        void (HORIZON_SCRIPT_CALL* invokeOnDestroy)(std::uint64_t instanceId) = nullptr;
+
+        std::int32_t (HORIZON_SCRIPT_CALL* getFieldCount)(std::uint64_t instanceId) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getFieldInfo)(
+            std::uint64_t instanceId, std::int32_t index, ScriptFieldInfo* outInfo
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getFieldFloat)(
+            std::uint64_t instanceId, const char* name, float* outVal
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* setFieldFloat)(
+            std::uint64_t instanceId, const char* name, float val
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getFieldInt)(
+            std::uint64_t instanceId, const char* name, std::int32_t* outVal
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* setFieldInt)(
+            std::uint64_t instanceId, const char* name, std::int32_t val
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getFieldBool)(
+            std::uint64_t instanceId, const char* name, std::uint8_t* outVal
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* setFieldBool)(
+            std::uint64_t instanceId, const char* name, std::uint8_t val
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getFieldString)(
+            std::uint64_t instanceId, const char* name, char* outUtf8, std::int32_t bufferSize
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* setFieldString)(
+            std::uint64_t instanceId, const char* name, const char* val
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getFieldVec3)(
+            std::uint64_t instanceId, const char* name, ScriptVec3* outVal
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* setFieldVec3)(
+            std::uint64_t instanceId, const char* name, ScriptVec3 val
+        ) = nullptr;
+
+        std::int32_t (HORIZON_SCRIPT_CALL* getLastError)(
+            char* outUtf8, std::int32_t bufferSize
+        ) = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getExceptionCount)() = nullptr;
+        void (HORIZON_SCRIPT_CALL* clearLastError)() = nullptr;
+        std::int32_t (HORIZON_SCRIPT_CALL* getRuntimeVersion)(
+            char* outUtf8, std::int32_t bufferSize
+        ) = nullptr;
+    };
+}

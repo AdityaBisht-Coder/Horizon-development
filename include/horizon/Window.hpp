@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <string>
@@ -24,13 +23,19 @@ namespace horizon
         void swapBuffers() const;
 
         bool shouldClose() const;
+        void requestClose() const;
         GLFWwindow* nativeHandle() const;
 
         int width() const;
         int height() const;
 
+        void setVSync(bool enabled);
+        bool isVSyncEnabled() const noexcept;
+        void setTitle(const std::string& title) const;
+
     private:
         GLFWwindow* handle;
         bool glfwInitialized;
+        bool vsyncEnabled = true;
     };
 }

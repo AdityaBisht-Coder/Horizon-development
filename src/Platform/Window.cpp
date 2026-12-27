@@ -1,4 +1,3 @@
-
 #include "horizon/Window.hpp"
 
 #include <GLFW/glfw3.h>
@@ -67,8 +66,8 @@ namespace horizon
         // Make this window's OpenGL context current.
         glfwMakeContextCurrent(handle);
 
-        // Enable VSync.
-        glfwSwapInterval(1);
+        // Enable VSync by default.
+        setVSync(true);
 
         std::cout << "Horizon Window created successfully!\n";
 
@@ -96,6 +95,14 @@ namespace horizon
         }
 
         return glfwWindowShouldClose(handle);
+    }
+
+    void Window::requestClose() const
+    {
+        if (handle != nullptr)
+        {
+            glfwSetWindowShouldClose(handle, GLFW_TRUE);
+        }
     }
 
     GLFWwindow* Window::nativeHandle() const
@@ -127,5 +134,27 @@ namespace horizon
         glfwGetWindowSize(handle, nullptr, &windowHeight);
 
         return windowHeight;
+    }
+
+    void Window::setVSync(bool enabled)
+    {
+        vsyncEnabled = enabled;
+        if (handle != nullptr)
+        {
+            glfwSwapInterval(enabled ? 1 : 0);
+        }
+    }
+
+    bool Window::isVSyncEnabled() const noexcept
+    {
+        return vsyncEnabled;
+    }
+
+    void Window::setTitle(const std::string& title) const
+    {
+        if (handle != nullptr)
+        {
+            glfwSetWindowTitle(handle, title.c_str());
+        }
     }
 }

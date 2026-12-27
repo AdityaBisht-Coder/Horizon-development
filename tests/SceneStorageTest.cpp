@@ -206,6 +206,27 @@ int main()
     );
 
     // ---------------------------------------------------------
+    // DELETE SCENE SAFETY
+    // ---------------------------------------------------------
+
+    check(
+        !storage.deleteScene(scenesDirectory / "Ignore.txt", &errorMessage),
+        "Refuse deleting non-scene file"
+    );
+    check(
+        !storage.deleteScene(testRoot / "Outside.hscene", &errorMessage),
+        "Refuse deleting file outside Scenes directory"
+    );
+    check(
+        storage.deleteScene(scenesDirectory / "Beta.hscene", &errorMessage),
+        "Delete valid scene file inside Scenes directory"
+    );
+    check(
+        !std::filesystem::exists(scenesDirectory / "Beta.hscene"),
+        "Deleted scene file no longer exists"
+    );
+
+    // ---------------------------------------------------------
     // CLEANUP
     // ---------------------------------------------------------
 

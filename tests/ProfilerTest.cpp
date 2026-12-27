@@ -142,6 +142,54 @@ int main()
     );
 
     // ---------------------------------------------------------
+    // HISTORY, MIN/MAX/AVG & RENDER STATS (v0.14.8+)
+    // ---------------------------------------------------------
+
+    profiler.recordFrame(0.010);
+    profiler.recordFrame(0.020);
+    profiler.recordFrame(0.030);
+
+    check(
+        profiler.getFrameTimeHistory().size() == 3,
+        "Frame-time history tracks recorded samples"
+    );
+    check(
+        std::abs(profiler.getMinFrameTimeMs() - 10.0) < 0.01,
+        "Tracks minimum frame time"
+    );
+    check(
+        std::abs(profiler.getMaxFrameTimeMs() - 30.0) < 0.01,
+        "Tracks maximum frame time"
+    );
+    check(
+        std::abs(profiler.getAverageFrameTimeMs() - 20.0) < 0.01,
+        "Tracks average frame time"
+    );
+
+    horizon::RenderStats stats;
+    stats.objectCount = 12;
+    stats.visibleObjectCount = 10;
+    stats.drawCalls = 9;
+    stats.triangleCount = 240;
+    profiler.setRenderStats(stats);
+
+    check(
+        profiler.getRenderStats().drawCalls == 9 &&
+        profiler.getRenderStats().triangleCount == 240,
+        "Stores render statistics"
+    );
+
+    profiler.setPhysicsTimeMs(1.25);
+    profiler.setRenderTimeMs(4.5);
+    profiler.setUiTimeMs(0.75);
+    check(
+        std::abs(profiler.getPhysicsTimeMs() - 1.25) < 0.001 &&
+        std::abs(profiler.getRenderTimeMs() - 4.5) < 0.001 &&
+        std::abs(profiler.getUiTimeMs() - 0.75) < 0.001,
+        "Tracks subsystem timing breakdown"
+    );
+
+    // ---------------------------------------------------------
     // RESULTS
     // ---------------------------------------------------------
 

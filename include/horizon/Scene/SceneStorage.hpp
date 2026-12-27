@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <filesystem>
@@ -39,6 +38,12 @@ namespace horizon
         bool getScenePath(
             const std::string& sceneName,
             std::filesystem::path& outputPath,
+            std::string* errorMessage = nullptr
+        ) const;
+
+        // Safely deletes a scene file inside the Scenes directory.
+        bool deleteScene(
+            const std::filesystem::path& scenePath,
             std::string* errorMessage = nullptr
         ) const;
 

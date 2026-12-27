@@ -1,15 +1,46 @@
 #pragma once
 
-#include "horizon/Shader.hpp"
+#include "horizon/Assets/AssetManager.hpp"
 #include "horizon/Camera.hpp"
-#include "horizon/Scene/World.hpp"
+#include "horizon/Core/Math.hpp"
+#include "horizon/Core/Profiler.hpp"
+#include "horizon/Renderer/Framebuffer.hpp"
+#include "horizon/Renderer/GraphicsSettings.hpp"
+#include "horizon/Renderer/Texture.hpp"
 #include "horizon/Scene/Mesh.hpp"
+#include "horizon/Scene/World.hpp"
+#include "horizon/Shader.hpp"
 
-#include <memory>
+#include <cstdint>
 #include <map>
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace horizon
 {
+    enum class GizmoMode
+    {
+        None,
+        Move,
+        Rotate,
+        Scale
+    };
+
+    enum class GizmoSpace
+    {
+        Global,
+        Local
+    };
+
+    struct GizmoRenderState
+    {
+        std::uint64_t selectedObjectId = 0;
+        GizmoMode mode = GizmoMode::Move;
+        GizmoSpace space = GizmoSpace::Global;
+        bool drawGizmo = false;
+    };
+
     class Renderer
     {
     public:
@@ -25,10 +56,25 @@ namespace horizon
             const Camera& camera,
             const World& world,
             int width,
-            int height
+            int height,
+            const AssetManager* assets = nullptr,
+            const GizmoRenderState* gizmo = nullptr
+        );
+
+        void renderToFramebuffer(
+            const Camera& camera,
+            const World& world,
+            Framebuffer& target,
+            const AssetManager* assets = nullptr,
+            const GizmoRenderState* gizmo = nullptr
         );
 
         void destroy();
+
+        GraphicsSettings& getGraphicsSettings() noexcept;
+        const GraphicsSettings& getGraphicsSettings() const noexcept;
+        const RenderStats& getLastRenderStats() const noexcept;
+        unsigned int getShadowMapTexture() const noexcept;
 
     private:
         struct MeshGPU
@@ -38,9 +84,39 @@ namespace horizon
             int vertexCount = 0;
         };
 
+        bool createGridResources();
+        bool createSkyboxResources();
+        bool createGizmoResources();
+        void destroyAuxResources();
+
+        MeshGPU& getOrUploadMesh(const std::shared_ptr<Mesh>& mesh);
+        unsigned int resolveTextureId(const std::string& name, const AssetManager* assets, bool isNormalMap);
+
+        void renderShadowPass(const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix);
+        void renderSkybox(const Mat4& view, const Mat4& projection, const Vec3& dirLightDir, bool hasDirLight);
+        void renderGizmoOverlay(const World& world, const Mat4& viewProjection, const GizmoRenderState& gizmo);
+
         bool initialized;
 
-        std::unique_ptr<Shader> shader;
+        std::unique_ptr<Shader> pbrShader;
+        std::unique_ptr<Shader> shadowShader;
+        std::unique_ptr<Shader> skyboxShader;
+        std::unique_ptr<Shader> lineShader;
+
+        Framebuffer shadowFbo;
+        std::unique_ptr<GpuTexture> defaultWhiteTex;
+        std::unique_ptr<GpuTexture> defaultNormalTex;
+        std::unordered_map<std::string, std::unique_ptr<GpuTexture>> textureCache;
+
+        unsigned int gridVAO = 0, gridVBO = 0;
+        int gridVertexCount = 0;
+        unsigned int axesVAO = 0, axesVBO = 0;
+        int axesVertexCount = 0;
+        unsigned int skyVAO = 0, skyVBO = 0;
+        unsigned int dynLineVAO = 0, dynLineVBO = 0;
+
+        GraphicsSettings settings;
+        RenderStats lastStats;
 
         std::map<
             std::weak_ptr<Mesh>,

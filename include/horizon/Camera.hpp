@@ -1,5 +1,6 @@
-
 #pragma once
+
+#include <string>
 
 namespace horizon
 {
@@ -8,7 +9,15 @@ namespace horizon
         Forward,
         Backward,
         Left,
-        Right
+        Right,
+        Up,
+        Down
+    };
+
+    enum class ProjectionMode
+    {
+        Perspective,
+        Orthographic
     };
 
     class Camera
@@ -29,11 +38,26 @@ namespace horizon
 
         void processMouseScroll(float yOffset);
 
+        void setPosition(float x, float y, float z);
+        void setYawPitch(float newYaw, float newPitch);
+        void setZoom(float newZoom);
+        void lookAt(float targetX, float targetY, float targetZ);
+        void setMovementSpeed(float speed);
+        void setProjectionMode(ProjectionMode mode) noexcept;
+        ProjectionMode getProjectionMode() const noexcept;
+        void setOrthoSize(float size) noexcept;
+        float getOrthoSize() const noexcept;
+
         const float* getViewMatrix() const;
         const float* getPosition() const;
         const float* getFront() const;
+        const float* getUp() const;
+        const float* getRight() const;
 
+        float getYaw() const;
+        float getPitch() const;
         float getZoom() const;
+        float getMovementSpeed() const;
 
     private:
         void updateVectors();
@@ -51,6 +75,8 @@ namespace horizon
         float movementSpeed;
         float mouseSensitivity;
         float zoom;
+        float orthoSize = 10.0f;
+        ProjectionMode projectionMode = ProjectionMode::Perspective;
 
         float viewMatrix[16];
     };

@@ -1,4 +1,3 @@
-
 #include "horizon/Shader.hpp"
 
 #include <glad/gl.h>
@@ -115,6 +114,7 @@ namespace horizon
 
     void Shader::destroy()
     {
+        uniformCache.clear();
         if (programId != 0)
         {
             glDeleteProgram(programId);
@@ -129,27 +129,46 @@ namespace horizon
             return -1;
         }
 
-        return glGetUniformLocation(programId, name.c_str());
+        const auto it = uniformCache.find(name);
+        if (it != uniformCache.end())
+        {
+            return it->second;
+        }
+
+        const int location = glGetUniformLocation(programId, name.c_str());
+        uniformCache.emplace(name, location);
+        return location;
+    }
+
+    void Shader::setBool(const std::string& name, bool value) const
+    {
+        const int loc = getUniformLocation(name);
+        if (loc >= 0) glUniform1i(loc, value ? 1 : 0);
     }
 
     void Shader::setInt(const std::string& name, int value) const
     {
-        glUniform1i(getUniformLocation(name), value);
+        const int loc = getUniformLocation(name);
+        if (loc >= 0) glUniform1i(loc, value);
     }
 
     void Shader::setFloat(const std::string& name, float value) const
     {
-        glUniform1f(getUniformLocation(name), value);
+        const int loc = getUniformLocation(name);
+        if (loc >= 0) glUniform1f(loc, value);
     }
+
+    void Shader::setMat3(const std::string& name, const float* value) const
+    {
+        const int loc = getUniformLocation(name);
+        if (loc >= 0) glUniformMatrix3fv(loc, 1, GL_FALSE, value);
+    }
+
     void Shader::setMat4(const std::string& name, const float* value) const
-{
-    glUniformMatrix4fv(
-        getUniformLocation(name),
-        1,
-        GL_FALSE,
-        value
-    );
-}
+    {
+        const int loc = getUniformLocation(name);
+        if (loc >= 0) glUniformMatrix4fv(loc, 1, GL_FALSE, value);
+    }
 
     void Shader::setVec3(
         const std::string& name,
@@ -158,7 +177,8 @@ namespace horizon
         float z
     ) const
     {
-        glUniform3f(getUniformLocation(name), x, y, z);
+        const int loc = getUniformLocation(name);
+        if (loc >= 0) glUniform3f(loc, x, y, z);
     }
 
     unsigned int Shader::id() const

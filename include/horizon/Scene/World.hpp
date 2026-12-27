@@ -1,15 +1,21 @@
-
 #pragma once
 
+#include "horizon/Core/Math.hpp"
 #include "horizon/Scene/GameObject.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
-#include <cstdint>
 
 namespace horizon
 {
+    struct SceneLightingSettings
+    {
+        Vec3 ambientColor = Vec3(0.45f, 0.55f, 0.72f);
+        float ambientIntensity = 0.28f;
+    };
+
     class World
     {
     public:
@@ -29,22 +35,39 @@ namespace horizon
         );
 
         bool removeObject(const std::string& name);
-
         bool removeObject(std::uint64_t id);
+
+        GameObject* findObjectById(std::uint64_t id);
+        const GameObject* findObjectById(std::uint64_t id) const;
+
+        GameObject* findObjectByName(const std::string& name);
+        const GameObject* findObjectByName(const std::string& name) const;
+
+        GameObject* duplicateObject(std::uint64_t id);
+
+        Mat4 getWorldModelMatrix(const GameObject& object) const;
+        Vec3 getWorldPosition(const GameObject& object) const;
 
         void clear();
 
         // Exchange contents with another World.
         void swap(World& other) noexcept;
 
-        const std::vector<std::unique_ptr<GameObject>>&
-            getObjects() const;
+        // Deep-copy all objects and lighting settings into target.
+        void cloneInto(World& target) const;
 
+        const std::vector<std::unique_ptr<GameObject>>& getObjects() const;
         std::size_t getObjectCount() const;
+        std::uint64_t getNextObjectId() const noexcept;
+
+        SceneLightingSettings& getLightingSettings() noexcept;
+        const SceneLightingSettings& getLightingSettings() const noexcept;
+
+        std::string generateUniqueName(const std::string& baseName) const;
 
     private:
         std::vector<std::unique_ptr<GameObject>> objects;
-
+        SceneLightingSettings lightingSettings;
         std::uint64_t nextObjectId = 1;
     };
 }

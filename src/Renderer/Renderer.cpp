@@ -2,208 +2,56 @@
 
 #include <glad/gl.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <iostream>
-#include <memory>
-
-namespace
-{
-    constexpr float PI = 3.14159265358979323846f;
-
-    using Matrix4 = float[16];
-
-    void identity(Matrix4 result)
-    {
-        for (int i = 0; i < 16; ++i)
-        {
-            result[i] = 0.0f;
-        }
-
-        result[0] = 1.0f;
-        result[5] = 1.0f;
-        result[10] = 1.0f;
-        result[15] = 1.0f;
-    }
-
-    void multiply(
-        const float* a,
-        const float* b,
-        Matrix4 result)
-    {
-        Matrix4 temporary{};
-
-        for (int column = 0; column < 4; ++column)
-        {
-            for (int row = 0; row < 4; ++row)
-            {
-                for (int k = 0; k < 4; ++k)
-                {
-                    temporary[column * 4 + row] +=
-                        a[k * 4 + row] *
-                        b[column * 4 + k];
-                }
-            }
-        }
-
-        for (int i = 0; i < 16; ++i)
-        {
-            result[i] = temporary[i];
-        }
-    }
-
-    void makePerspective(
-        float fov,
-        float aspect,
-        float nearPlane,
-        float farPlane,
-        Matrix4 result)
-    {
-        for (int i = 0; i < 16; ++i)
-        {
-            result[i] = 0.0f;
-        }
-
-        const float tanHalfFov = std::tan(fov / 2.0f);
-
-        result[0] = 1.0f / (aspect * tanHalfFov);
-        result[5] = 1.0f / tanHalfFov;
-
-        result[10] =
-            -(farPlane + nearPlane) /
-            (farPlane - nearPlane);
-
-        result[11] = -1.0f;
-
-        result[14] =
-            -(2.0f * farPlane * nearPlane) /
-            (farPlane - nearPlane);
-    }
-
-    void makeTranslation(
-        float x,
-        float y,
-        float z,
-        Matrix4 result)
-    {
-        identity(result);
-
-        result[12] = x;
-        result[13] = y;
-        result[14] = z;
-    }
-
-    void makeScale(
-        float x,
-        float y,
-        float z,
-        Matrix4 result)
-    {
-        identity(result);
-
-        result[0] = x;
-        result[5] = y;
-        result[10] = z;
-    }
-
-    void makeRotationX(float angle, Matrix4 result)
-    {
-        identity(result);
-
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
-
-        result[5] = c;
-        result[6] = s;
-        result[9] = -s;
-        result[10] = c;
-    }
-
-    void makeRotationY(float angle, Matrix4 result)
-    {
-        identity(result);
-
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
-
-        result[0] = c;
-        result[2] = -s;
-        result[8] = s;
-        result[10] = c;
-    }
-
-    void makeRotationZ(float angle, Matrix4 result)
-    {
-        identity(result);
-
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
-
-        result[0] = c;
-        result[1] = s;
-        result[4] = -s;
-        result[5] = c;
-    }
-
-    void makeModelMatrix(
-        const horizon::Transform& transform,
-        Matrix4 result)
-    {
-        Matrix4 translation{};
-        Matrix4 rotationX{};
-        Matrix4 rotationY{};
-        Matrix4 rotationZ{};
-        Matrix4 scale{};
-
-        Matrix4 temporary1{};
-        Matrix4 temporary2{};
-        Matrix4 temporary3{};
-
-        constexpr float degreesToRadians = PI / 180.0f;
-
-        makeTranslation(
-            transform.position.x,
-            transform.position.y,
-            transform.position.z,
-            translation
-        );
-
-        makeRotationX(
-            transform.rotation.x * degreesToRadians,
-            rotationX
-        );
-
-        makeRotationY(
-            transform.rotation.y * degreesToRadians,
-            rotationY
-        );
-
-        makeRotationZ(
-            transform.rotation.z * degreesToRadians,
-            rotationZ
-        );
-
-        makeScale(
-            transform.scale.x,
-            transform.scale.y,
-            transform.scale.z,
-            scale
-        );
-
-        // Model = Translation * RotationZ * RotationY
-        //         * RotationX * Scale.
-
-        multiply(rotationX, scale, temporary1);
-        multiply(rotationY, temporary1, temporary2);
-        multiply(rotationZ, temporary2, temporary3);
-        multiply(translation, temporary3, result);
-    }
-}
+#include <string>
+#include <vector>
 
 namespace horizon
 {
+    namespace
+    {
+        constexpr int kMaxPointLights = 8;
+
+        struct PointLightGPU
+        {
+            Vec3 position;
+            Vec3 color;
+            float intensity = 0.0f;
+            float range = 1.0f;
+        };
+
+        struct LineVertex
+        {
+            float x, y, z;
+            float r, g, b;
+        };
+
+        void appendBoxLines(std::vector<LineVertex>& out, const AABB& b, float r, float g, float bl)
+        {
+            const Vec3 c[8] = {
+                { b.min.x, b.min.y, b.min.z }, { b.max.x, b.min.y, b.min.z },
+                { b.max.x, b.max.y, b.min.z }, { b.min.x, b.max.y, b.min.z },
+                { b.min.x, b.min.y, b.max.z }, { b.max.x, b.min.y, b.max.z },
+                { b.max.x, b.max.y, b.max.z }, { b.min.x, b.max.y, b.max.z }
+            };
+            const int edges[12][2] = {
+                {0,1},{1,2},{2,3},{3,0},
+                {4,5},{5,6},{6,7},{7,4},
+                {0,4},{1,5},{2,6},{3,7}
+            };
+            for (const auto& e : edges)
+            {
+                out.push_back(LineVertex{ c[e[0]].x, c[e[0]].y, c[e[0]].z, r, g, bl });
+                out.push_back(LineVertex{ c[e[1]].x, c[e[1]].y, c[e[1]].z, r, g, bl });
+            }
+        }
+    }
+
     Renderer::Renderer()
-        : initialized(false),
-          shader(nullptr)
+        : initialized(false)
     {
     }
 
@@ -212,270 +60,927 @@ namespace horizon
         destroy();
     }
 
-    bool Renderer::create()
+    bool Renderer::createGridResources()
     {
-        if (initialized)
+        std::vector<LineVertex> gridVerts;
+        constexpr int halfExtent = 20;
+        for (int i = -halfExtent; i <= halfExtent; ++i)
         {
-            return true;
+            const float f = static_cast<float>(i);
+            const bool major = (i % 4 == 0);
+            const float r = major ? 0.28f : 0.16f;
+            const float g = major ? 0.28f : 0.16f;
+            const float b = major ? 0.31f : 0.18f;
+            gridVerts.push_back(LineVertex{ f, 0.0f, -static_cast<float>(halfExtent), r, g, b });
+            gridVerts.push_back(LineVertex{ f, 0.0f,  static_cast<float>(halfExtent), r, g, b });
+            gridVerts.push_back(LineVertex{ -static_cast<float>(halfExtent), 0.0f, f, r, g, b });
+            gridVerts.push_back(LineVertex{  static_cast<float>(halfExtent), 0.0f, f, r, g, b });
         }
 
-        const std::string vertexShaderSource = R"(
+        glGenVertexArrays(1, &gridVAO);
+        glGenBuffers(1, &gridVBO);
+        glBindVertexArray(gridVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, gridVBO);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(gridVerts.size() * sizeof(LineVertex)), gridVerts.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(0));
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        gridVertexCount = static_cast<int>(gridVerts.size());
+
+        const LineVertex axesVerts[] = {
+            { 0.0f, 0.02f, 0.0f, 0.88f, 0.30f, 0.26f }, { 3.5f, 0.02f, 0.0f, 0.88f, 0.30f, 0.26f },
+            { 0.0f, 0.02f, 0.0f, 0.36f, 0.78f, 0.38f }, { 0.0f, 3.52f, 0.0f, 0.36f, 0.78f, 0.38f },
+            { 0.0f, 0.02f, 0.0f, 0.32f, 0.58f, 0.90f }, { 0.0f, 0.02f, 3.5f, 0.32f, 0.58f, 0.90f }
+        };
+        glGenVertexArrays(1, &axesVAO);
+        glGenBuffers(1, &axesVBO);
+        glBindVertexArray(axesVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, axesVBO);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(axesVerts), axesVerts, GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(0));
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        axesVertexCount = 6;
+
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindVertexArray(0);
+        return true;
+    }
+
+    bool Renderer::createSkyboxResources()
+    {
+        const float quad[] = {
+            -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,
+             1.0f,  1.0f, -1.0f,  1.0f, -1.0f, -1.0f
+        };
+        glGenVertexArrays(1, &skyVAO);
+        glGenBuffers(1, &skyVBO);
+        glBindVertexArray(skyVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, skyVBO);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
+        glEnableVertexAttribArray(0);
+        glBindVertexArray(0);
+        return true;
+    }
+
+    bool Renderer::createGizmoResources()
+    {
+        glGenVertexArrays(1, &dynLineVAO);
+        glGenBuffers(1, &dynLineVBO);
+        glBindVertexArray(dynLineVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, dynLineVBO);
+        glBufferData(GL_ARRAY_BUFFER, 4096 * sizeof(LineVertex), nullptr, GL_DYNAMIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(0));
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        glBindVertexArray(0);
+        return true;
+    }
+
+    void Renderer::destroyAuxResources()
+    {
+        if (gridVBO) { glDeleteBuffers(1, &gridVBO); gridVBO = 0; }
+        if (gridVAO) { glDeleteVertexArrays(1, &gridVAO); gridVAO = 0; }
+        if (axesVBO) { glDeleteBuffers(1, &axesVBO); axesVBO = 0; }
+        if (axesVAO) { glDeleteVertexArrays(1, &axesVAO); axesVAO = 0; }
+        if (skyVBO) { glDeleteBuffers(1, &skyVBO); skyVBO = 0; }
+        if (skyVAO) { glDeleteVertexArrays(1, &skyVAO); skyVAO = 0; }
+        if (dynLineVBO) { glDeleteBuffers(1, &dynLineVBO); dynLineVBO = 0; }
+        if (dynLineVAO) { glDeleteVertexArrays(1, &dynLineVAO); dynLineVAO = 0; }
+    }
+
+    bool Renderer::create()
+    {
+        if (initialized) return true;
+
+        const std::string pbrVert = R"(
             #version 330 core
-
             layout (location = 0) in vec3 aPosition;
+            layout (location = 1) in vec3 aNormal;
+            layout (location = 2) in vec2 aTexCoord;
 
-            uniform mat4 uMVP;
+            uniform mat4 uModel;
+            uniform mat4 uViewProjection;
+            uniform mat3 uNormalMatrix;
+            uniform mat4 uLightSpaceMatrix;
+
+            out vec3 vWorldPos;
+            out vec3 vNormal;
+            out vec2 vUV;
+            out vec4 vLightSpacePos;
 
             void main()
             {
-                gl_Position = uMVP * vec4(aPosition, 1.0);
+                vec4 worldPos = uModel * vec4(aPosition, 1.0);
+                vWorldPos = worldPos.xyz;
+                vNormal = normalize(uNormalMatrix * aNormal);
+                vUV = aTexCoord;
+                vLightSpacePos = uLightSpaceMatrix * worldPos;
+                gl_Position = uViewProjection * worldPos;
             }
         )";
 
-        const std::string fragmentShaderSource = R"(
+        const std::string pbrFrag = R"(
             #version 330 core
+            #define MAX_POINT_LIGHTS 8
+            const float PI = 3.14159265359;
 
-            uniform vec3 uTint;
+            struct PointLight {
+                vec3 position;
+                vec3 color;
+                float intensity;
+                float range;
+            };
+
+            in vec3 vWorldPos;
+            in vec3 vNormal;
+            in vec2 vUV;
+            in vec4 vLightSpacePos;
+
+            uniform vec3 uViewPos;
+            uniform vec3 uBaseColor;
+            uniform float uMetallic;
+            uniform float uRoughness;
+            uniform float uAO;
+            uniform vec3 uEmissiveColor;
+            uniform float uEmissiveIntensity;
+            uniform float uAlpha;
+
+            uniform int uUnlit;
+            uniform int uEnableLighting;
+            uniform int uEnablePBR;
+            uniform int uEnableShadows;
+            uniform int uEnableBloom;
+            uniform float uBloomStrength;
+            uniform float uExposure;
+
+            uniform sampler2D uAlbedoMap;
+            uniform sampler2D uNormalMap;
+            uniform sampler2D uMetallicMap;
+            uniform sampler2D uRoughnessMap;
+            uniform sampler2D uShadowMap;
+            uniform int uHasNormalMap;
+
+            uniform vec3 uSceneAmbientColor;
+            uniform float uSceneAmbientIntensity;
+            uniform vec3 uSkyZenith;
+            uniform vec3 uSkyGround;
+
+            uniform int uHasDirLight;
+            uniform vec3 uDirLightDirection;
+            uniform vec3 uDirLightColor;
+            uniform float uDirLightIntensity;
+
+            uniform int uPointLightCount;
+            uniform PointLight uPointLights[MAX_POINT_LIGHTS];
 
             out vec4 FragColor;
 
+            vec3 perturbNormal(vec3 N, vec3 worldPos, vec2 uv)
+            {
+                vec3 mapN = texture(uNormalMap, uv).xyz * 2.0 - 1.0;
+                vec3 Q1 = dFdx(worldPos);
+                vec3 Q2 = dFdy(worldPos);
+                vec2 st1 = dFdx(uv);
+                vec2 st2 = dFdy(uv);
+                vec3 T = normalize(Q1 * st2.t - Q2 * st1.t);
+                vec3 B = -normalize(cross(N, T));
+                if (length(T) < 0.0001 || isnan(T.x)) return N;
+                return normalize(mat3(T, B, N) * mapN);
+            }
+
+            float distributionGGX(vec3 N, vec3 H, float roughness)
+            {
+                float a = roughness * roughness;
+                float a2 = a * a;
+                float NdotH = max(dot(N, H), 0.0);
+                float denom = (NdotH * NdotH * (a2 - 1.0) + 1.0);
+                return a2 / max(PI * denom * denom, 0.0001);
+            }
+
+            float geometrySchlickGGX(float NdotV, float roughness)
+            {
+                float r = roughness + 1.0;
+                float k = (r * r) / 8.0;
+                return NdotV / max(NdotV * (1.0 - k) + k, 0.0001);
+            }
+
+            float geometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
+            {
+                return geometrySchlickGGX(max(dot(N, V), 0.0), roughness) *
+                       geometrySchlickGGX(max(dot(N, L), 0.0), roughness);
+            }
+
+            vec3 fresnelSchlick(float cosTheta, vec3 F0)
+            {
+                return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+            }
+
+            float computeShadow(vec3 N, vec3 L)
+            {
+                if (uEnableShadows == 0) return 0.0;
+                vec3 proj = vLightSpacePos.xyz / max(vLightSpacePos.w, 0.0001);
+                proj = proj * 0.5 + 0.5;
+                if (proj.z > 1.0 || proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0)
+                    return 0.0;
+
+                float bias = max(0.004 * (1.0 - dot(N, L)), 0.0008);
+                float shadow = 0.0;
+                vec2 texelSize = 1.0 / vec2(textureSize(uShadowMap, 0));
+                for (int x = -1; x <= 1; ++x)
+                {
+                    for (int y = -1; y <= 1; ++y)
+                    {
+                        float pcfDepth = texture(uShadowMap, proj.xy + vec2(x, y) * texelSize).r;
+                        shadow += (proj.z - bias > pcfDepth) ? 1.0 : 0.0;
+                    }
+                }
+                return shadow / 9.0;
+            }
+
+            vec3 evalPBR(vec3 L, vec3 V, vec3 N, vec3 albedo, float metallic, float roughness, vec3 F0, vec3 radiance)
+            {
+                vec3 H = normalize(V + L);
+                float NDF = distributionGGX(N, H, roughness);
+                float G = geometrySmith(N, V, L, roughness);
+                vec3 F = fresnelSchlick(max(dot(H, V), 0.0), F0);
+
+                vec3 numerator = NDF * G * F;
+                float denom = 4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0001;
+                vec3 specular = numerator / denom;
+
+                vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+                float NdotL = max(dot(N, L), 0.0);
+                return (kD * albedo / PI + specular) * radiance * NdotL;
+            }
+
+            vec3 acesTonemap(vec3 x)
+            {
+                const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+                return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+            }
+
             void main()
             {
-                FragColor = vec4(uTint, 1.0);
+                vec3 albedo = uBaseColor * texture(uAlbedoMap, vUV).rgb;
+                if (uEnableLighting == 0 || uUnlit != 0)
+                {
+                    vec3 unlitCol = albedo + uEmissiveColor * uEmissiveIntensity;
+                    FragColor = vec4(clamp(unlitCol, 0.0, 1.0), uAlpha);
+                    return;
+                }
+
+                vec3 N = normalize(vNormal);
+                if (uHasNormalMap != 0)
+                {
+                    N = perturbNormal(N, vWorldPos, vUV);
+                }
+                vec3 V = normalize(uViewPos - vWorldPos);
+
+                float metallic = clamp(uMetallic * texture(uMetallicMap, vUV).r, 0.0, 1.0);
+                float roughness = clamp(uRoughness * texture(uRoughnessMap, vUV).r, 0.05, 1.0);
+                vec3 albedoLinear = pow(max(albedo, vec3(0.0)), vec3(2.2));
+                vec3 F0 = mix(vec3(0.04), albedoLinear, metallic);
+
+                // Environment hemisphere irradiance.
+                float hemi = N.y * 0.5 + 0.5;
+                vec3 envColor = mix(uSkyGround, uSkyZenith, hemi);
+                vec3 ambient = (envColor * 0.45 + uSceneAmbientColor * uSceneAmbientIntensity) * albedoLinear * uAO;
+                vec3 Lo = vec3(0.0);
+
+                if (uHasDirLight != 0)
+                {
+                    vec3 L = normalize(-uDirLightDirection);
+                    float shadow = computeShadow(N, L);
+                    vec3 radiance = uDirLightColor * uDirLightIntensity * 2.2;
+                    if (uEnablePBR != 0)
+                        Lo += (1.0 - shadow * 0.78) * evalPBR(L, V, N, albedoLinear, metallic, roughness, F0, radiance);
+                    else
+                    {
+                        float diff = max(dot(N, L), 0.0);
+                        Lo += (1.0 - shadow * 0.78) * diff * albedoLinear * uDirLightColor * uDirLightIntensity;
+                    }
+                }
+
+                for (int i = 0; i < MAX_POINT_LIGHTS; ++i)
+                {
+                    if (i >= uPointLightCount) break;
+                    vec3 toLight = uPointLights[i].position - vWorldPos;
+                    float dist = length(toLight);
+                    float range = max(uPointLights[i].range, 0.001);
+                    if (dist >= range) continue;
+
+                    vec3 L = toLight / max(dist, 0.0001);
+                    float att = clamp(1.0 - dist / range, 0.0, 1.0);
+                    att *= att;
+                    vec3 radiance = uPointLights[i].color * uPointLights[i].intensity * att * 2.4;
+                    if (uEnablePBR != 0)
+                        Lo += evalPBR(L, V, N, albedoLinear, metallic, roughness, F0, radiance);
+                    else
+                    {
+                        float diff = max(dot(N, L), 0.0);
+                        Lo += diff * albedoLinear * radiance * 0.45;
+                    }
+                }
+
+                vec3 emissive = uEmissiveColor * uEmissiveIntensity;
+                vec3 hdr = (ambient + Lo) * uExposure + emissive;
+                if (uEnableBloom != 0)
+                {
+                    float lum = dot(hdr, vec3(0.2126, 0.7152, 0.0722));
+                    float bloomAmt = max(0.0, lum - 0.85) * uBloomStrength;
+                    hdr += hdr * bloomAmt;
+                }
+
+                vec3 mapped = acesTonemap(hdr);
+                mapped = pow(mapped, vec3(1.0 / 2.2));
+                FragColor = vec4(mapped, uAlpha);
             }
         )";
 
-        shader = std::make_unique<Shader>();
+        const std::string shadowVert = R"(
+            #version 330 core
+            layout (location = 0) in vec3 aPosition;
+            uniform mat4 uLightSpaceMatrix;
+            uniform mat4 uModel;
+            void main()
+            {
+                gl_Position = uLightSpaceMatrix * uModel * vec4(aPosition, 1.0);
+            }
+        )";
+        const std::string shadowFrag = R"(
+            #version 330 core
+            void main() {}
+        )";
 
-        if (!shader->create(
-            vertexShaderSource,
-            fragmentShaderSource))
+        const std::string skyVert = R"(
+            #version 330 core
+            layout (location = 0) in vec2 aPos;
+            out vec2 vNdc;
+            void main()
+            {
+                vNdc = aPos;
+                gl_Position = vec4(aPos, 0.9999, 1.0);
+            }
+        )";
+        const std::string skyFrag = R"(
+            #version 330 core
+            in vec2 vNdc;
+            uniform vec3 uSkyZenith;
+            uniform vec3 uSkyHorizon;
+            uniform vec3 uSkyGround;
+            uniform vec3 uSunDir;
+            uniform int uHasSun;
+            out vec4 FragColor;
+            void main()
+            {
+                float y = clamp(vNdc.y * 0.5 + 0.5, 0.0, 1.0);
+                vec3 col = y > 0.45
+                    ? mix(uSkyHorizon, uSkyZenith, smoothstep(0.45, 1.0, y))
+                    : mix(uSkyGround, uSkyHorizon, smoothstep(0.0, 0.45, y));
+                if (uHasSun != 0)
+                {
+                    vec2 sunScreen = vec2(-uSunDir.x * 0.6, clamp(-uSunDir.y * 0.7, 0.15, 0.85));
+                    float d = length(vNdc - sunScreen);
+                    col += vec3(0.95, 0.78, 0.48) * smoothstep(0.28, 0.0, d) * 0.22;
+                }
+                FragColor = vec4(col, 1.0);
+            }
+        )";
+
+        const std::string lineVert = R"(
+            #version 330 core
+            layout (location = 0) in vec3 aPosition;
+            layout (location = 1) in vec3 aColor;
+            uniform mat4 uViewProjection;
+            out vec3 vColor;
+            void main()
+            {
+                vColor = aColor;
+                gl_Position = uViewProjection * vec4(aPosition, 1.0);
+            }
+        )";
+        const std::string lineFrag = R"(
+            #version 330 core
+            in vec3 vColor;
+            out vec4 FragColor;
+            void main()
+            {
+                FragColor = vec4(vColor, 1.0);
+            }
+        )";
+
+        pbrShader = std::make_unique<Shader>();
+        shadowShader = std::make_unique<Shader>();
+        skyboxShader = std::make_unique<Shader>();
+        lineShader = std::make_unique<Shader>();
+
+        if (!pbrShader->create(pbrVert, pbrFrag) ||
+            !shadowShader->create(shadowVert, shadowFrag) ||
+            !skyboxShader->create(skyVert, skyFrag) ||
+            !lineShader->create(lineVert, lineFrag))
         {
-            shader.reset();
+            destroy();
             return false;
         }
 
+        defaultWhiteTex = std::make_unique<GpuTexture>();
+        defaultWhiteTex->upload(*TextureLoader::createSolid("white", 255, 255, 255, 255), false);
+        defaultNormalTex = std::make_unique<GpuTexture>();
+        defaultNormalTex->upload(*TextureLoader::createFlatNormal("flat_normal"), false);
+
+        if (settings.shadowMapSize > 0)
+        {
+            shadowFbo.createDepthOnly(settings.shadowMapSize, settings.shadowMapSize);
+        }
+
+        createGridResources();
+        createSkyboxResources();
+        createGizmoResources();
+
         glEnable(GL_DEPTH_TEST);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glFrontFace(GL_CCW);
 
         initialized = true;
-
-        std::cout
-            << "Horizon Renderer initialized successfully!\n";
-
+        std::cout << "Horizon PBR Renderer v0.30.0 initialized!\n";
         return true;
+    }
+
+    Renderer::MeshGPU& Renderer::getOrUploadMesh(const std::shared_ptr<Mesh>& mesh)
+    {
+        std::weak_ptr<Mesh> key(mesh);
+        auto it = meshCache.find(key);
+        if (it != meshCache.end()) return it->second;
+
+        MeshGPU gpuMesh;
+        glGenVertexArrays(1, &gpuMesh.VAO);
+        glGenBuffers(1, &gpuMesh.VBO);
+        glBindVertexArray(gpuMesh.VAO);
+        glBindBuffer(GL_ARRAY_BUFFER, gpuMesh.VBO);
+
+        const auto& verts = mesh->getVertexData();
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(Vertex)), verts.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, px)));
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, nx)));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, u)));
+        glEnableVertexAttribArray(2);
+        glBindVertexArray(0);
+
+        gpuMesh.vertexCount = static_cast<int>(verts.size());
+        return meshCache.emplace(key, gpuMesh).first->second;
+    }
+
+    unsigned int Renderer::resolveTextureId(const std::string& name, const AssetManager* assets, bool isNormalMap)
+    {
+        const unsigned int fallback = isNormalMap ? defaultNormalTex->id() : defaultWhiteTex->id();
+        if (name.empty() || !assets) return fallback;
+
+        auto cached = textureCache.find(name);
+        if (cached != textureCache.end() && cached->second) return cached->second->id();
+
+        const auto data = assets->getTexture(name);
+        if (!data || !data->isValid()) return fallback;
+
+        auto gpuTex = std::make_unique<GpuTexture>();
+        if (!gpuTex->upload(*data, true)) return fallback;
+        const unsigned int id = gpuTex->id();
+        textureCache[name] = std::move(gpuTex);
+        return id;
+    }
+
+    void Renderer::renderShadowPass(const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix)
+    {
+        const Vec3 dir = dirLight.direction.normalized();
+        const Vec3 lightPos = -dir * 22.0f;
+        const Mat4 lightView = Mat4::lookAt(lightPos, Vec3(0.0f, 0.0f, 0.0f), Vec3(0.0f, 1.0f, 0.0f));
+        const Mat4 lightProj = Mat4::orthographic(-18.0f, 18.0f, -18.0f, 18.0f, 1.0f, 55.0f);
+        outLightSpaceMatrix = Mat4::multiply(lightProj, lightView);
+
+        if (!settings.enableShadows || settings.shadowMapSize <= 0 || !shadowShader) return;
+
+        if (!shadowFbo.isValid() || shadowFbo.getWidth() != settings.shadowMapSize)
+        {
+            shadowFbo.createDepthOnly(settings.shadowMapSize, settings.shadowMapSize);
+        }
+        if (!shadowFbo.isValid()) return;
+
+        shadowFbo.bind();
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glCullFace(GL_FRONT);
+
+        shadowShader->use();
+        shadowShader->setMat4("uLightSpaceMatrix", outLightSpaceMatrix.data());
+
+        for (const auto& obj : world.getObjects())
+        {
+            if (!obj || !obj->isVisible() || obj->getMaterial().transparent) continue;
+            auto mesh = obj->getMesh();
+            if (!mesh || mesh->getVertexCount() == 0) continue;
+            const MeshGPU& gpu = getOrUploadMesh(mesh);
+            const Mat4 model = world.getWorldModelMatrix(*obj);
+            shadowShader->setMat4("uModel", model.data());
+            glBindVertexArray(gpu.VAO);
+            glDrawArrays(GL_TRIANGLES, 0, gpu.vertexCount);
+        }
+
+        glCullFace(GL_BACK);
+        shadowFbo.unbind();
+    }
+
+    void Renderer::renderSkybox(const Mat4&, const Mat4&, const Vec3& dirLightDir, bool hasDirLight)
+    {
+        if (!settings.enableSkybox || !skyboxShader || !skyVAO) return;
+        glDepthMask(GL_FALSE);
+        glDisable(GL_CULL_FACE);
+        skyboxShader->use();
+        skyboxShader->setVec3("uSkyZenith", settings.skyZenith[0], settings.skyZenith[1], settings.skyZenith[2]);
+        skyboxShader->setVec3("uSkyHorizon", settings.skyHorizon[0], settings.skyHorizon[1], settings.skyHorizon[2]);
+        skyboxShader->setVec3("uSkyGround", settings.skyGround[0], settings.skyGround[1], settings.skyGround[2]);
+        skyboxShader->setVec3("uSunDir", dirLightDir.x, dirLightDir.y, dirLightDir.z);
+        skyboxShader->setBool("uHasSun", hasDirLight);
+        glBindVertexArray(skyVAO);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glBindVertexArray(0);
+        glDepthMask(GL_TRUE);
+    }
+
+    void Renderer::renderGizmoOverlay(
+        const World& world,
+        const Mat4& viewProjection,
+        const GizmoRenderState& gizmo
+    )
+    {
+        if (!gizmo.drawGizmo || gizmo.selectedObjectId == 0 || !lineShader || !dynLineVAO) return;
+        const GameObject* obj = world.findObjectById(gizmo.selectedObjectId);
+        if (!obj) return;
+
+        std::vector<LineVertex> lines;
+        const Vec3 center = world.getWorldPosition(*obj);
+        const Mat4 model = world.getWorldModelMatrix(*obj);
+
+        // Selection AABB highlight in antique brass!
+        AABB selBox = obj->getMesh() ? obj->getMesh()->getLocalBounds() : AABB::fromCenterHalfExtents(Vec3(0,0,0), Vec3(0.5f,0.5f,0.5f));
+        const Vec3 s = obj->getTransform().scale;
+        const Vec3 he(std::fabs(selBox.halfExtents().x * s.x) + 0.04f,
+                      std::fabs(selBox.halfExtents().y * s.y) + 0.04f,
+                      std::fabs(selBox.halfExtents().z * s.z) + 0.04f);
+        appendBoxLines(lines, AABB::fromCenterHalfExtents(center, he), 0.87f, 0.71f, 0.41f);
+
+        // Transform gizmo handles.
+        if (gizmo.mode != GizmoMode::None)
+        {
+            const float len = 1.65f;
+            Vec3 ax(1,0,0), ay(0,1,0), az(0,0,1);
+            if (gizmo.space == GizmoSpace::Local)
+            {
+                ax = model.transformDirection(ax).normalized();
+                ay = model.transformDirection(ay).normalized();
+                az = model.transformDirection(az).normalized();
+            }
+            const Vec3 ex = center + ax * len;
+            const Vec3 ey = center + ay * len;
+            const Vec3 ez = center + az * len;
+
+            lines.push_back(LineVertex{ center.x, center.y, center.z, 0.95f, 0.30f, 0.25f });
+            lines.push_back(LineVertex{ ex.x, ex.y, ex.z, 0.95f, 0.30f, 0.25f });
+            lines.push_back(LineVertex{ center.x, center.y, center.z, 0.35f, 0.88f, 0.42f });
+            lines.push_back(LineVertex{ ey.x, ey.y, ey.z, 0.35f, 0.88f, 0.42f });
+            lines.push_back(LineVertex{ center.x, center.y, center.z, 0.35f, 0.62f, 0.95f });
+            lines.push_back(LineVertex{ ez.x, ez.y, ez.z, 0.35f, 0.62f, 0.95f });
+        }
+
+        if (lines.empty()) return;
+
+        glDisable(GL_DEPTH_TEST);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        lineShader->use();
+        lineShader->setMat4("uViewProjection", viewProjection.data());
+        glBindVertexArray(dynLineVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, dynLineVBO);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(lines.size() * sizeof(LineVertex)), lines.data());
+        glDrawArrays(GL_LINES, 0, static_cast<int>(lines.size()));
+        glBindVertexArray(0);
+        glEnable(GL_DEPTH_TEST);
+    }
+
+    void Renderer::renderToFramebuffer(
+        const Camera& camera,
+        const World& world,
+        Framebuffer& target,
+        const AssetManager* assets,
+        const GizmoRenderState* gizmo
+    )
+    {
+        if (!target.isValid()) return;
+
+        // First run shadow pass BEFORE binding target FBO so viewport stays intact!
+        bool hasDirLight = false;
+        Light dirLight{};
+        for (const auto& obj : world.getObjects())
+        {
+            if (obj && obj->isVisible() && obj->getLight().enabled && obj->getLight().type == LightType::Directional)
+            {
+                hasDirLight = true;
+                dirLight = obj->getLight();
+                break;
+            }
+        }
+        if (!hasDirLight && settings.enableLighting)
+        {
+            hasDirLight = true;
+            dirLight.type = LightType::Directional;
+            dirLight.color = Vec3(1.0f, 0.95f, 0.86f);
+            dirLight.intensity = 1.2f;
+            dirLight.direction = Vec3(-0.45f, -1.0f, -0.35f);
+        }
+
+        Mat4 lightSpace = Mat4::identity();
+        if (settings.enableLighting && settings.enableShadows && hasDirLight)
+        {
+            renderShadowPass(world, dirLight, lightSpace);
+        }
+
+        target.bind();
+        render(camera, world, target.getWidth(), target.getHeight(), assets, gizmo);
+        target.unbind();
     }
 
     void Renderer::render(
         const Camera& camera,
         const World& world,
         int width,
-        int height)
+        int height,
+        const AssetManager* assets,
+        const GizmoRenderState* gizmo
+    )
     {
-        if (!initialized ||
-            shader == nullptr ||
-            width <= 0 ||
-            height <= 0)
-        {
-            return;
-        }
+        lastStats = RenderStats{};
+        lastStats.objectCount = world.getObjectCount();
+        if (!initialized || !pbrShader || width <= 0 || height <= 0) return;
 
         glViewport(0, 0, width, height);
+        glClearColor(settings.clearColor[0], settings.clearColor[1], settings.clearColor[2], 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glClearColor(
-            0.025f,
-            0.035f,
-            0.075f,
-            1.0f
-        );
-
-        glClear(
-            GL_COLOR_BUFFER_BIT |
-            GL_DEPTH_BUFFER_BIT
-        );
-
-        // Remove GPU meshes whose CPU meshes no longer exist.
-        for (auto iterator = meshCache.begin();
-             iterator != meshCache.end();)
+        // Clean expired GPU meshes.
+        for (auto it = meshCache.begin(); it != meshCache.end();)
         {
-            if (iterator->first.expired())
+            if (it->first.expired())
             {
-                if (iterator->second.VBO != 0)
-                {
-                    glDeleteBuffers(
-                        1,
-                        &iterator->second.VBO
-                    );
-                }
+                if (it->second.VBO) glDeleteBuffers(1, &it->second.VBO);
+                if (it->second.VAO) glDeleteVertexArrays(1, &it->second.VAO);
+                it = meshCache.erase(it);
+            }
+            else ++it;
+        }
 
-                if (iterator->second.VAO != 0)
-                {
-                    glDeleteVertexArrays(
-                        1,
-                        &iterator->second.VAO
-                    );
-                }
+        // Gather lights.
+        bool hasDirLight = false;
+        Light dirLight{};
+        std::vector<PointLightGPU> pointLights;
+        const int pointLimit = std::clamp(settings.maxPointLights, 0, kMaxPointLights);
 
-                iterator = meshCache.erase(iterator);
+        for (const auto& obj : world.getObjects())
+        {
+            if (!obj || !obj->isVisible() || !obj->getLight().enabled) continue;
+            const Light& l = obj->getLight();
+            if (l.type == LightType::Directional && !hasDirLight)
+            {
+                hasDirLight = true;
+                dirLight = l;
+            }
+            else if (l.type == LightType::Point && static_cast<int>(pointLights.size()) < pointLimit)
+            {
+                pointLights.push_back(PointLightGPU{ world.getWorldPosition(*obj), l.color, l.intensity, l.range });
+            }
+        }
+        if (!hasDirLight && settings.enableLighting)
+        {
+            hasDirLight = true;
+            dirLight.type = LightType::Directional;
+            dirLight.color = Vec3(1.0f, 0.95f, 0.86f);
+            dirLight.intensity = 1.2f;
+            dirLight.direction = Vec3(-0.45f, -1.0f, -0.35f);
+        }
+        lastStats.activeLightCount = (hasDirLight ? 1 : 0) + pointLights.size();
+
+        // Check if rendering directly (not via renderToFramebuffer); compute lightSpace matrix.
+        Mat4 lightSpace = Mat4::identity();
+        if (settings.enableLighting && settings.enableShadows && hasDirLight)
+        {
+            int boundFbo = 0;
+            glGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFbo);
+            if (boundFbo == 0)
+            {
+                renderShadowPass(world, dirLight, lightSpace);
+                glViewport(0, 0, width, height);
             }
             else
             {
-                ++iterator;
+                const Vec3 dir = dirLight.direction.normalized();
+                const Mat4 lv = Mat4::lookAt(-dir * 22.0f, Vec3(0,0,0), Vec3(0,1,0));
+                const Mat4 lp = Mat4::orthographic(-18.0f, 18.0f, -18.0f, 18.0f, 1.0f, 55.0f);
+                lightSpace = Mat4::multiply(lp, lv);
             }
         }
 
-        Matrix4 projection{};
-        Matrix4 viewProjection{};
+        Mat4 view{};
+        const float* viewPtr = camera.getViewMatrix();
+        for (std::size_t i = 0; i < 16; ++i) view[i] = viewPtr[i];
 
-        const float* view = camera.getViewMatrix();
-
-        makePerspective(
-            camera.getZoom() * PI / 180.0f,
-            static_cast<float>(width) /
-                static_cast<float>(height),
-            0.1f,
-            100.0f,
-            projection
-        );
-
-        // ViewProjection = Projection * View.
-        multiply(projection, view, viewProjection);
-
-        shader->use();
-
-        // Draw every GameObject in the World.
-        for (const auto& object : world.getObjects())
+        const float aspect = static_cast<float>(width) / static_cast<float>(height);
+        Mat4 projection;
+        if (camera.getProjectionMode() == ProjectionMode::Orthographic)
         {
-            if (!object)
-            {
-                continue;
-            }
+            const float halfH = camera.getOrthoSize() * 0.5f;
+            const float halfW = halfH * aspect;
+            projection = Mat4::orthographic(-halfW, halfW, -halfH, halfH, settings.nearPlane, settings.farPlane);
+        }
+        else
+        {
+            projection = Mat4::perspective(toRadians(camera.getZoom()), aspect, settings.nearPlane, settings.farPlane);
+        }
+        const Mat4 viewProjection = Mat4::multiply(projection, view);
 
-            std::shared_ptr<Mesh> mesh = object->getMesh();
+        // Skybox pass.
+        renderSkybox(view, projection, dirLight.direction.normalized(), hasDirLight);
 
-            if (!mesh || mesh->getVertexCount() == 0)
-            {
-                continue;
-            }
+        // Grid & axes pass.
+        if (lineShader && (settings.showGrid || settings.showAxes))
+        {
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+            lineShader->use();
+            lineShader->setMat4("uViewProjection", viewProjection.data());
+            if (settings.showGrid && gridVAO) { glBindVertexArray(gridVAO); glDrawArrays(GL_LINES, 0, gridVertexCount); }
+            if (settings.showAxes && axesVAO) { glBindVertexArray(axesVAO); glDrawArrays(GL_LINES, 0, axesVertexCount); }
+        }
 
-            // Use a weak reference as the cache key.
-            std::weak_ptr<Mesh> meshKey(mesh);
+        // Partition opaque & transparent drawables.
+        std::vector<const GameObject*> opaqueList;
+        std::vector<const GameObject*> transparentList;
+        const float* cp = camera.getPosition();
+        const Vec3 camPos(cp[0], cp[1], cp[2]);
 
-            auto gpuIterator = meshCache.find(meshKey);
+        for (const auto& obj : world.getObjects())
+        {
+            if (!obj || !obj->isVisible()) continue;
+            ++lastStats.visibleObjectCount;
+            if (!obj->getMesh() || obj->getMesh()->getVertexCount() == 0) continue;
+            if (obj->getMaterial().transparent || obj->getMaterial().alpha < 0.99f)
+                transparentList.push_back(obj.get());
+            else
+                opaqueList.push_back(obj.get());
+        }
 
-            // Upload the mesh only if it isn't cached.
-            if (gpuIterator == meshCache.end())
-            {
-                MeshGPU gpuMesh;
+        // Sort transparent back-to-front.
+        std::sort(transparentList.begin(), transparentList.end(),
+            [&world, &camPos](const GameObject* a, const GameObject* b) {
+                const float da = (world.getWorldPosition(*a) - camPos).lengthSquared();
+                const float db = (world.getWorldPosition(*b) - camPos).lengthSquared();
+                return da > db;
+            });
 
-                glGenVertexArrays(1, &gpuMesh.VAO);
-                glGenBuffers(1, &gpuMesh.VBO);
+        if (settings.enableBackfaceCulling && !settings.wireframeMode) glEnable(GL_CULL_FACE);
+        else glDisable(GL_CULL_FACE);
+        glPolygonMode(GL_FRONT_AND_BACK, settings.wireframeMode ? GL_LINE : GL_FILL);
 
-                glBindVertexArray(gpuMesh.VAO);
+        pbrShader->use();
+        pbrShader->setMat4("uViewProjection", viewProjection.data());
+        pbrShader->setMat4("uLightSpaceMatrix", lightSpace.data());
+        pbrShader->setVec3("uViewPos", camPos.x, camPos.y, camPos.z);
+        pbrShader->setBool("uEnableLighting", settings.enableLighting);
+        pbrShader->setBool("uEnablePBR", settings.enablePBR);
+        pbrShader->setBool("uEnableShadows", settings.enableShadows && shadowFbo.isValid());
+        pbrShader->setBool("uEnableBloom", settings.enableBloom);
+        pbrShader->setFloat("uBloomStrength", settings.bloomStrength);
+        pbrShader->setFloat("uExposure", settings.exposure);
 
-                glBindBuffer(GL_ARRAY_BUFFER, gpuMesh.VBO);
+        pbrShader->setInt("uAlbedoMap", 0);
+        pbrShader->setInt("uNormalMap", 1);
+        pbrShader->setInt("uMetallicMap", 2);
+        pbrShader->setInt("uRoughnessMap", 3);
+        pbrShader->setInt("uShadowMap", 4);
 
-                const auto& vertices = mesh->getVertices();
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, shadowFbo.isValid() ? shadowFbo.getDepthTexture() : defaultWhiteTex->id());
 
-                glBufferData(
-                    GL_ARRAY_BUFFER,
-                    static_cast<GLsizeiptr>(
-                        vertices.size() * sizeof(float)
-                    ),
-                    vertices.data(),
-                    GL_STATIC_DRAW
-                );
+        const auto& sl = world.getLightingSettings();
+        pbrShader->setVec3("uSceneAmbientColor", sl.ambientColor.x, sl.ambientColor.y, sl.ambientColor.z);
+        pbrShader->setFloat("uSceneAmbientIntensity", sl.ambientIntensity);
+        pbrShader->setVec3("uSkyZenith", settings.skyZenith[0], settings.skyZenith[1], settings.skyZenith[2]);
+        pbrShader->setVec3("uSkyGround", settings.skyGround[0], settings.skyGround[1], settings.skyGround[2]);
 
-                glVertexAttribPointer(
-                    0,
-                    3,
-                    GL_FLOAT,
-                    GL_FALSE,
-                    3 * sizeof(float),
-                    nullptr
-                );
+        pbrShader->setBool("uHasDirLight", hasDirLight);
+        if (hasDirLight)
+        {
+            pbrShader->setVec3("uDirLightDirection", dirLight.direction.x, dirLight.direction.y, dirLight.direction.z);
+            pbrShader->setVec3("uDirLightColor", dirLight.color.x, dirLight.color.y, dirLight.color.z);
+            pbrShader->setFloat("uDirLightIntensity", dirLight.intensity);
+        }
 
-                glEnableVertexAttribArray(0);
+        pbrShader->setInt("uPointLightCount", static_cast<int>(pointLights.size()));
+        for (std::size_t i = 0; i < pointLights.size(); ++i)
+        {
+            const std::string prefix = "uPointLights[" + std::to_string(i) + "].";
+            pbrShader->setVec3(prefix + "position", pointLights[i].position.x, pointLights[i].position.y, pointLights[i].position.z);
+            pbrShader->setVec3(prefix + "color", pointLights[i].color.x, pointLights[i].color.y, pointLights[i].color.z);
+            pbrShader->setFloat(prefix + "intensity", pointLights[i].intensity);
+            pbrShader->setFloat(prefix + "range", pointLights[i].range);
+        }
 
-                glBindBuffer(GL_ARRAY_BUFFER, 0);
-                glBindVertexArray(0);
+        auto drawObject = [&](const GameObject* obj)
+        {
+            auto mesh = obj->getMesh();
+            const MeshGPU& gpu = getOrUploadMesh(mesh);
+            const Mat4 model = world.getWorldModelMatrix(*obj);
+            const auto normalMat = model.normalMatrix3x3();
+            pbrShader->setMat4("uModel", model.data());
+            pbrShader->setMat3("uNormalMatrix", normalMat.data());
 
-                gpuMesh.vertexCount =
-                    static_cast<int>(mesh->getVertexCount());
+            const Material& m = obj->getMaterial();
+            pbrShader->setVec3("uBaseColor", m.color.x, m.color.y, m.color.z);
+            pbrShader->setFloat("uMetallic", m.metallic);
+            pbrShader->setFloat("uRoughness", m.roughness);
+            pbrShader->setFloat("uAO", m.ao);
+            pbrShader->setVec3("uEmissiveColor", m.emissiveColor.x, m.emissiveColor.y, m.emissiveColor.z);
+            pbrShader->setFloat("uEmissiveIntensity", m.emissiveIntensity);
+            pbrShader->setFloat("uAlpha", m.alpha);
+            pbrShader->setBool("uUnlit", m.unlit);
+            pbrShader->setBool("uHasNormalMap", !m.normalMap.empty());
 
-                gpuIterator = meshCache.emplace(
-                    meshKey,
-                    gpuMesh
-                ).first;
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.albedoMap, assets, false));
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.normalMap, assets, true));
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.metallicMap, assets, false));
+            glActiveTexture(GL_TEXTURE3);
+            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.roughnessMap, assets, false));
 
-                std::cout
-                    << "GPU Mesh uploaded: "
-                    << gpuMesh.vertexCount
-                    << " vertices.\n";
-            }
+            const bool isPlane = (mesh->getType() == MeshType::Plane);
+            if (isPlane && settings.enableBackfaceCulling && !settings.wireframeMode) glDisable(GL_CULL_FACE);
+            glBindVertexArray(gpu.VAO);
+            glDrawArrays(GL_TRIANGLES, 0, gpu.vertexCount);
+            if (isPlane && settings.enableBackfaceCulling && !settings.wireframeMode) glEnable(GL_CULL_FACE);
 
-            const MeshGPU& gpuMesh = gpuIterator->second;
+            ++lastStats.drawCalls;
+            lastStats.vertexCount += static_cast<std::size_t>(gpu.vertexCount);
+            lastStats.triangleCount += static_cast<std::size_t>(gpu.vertexCount / 3);
+        };
 
-            Matrix4 model{};
-            Matrix4 mvp{};
+        for (const GameObject* obj : opaqueList) drawObject(obj);
 
-            makeModelMatrix(
-                object->getTransform(),
-                model
-            );
-
-            // MVP = Projection * View * Model.
-            multiply(viewProjection, model, mvp);
-
-            shader->setMat4("uMVP", mvp);
-
-            const Vec3& color = object->getMaterial().color;
-
-            shader->setVec3(
-                "uTint",
-                color.x,
-                color.y,
-                color.z
-            );
-
-            glBindVertexArray(gpuMesh.VAO);
-
-            glDrawArrays(
-                GL_TRIANGLES,
-                0,
-                gpuMesh.vertexCount
-            );
+        if (!transparentList.empty())
+        {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+            for (const GameObject* obj : transparentList) drawObject(obj);
+            glDepthMask(GL_TRUE);
+            glDisable(GL_BLEND);
         }
 
         glBindVertexArray(0);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
+        if (gizmo)
+        {
+            renderGizmoOverlay(world, viewProjection, *gizmo);
+        }
+
+        lastStats.meshCacheCount = meshCache.size();
     }
 
     void Renderer::destroy()
     {
-        // Release all cached GPU meshes.
         for (auto& entry : meshCache)
         {
-            if (entry.second.VBO != 0)
-            {
-                glDeleteBuffers(
-                    1,
-                    &entry.second.VBO
-                );
-            }
-
-            if (entry.second.VAO != 0)
-            {
-                glDeleteVertexArrays(
-                    1,
-                    &entry.second.VAO
-                );
-            }
+            if (entry.second.VBO) glDeleteBuffers(1, &entry.second.VBO);
+            if (entry.second.VAO) glDeleteVertexArrays(1, &entry.second.VAO);
         }
-
         meshCache.clear();
-
-        // Automatically destroy the Shader object.
-        shader.reset();
-
+        textureCache.clear();
+        defaultWhiteTex.reset();
+        defaultNormalTex.reset();
+        shadowFbo.destroy();
+        destroyAuxResources();
+        pbrShader.reset();
+        shadowShader.reset();
+        skyboxShader.reset();
+        lineShader.reset();
         initialized = false;
     }
+
+    GraphicsSettings& Renderer::getGraphicsSettings() noexcept { return settings; }
+    const GraphicsSettings& Renderer::getGraphicsSettings() const noexcept { return settings; }
+    const RenderStats& Renderer::getLastRenderStats() const noexcept { return lastStats; }
+    unsigned int Renderer::getShadowMapTexture() const noexcept { return shadowFbo.getDepthTexture(); }
 }

@@ -1,0 +1,86 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace horizon
+{
+    struct TextureData
+    {
+        std::string name;
+        int width = 0;
+        int height = 0;
+        int channels = 4;
+        std::vector<std::uint8_t> pixels; // Tightly packed RGBA8
+
+        bool isValid() const noexcept
+        {
+            return width > 0 && height > 0 &&
+                   pixels.size() == static_cast<std::size_t>(width) *
+                                    static_cast<std::size_t>(height) * 4u;
+        }
+    };
+
+    class TextureLoader
+    {
+    public:
+        // Zero-dependency image decoding supporting BMP (24/32-bit),
+        // TGA (24/32-bit uncompressed & RLE), and PPM (P6 binary).
+        static std::shared_ptr<TextureData> loadFromFile(
+            const std::string& filepath,
+            std::string* errorMessage = nullptr
+        );
+
+        static std::shared_ptr<TextureData> createSolid(
+            const std::string& name,
+            std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a = 255
+        );
+
+        static std::shared_ptr<TextureData> createChecker(
+            const std::string& name = "checker",
+            int size = 128,
+            int cells = 8
+        );
+
+        static std::shared_ptr<TextureData> createGrid(
+            const std::string& name = "grid",
+            int size = 128
+        );
+
+        static std::shared_ptr<TextureData> createMetalBrushed(
+            const std::string& name = "metal_brushed",
+            int size = 128
+        );
+
+        static std::shared_ptr<TextureData> createStone(
+            const std::string& name = "stone",
+            int size = 128
+        );
+
+        static std::shared_ptr<TextureData> createFlatNormal(
+            const std::string& name = "flat_normal"
+        );
+    };
+
+    class GpuTexture
+    {
+    public:
+        GpuTexture() = default;
+        ~GpuTexture();
+
+        GpuTexture(const GpuTexture&) = delete;
+        GpuTexture& operator=(const GpuTexture&) = delete;
+
+        bool upload(const TextureData& data, bool generateMipmaps = true);
+        void bind(unsigned int unit = 0) const;
+        void destroy();
+
+        unsigned int id() const noexcept { return textureId; }
+        bool isValid() const noexcept { return textureId != 0; }
+
+    private:
+        unsigned int textureId = 0;
+    };
+}

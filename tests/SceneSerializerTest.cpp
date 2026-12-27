@@ -28,7 +28,7 @@ namespace
         }
     }
 
-    bool nearlyEqual(float a, float b)
+    bool approxEqual(float a, float b)
     {
         return (a - b) < 0.0001f &&
                (b - a) < 0.0001f;
@@ -217,23 +217,23 @@ int main()
             loadedCube.getTransform();
 
         check(
-            nearlyEqual(transform.position.x, 1.25f) &&
-            nearlyEqual(transform.position.y, -2.5f) &&
-            nearlyEqual(transform.position.z, 3.75f),
+            approxEqual(transform.position.x, 1.25f) &&
+            approxEqual(transform.position.y, -2.5f) &&
+            approxEqual(transform.position.z, 3.75f),
             "Cube position is preserved"
         );
 
         check(
-            nearlyEqual(transform.rotation.x, 10.0f) &&
-            nearlyEqual(transform.rotation.y, 20.0f) &&
-            nearlyEqual(transform.rotation.z, 30.0f),
+            approxEqual(transform.rotation.x, 10.0f) &&
+            approxEqual(transform.rotation.y, 20.0f) &&
+            approxEqual(transform.rotation.z, 30.0f),
             "Cube rotation is preserved"
         );
 
         check(
-            nearlyEqual(transform.scale.x, 2.0f) &&
-            nearlyEqual(transform.scale.y, 3.0f) &&
-            nearlyEqual(transform.scale.z, 4.0f),
+            approxEqual(transform.scale.x, 2.0f) &&
+            approxEqual(transform.scale.y, 3.0f) &&
+            approxEqual(transform.scale.z, 4.0f),
             "Cube scale is preserved"
         );
 
@@ -241,9 +241,9 @@ int main()
             loadedCube.getMaterial().color;
 
         check(
-            nearlyEqual(color.x, 0.2f) &&
-            nearlyEqual(color.y, 0.4f) &&
-            nearlyEqual(color.z, 0.8f),
+            approxEqual(color.x, 0.2f) &&
+            approxEqual(color.y, 0.4f) &&
+            approxEqual(color.z, 0.8f),
             "Cube material color is preserved"
         );
 
@@ -499,11 +499,112 @@ int main()
     );
 
     // ---------------------------------------------------------
+    // V2 COMPONENTS & PRIMITIVES ROUND-TRIP
+    // ---------------------------------------------------------
+
+    const std::string v2Path = "HorizonSerializerV2Test.hscene";
+    {
+        World v2World;
+        v2World.getLightingSettings().ambientColor = Vec3(0.2f, 0.3f, 0.4f);
+        v2World.getLightingSettings().ambientIntensity = 0.5f;
+
+        GameObject& sphere = v2World.createObject("Beacon", 2);
+        sphere.setTag("coin");
+        sphere.setVisible(false);
+        sphere.setMesh(Mesh::createSphere(12, 8));
+        sphere.getMaterial().specularStrength = 0.8f;
+        sphere.getMaterial().shininess = 64.0f;
+        sphere.getMaterial().unlit = true;
+        sphere.getLight().enabled = true;
+        sphere.getLight().type = LightType::Point;
+        sphere.getLight().intensity = 2.5f;
+        sphere.getLight().range = 16.0f;
+        sphere.getPhysics().enabled = true;
+        sphere.getPhysics().type = BodyType::Dynamic;
+        sphere.getPhysics().mass = 2.5f;
+        sphere.getPhysics().isTrigger = true;
+        sphere.getAudioSource().enabled = true;
+        sphere.getAudioSource().clipName = "coin";
+        sphere.getAudioSource().volume = 0.6f;
+
+        ScriptComponent& sc = sphere.addScript("SkyCollectorCS.CoinSpinner");
+        SerializedScriptField sf;
+        sf.name = "SpinSpeed";
+        sf.type = ScriptFieldType::Float;
+        sf.floatValue = 135.0f;
+        sc.fields.push_back(sf);
+        SerializedScriptField si;
+        si.name = "ScoreValue";
+        si.type = ScriptFieldType::Int;
+        si.intValue = 250;
+        sc.fields.push_back(si);
+
+        GameObject& child = v2World.createObject("ChildPyramid", 5);
+        child.setParentId(2);
+        child.setMesh(Mesh::createPyramid());
+
+        check(SceneSerializer::save(v2World, v2Path, &error), "V2 scene saves with all components");
+
+        World v2Loaded;
+        check(SceneSerializer::load(v2Path, v2Loaded, &error), "V2 scene loads with all components");
+        check(approxEqual(v2Loaded.getLightingSettings().ambientIntensity, 0.5f), "V2 ambient intensity preserved");
+
+        const GameObject* loadedSphere = v2Loaded.findObjectById(2);
+        check(loadedSphere != nullptr, "V2 sphere found by ID");
+        if (loadedSphere != nullptr)
+        {
+            check(loadedSphere->getTag() == "coin", "V2 tag preserved");
+            check(!loadedSphere->isVisible(), "V2 visibility preserved");
+            check(loadedSphere->getMesh() && loadedSphere->getMesh()->getType() == MeshType::Sphere, "V2 sphere mesh preserved");
+            check(loadedSphere->getMaterial().unlit, "V2 material unlit flag preserved");
+            check(loadedSphere->getLight().enabled && approxEqual(loadedSphere->getLight().intensity, 2.5f), "V2 light preserved");
+            check(loadedSphere->getPhysics().enabled && loadedSphere->getPhysics().isTrigger, "V2 physics preserved");
+            check(loadedSphere->getAudioSource().enabled && loadedSphere->getAudioSource().clipName == "coin", "V2 audio source preserved");
+            check(loadedSphere->getScripts().size() == 1 && loadedSphere->getScripts()[0].typeName == "SkyCollectorCS.CoinSpinner", "V2 C# script attachment preserved");
+            check(loadedSphere->getScripts().size() == 1 && loadedSphere->getScripts()[0].findField("ScoreValue") && loadedSphere->getScripts()[0].findField("ScoreValue")->intValue == 250, "V2 C# script serialized field preserved");
+        }
+
+        const GameObject* loadedChild = v2Loaded.findObjectById(5);
+        check(loadedChild != nullptr && loadedChild->getParentId() == 2, "V2 parent ID preserved");
+        check(loadedChild != nullptr && loadedChild->getMesh() && loadedChild->getMesh()->getType() == MeshType::Pyramid, "V2 pyramid mesh preserved");
+    }
+
+    // ---------------------------------------------------------
+    // LEGACY V1 BACKWARDS COMPATIBILITY
+    // ---------------------------------------------------------
+
+    const std::string legacyPath = "HorizonSerializerLegacyV1.hscene";
+    {
+        std::ofstream legacyFile(legacyPath);
+        legacyFile
+            << "HORIZON_SCENE 1\n"
+            << "OBJECT_COUNT 1\n\n"
+            << "OBJECT 4 \"LegacyCube\"\n"
+            << "POSITION 1 2 3\n"
+            << "ROTATION 0 45 0\n"
+            << "SCALE 1 1 1\n"
+            << "COLOR 0.5 0.6 0.7\n"
+            << "MESH cube\n"
+            << "END_OBJECT\n\n"
+            << "END_SCENE\n";
+    }
+    {
+        World legacyWorld;
+        check(SceneSerializer::load(legacyPath, legacyWorld, &error), "Legacy v1 scene still loads");
+        check(legacyWorld.getObjectCount() == 1, "Legacy v1 object count matches");
+        const GameObject* legacyObj = legacyWorld.findObjectById(4);
+        check(legacyObj != nullptr && legacyObj->getName() == "LegacyCube", "Legacy v1 object name preserved");
+        check(legacyObj != nullptr && legacyObj->getMesh() && legacyObj->getMesh()->getType() == MeshType::Cube, "Legacy v1 cube mesh restored");
+    }
+
+    // ---------------------------------------------------------
     // CLEANUP
     // ---------------------------------------------------------
 
     std::remove(scenePath.c_str());
     std::remove(corruptPath.c_str());
+    std::remove(v2Path.c_str());
+    std::remove(legacyPath.c_str());
 
     // ---------------------------------------------------------
     // RESULTS

@@ -1,21 +1,24 @@
-
-# Build output
-build/
-cmake-build-*/
+# Build outputs
+build/development/
+build/release/
 out/
+dist/
+cmake-build-*/
 
-# Visual Studio
+# Visual Studio / IDE
 .vs/
 *.sln
 *.vcxproj*
 *.user
+editor_layout.ini
 
-# Compiled files
+# Compiled binaries & objects
 *.exe
 *.obj
 *.lib
 *.dll
 *.pdb
+*.rsp
 
 # Logs
 *.log
@@ -23,3 +26,6 @@ out/
 # Operating system
 Thumbs.db
 .DS_Store
+
+# Local build directories
+/build/

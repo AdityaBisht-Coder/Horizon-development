@@ -1,0 +1,72 @@
+#pragma once
+
+#include "horizon/Core/Math.hpp"
+#include "horizon/Scene/World.hpp"
+
+#include <cstdint>
+#include <vector>
+
+namespace horizon
+{
+    struct CollisionEvent
+    {
+        std::uint64_t bodyA = 0;
+        std::uint64_t bodyB = 0;
+        bool isTrigger = false;
+        Vec3 normal = Vec3(0.0f, 1.0f, 0.0f);
+        float penetration = 0.0f;
+    };
+
+    struct RaycastHit
+    {
+        std::uint64_t objectId = 0;
+        float distance = 0.0f;
+        Vec3 point;
+        Vec3 normal;
+    };
+
+    class PhysicsWorld
+    {
+    public:
+        PhysicsWorld() = default;
+
+        void step(World& world, float deltaTime);
+        void fixedUpdate(World& world, float fixedDt);
+        void resetAccumulator() noexcept;
+
+        AABB computeWorldAABB(const World& world, const GameObject& object) const;
+
+        bool raycast(
+            const World& world,
+            const Ray& ray,
+            RaycastHit& outHit,
+            std::uint64_t ignoreObjectId = 0,
+            float maxDistance = 500.0f,
+            std::uint32_t layerMask = 0xFFFFFFFFu
+        ) const;
+
+        std::vector<std::uint64_t> overlapSphere(
+            const World& world,
+            const Vec3& center,
+            float radius,
+            std::uint32_t layerMask = 0xFFFFFFFFu
+        ) const;
+
+        void setGravity(const Vec3& newGravity) noexcept;
+        const Vec3& getGravity() const noexcept;
+
+        void setFixedTimeStep(float dt) noexcept;
+        float getFixedTimeStep() const noexcept;
+
+        const std::vector<CollisionEvent>& getLastEvents() const noexcept;
+        bool hadTriggerOverlap(std::uint64_t idA, std::uint64_t idB) const noexcept;
+
+    private:
+        Vec3 gravity = Vec3(0.0f, -14.0f, 0.0f);
+        float fixedTimeStep = 1.0f / 60.0f;
+        float accumulator = 0.0f;
+        int maxSubSteps = 4;
+
+        std::vector<CollisionEvent> lastEvents;
+    };
+}

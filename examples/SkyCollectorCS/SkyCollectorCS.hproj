@@ -1,0 +1,12 @@
+HORIZON_PROJECT 1
+NAME "SkyCollectorCS"
+VERSION "0.30.0"
+ENGINE_VERSION "0.30.0"
+STARTUP_SCENE "sky_collector_cs.hscene"
+ASSETS_DIR "assets"
+SCENES_DIR "."
+SCRIPTS_DIR "."
+SCRIPT_ASSEMBLY "scripts/SkyCollectorCS.Scripts.dll"
+WINDOW 1280 720
+QUALITY medium
+END_PROJECT
