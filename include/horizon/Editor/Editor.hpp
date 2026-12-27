@@ -6,6 +6,7 @@
 #include "horizon/Core/Math.hpp"
 #include "horizon/Core/Profiler.hpp"
 #include "horizon/Editor/EditorHistory.hpp"
+#include "horizon/Editor/ViewportInteraction.hpp"
 #include "horizon/Game/PlayableGame.hpp"
 #include "horizon/Physics/PhysicsWorld.hpp"
 #include "horizon/Project/BuildPipeline.hpp"
@@ -67,13 +68,19 @@ namespace horizon
         void triggerRedo(World& world);
         void triggerDuplicate(World& world);
         void triggerDelete(World& world);
+        void triggerFocusSelected(const World& world, Camera& camera);
+        void triggerResetCamera(Camera& camera);
+        bool cancelActiveInteraction(World& world);
+        bool hasActiveInteraction() const noexcept { return interactionMode != ViewportInteractionMode::Idle; }
+        ViewportInteractionMode getInteractionMode() const noexcept { return interactionMode; }
+        void pruneSelection(const World& world);
 
         bool hasUnsavedChanges() const noexcept { return sceneDirty; }
         void requestExitWithGuard();
         void reportLoadFailure(const std::string& title, const std::string& detail);
         void setLoadedScenePath(const std::filesystem::path& path);
 
-        GizmoRenderState getGizmoState() const noexcept;
+        GizmoRenderState getGizmoState(const World& world, const Camera& camera) const;
         void getViewportTargetSize(int& outW, int& outH) const noexcept;
         bool isViewportHovered() const noexcept { return viewportHovered; }
 
@@ -155,19 +162,33 @@ namespace horizon
         bool gameViewMode = false;
         bool layoutLoaded = false;
 
-        // Interactive 3D Gizmo drag state.
+        // Interactive 3D Viewport & Gizmo state machine (v0.32+).
+        struct GizmoObjectStartState
+        {
+            std::uint64_t id = 0;
+            Vec3 pos;
+            Vec3 rot;
+            Vec3 scale;
+        };
+
+        ViewportInteractionMode interactionMode = ViewportInteractionMode::Idle;
         GizmoMode gizmoMode = GizmoMode::Move;
         GizmoSpace gizmoSpace = GizmoSpace::Global;
+        GizmoAxis gizmoHoveredAxis = GizmoAxis::None;
+        GizmoAxis gizmoActiveAxis = GizmoAxis::None;
         bool snapEnabled = false;
         float gridSnap = 0.5f;
         float angleSnap = 15.0f;
-        bool gizmoDragging = false;
-        int gizmoActiveAxis = -1; // 0=X, 1=Y, 2=Z
+        float scaleSnap = 0.1f;
         float gizmoDragStartMouseX = 0.0f;
         float gizmoDragStartMouseY = 0.0f;
-        Vec3 gizmoStartPos;
-        Vec3 gizmoStartRot;
-        Vec3 gizmoStartScale;
+        float lastCamMouseX = 0.0f;
+        float lastCamMouseY = 0.0f;
+        Vec3 gizmoDragCenter;
+        float gizmoDragScale = 1.0f;
+        std::array<Vec3, 3> gizmoDragAxes{ Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1) };
+        std::vector<GizmoObjectStartState> gizmoStartStates;
+        bool showSnapPopup = false;
 
         int viewportWidth = 640;
         int viewportHeight = 400;

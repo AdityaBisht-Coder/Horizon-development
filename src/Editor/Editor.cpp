@@ -41,39 +41,6 @@ namespace horizon
         const ImVec4 kBrassBright(Palette::kBrassHoverR, Palette::kBrassHoverG, Palette::kBrassHoverB, 1.0f);
         const ImVec4 kSilverCol(Palette::kSilverR, Palette::kSilverG, Palette::kSilverB, 1.0f);
 
-        bool projectWorldToScreen(
-            const Vec3& worldPt,
-            const Mat4& viewProj,
-            float vpX, float vpY, float vpW, float vpH,
-            ImVec2& outScreen
-        )
-        {
-            const float x = viewProj[0] * worldPt.x + viewProj[4] * worldPt.y + viewProj[8] * worldPt.z + viewProj[12];
-            const float y = viewProj[1] * worldPt.x + viewProj[5] * worldPt.y + viewProj[9] * worldPt.z + viewProj[13];
-            const float w = viewProj[3] * worldPt.x + viewProj[7] * worldPt.y + viewProj[11] * worldPt.z + viewProj[15];
-            if (w <= 0.001f) return false;
-            const float ndcX = x / w;
-            const float ndcY = y / w;
-            outScreen.x = vpX + (ndcX * 0.5f + 0.5f) * vpW;
-            outScreen.y = vpY + (1.0f - (ndcY * 0.5f + 0.5f)) * vpH;
-            return true;
-        }
-
-        float distPointToSegmentSq(const ImVec2& p, const ImVec2& a, const ImVec2& b)
-        {
-            const float abx = b.x - a.x, aby = b.y - a.y;
-            const float lenSq = abx * abx + aby * aby;
-            if (lenSq <= 1e-4f)
-            {
-                const float dx = p.x - a.x, dy = p.y - a.y;
-                return dx * dx + dy * dy;
-            }
-            const float t = std::clamp(((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq, 0.0f, 1.0f);
-            const float cx = a.x + abx * t, cy = a.y + aby * t;
-            const float dx = p.x - cx, dy = p.y - cy;
-            return dx * dx + dy * dy;
-        }
-
         // Wraps any ImGui widget so undo snapshot is captured strictly BEFORE mutation.
         // Uses a pre-edit snapshot captured when the widget activates (IsItemActivated).
         void trackTransaction(EditorHistory& history, const World& world, bool& changedAccum,
@@ -125,10 +92,14 @@ namespace horizon
             else if (key == "snap") f >> snapEnabled;
             else if (key == "gridSnap") f >> gridSnap;
             else if (key == "angleSnap") f >> angleSnap;
+            else if (key == "scaleSnap") f >> scaleSnap;
         }
         leftWidth = std::clamp(leftWidth, 180.0f, 480.0f);
         rightWidth = std::clamp(rightWidth, 240.0f, 520.0f);
         bottomHeight = std::clamp(bottomHeight, 120.0f, 420.0f);
+        gridSnap = std::clamp(gridSnap, 0.05f, 10.0f);
+        angleSnap = std::clamp(angleSnap, 1.0f, 90.0f);
+        scaleSnap = std::clamp(scaleSnap, 0.01f, 2.0f);
     }
 
     void Editor::saveWorkspaceLayout() const
@@ -145,6 +116,7 @@ namespace horizon
         f << "snap " << (snapEnabled ? 1 : 0) << "\n";
         f << "gridSnap " << gridSnap << "\n";
         f << "angleSnap " << angleSnap << "\n";
+        f << "scaleSnap " << scaleSnap << "\n";
     }
 
     void Editor::requestExitWithGuard()
@@ -207,9 +179,89 @@ namespace horizon
         lastEditedObjectId = 0;
     }
 
-    GizmoRenderState Editor::getGizmoState() const noexcept
+    void Editor::pruneSelection(const World& world)
     {
-        return GizmoRenderState{ selectedObjectId, gizmoMode, gizmoSpace, !gameViewMode && selectedObjectId != 0 };
+        selectedIds.erase(
+            std::remove_if(selectedIds.begin(), selectedIds.end(),
+                [&](std::uint64_t id) { return !world.isEntityAlive(id); }),
+            selectedIds.end()
+        );
+        if (selectedObjectId != 0 && !world.isEntityAlive(selectedObjectId))
+        {
+            selectedObjectId = selectedIds.empty() ? 0 : selectedIds.back();
+        }
+        if (selectedObjectId == 0 && !selectedIds.empty())
+        {
+            selectedObjectId = selectedIds.back();
+        }
+    }
+
+    void Editor::triggerFocusSelected(const World& world, Camera& camera)
+    {
+        Vec3 center;
+        float radius = 2.0f;
+        if (selectedObjectId != 0 &&
+            ViewportInteraction::computeObjectFocusBounds(world, selectedObjectId, center, radius))
+        {
+            camera.focusOnBounds(center, radius);
+            sceneStatusMessage = "Focused selected object.";
+        }
+        else
+        {
+            ViewportInteraction::computeSceneFocusBounds(world, center, radius);
+            camera.focusOnBounds(center, radius);
+            sceneStatusMessage = "Focused scene bounds.";
+        }
+    }
+
+    void Editor::triggerResetCamera(Camera& camera)
+    {
+        camera.resetSceneView();
+        sceneStatusMessage = "Camera reset to default view.";
+    }
+
+    bool Editor::cancelActiveInteraction(World& world)
+    {
+        if (interactionMode == ViewportInteractionMode::Idle) return false;
+
+        if (interactionMode == ViewportInteractionMode::GizmoDrag)
+        {
+            for (const auto& st : gizmoStartStates)
+            {
+                if (GameObject* o = world.findObjectById(st.id))
+                {
+                    o->getTransform().position = st.pos;
+                    o->getTransform().rotation = st.rot;
+                    o->getTransform().scale = st.scale;
+                }
+            }
+            history.cancelTransaction();
+            gizmoStartStates.clear();
+            gizmoActiveAxis = GizmoAxis::None;
+            sceneStatusMessage = "Cancelled transform.";
+        }
+        interactionMode = ViewportInteractionMode::Idle;
+        return true;
+    }
+
+    GizmoRenderState Editor::getGizmoState(const World& world, const Camera& camera) const
+    {
+        GizmoRenderState gs;
+        gs.selectedObjectId = (selectedObjectId != 0 && world.isEntityAlive(selectedObjectId)) ? selectedObjectId : 0;
+        gs.selectedObjectIds = selectedIds;
+        gs.mode = gizmoMode;
+        gs.space = gizmoSpace;
+        gs.hoveredAxis = gizmoHoveredAxis;
+        gs.activeAxis = gizmoActiveAxis;
+        gs.drawGizmo = !gameViewMode && (!selectedIds.empty() || gs.selectedObjectId != 0);
+        if (gs.selectedObjectId != 0)
+        {
+            if (const GameObject* o = world.findObjectById(gs.selectedObjectId))
+            {
+                gs.gizmoScale = ViewportInteraction::computeGizmoScale(camera, world.getWorldPosition(*o));
+            }
+        }
+        return gs;
     }
 
     void Editor::getViewportTargetSize(int& outW, int& outH) const noexcept
@@ -543,123 +595,246 @@ namespace horizon
         float imgMinX, float imgMinY, float imgW, float imgH
     )
     {
-        if (gameViewMode || selectedObjectId == 0 || gizmoMode == GizmoMode::None) return;
-        GameObject* obj = ctx.world.findObjectById(selectedObjectId);
-        if (!obj) return;
+        pruneSelection(ctx.world);
+        if (gameViewMode || imgW <= 1.0f || imgH <= 1.0f) return;
 
-        // Build current ViewProjection matrix.
-        Mat4 view{};
-        const float* vp = ctx.camera.getViewMatrix();
-        for (std::size_t i = 0; i < 16; ++i) view[i] = vp[i];
-        const float aspect = imgH > 1.0f ? (imgW / imgH) : 1.0f;
+        const ViewportRect vp{ imgMinX, imgMinY, imgW, imgH };
         const auto& gs = ctx.renderer.getGraphicsSettings();
-        const Mat4 proj = (ctx.camera.getProjectionMode() == ProjectionMode::Orthographic)
-            ? Mat4::orthographic(-ctx.camera.getOrthoSize() * 0.5f * aspect, ctx.camera.getOrthoSize() * 0.5f * aspect,
-                                 -ctx.camera.getOrthoSize() * 0.5f, ctx.camera.getOrthoSize() * 0.5f,
-                                 gs.nearPlane, gs.farPlane)
-            : Mat4::perspective(toRadians(ctx.camera.getZoom()), aspect, gs.nearPlane, gs.farPlane);
+        const Mat4 view = ctx.camera.getViewMatrixMat4();
+        const Mat4 proj = ctx.camera.getProjectionMatrix(imgW / imgH, gs.nearPlane, gs.farPlane);
         const Mat4 viewProj = Mat4::multiply(proj, view);
-
-        const Vec3 center = ctx.world.getWorldPosition(*obj);
-        const Mat4 model = ctx.world.getWorldModelMatrix(*obj);
-        Vec3 axes[3] = { Vec3(1,0,0), Vec3(0,1,0), Vec3(0,0,1) };
-        if (gizmoSpace == GizmoSpace::Local)
-        {
-            for (int a = 0; a < 3; ++a) axes[a] = model.transformDirection(axes[a]).normalized();
-        }
-
-        ImVec2 screenOrigin{};
-        if (!projectWorldToScreen(center, viewProj, imgMinX, imgMinY, imgW, imgH, screenOrigin)) return;
-
-        ImVec2 screenEnds[3]{};
-        bool axisVisible[3]{};
-        for (int a = 0; a < 3; ++a)
-        {
-            axisVisible[a] = projectWorldToScreen(center + axes[a] * 1.65f, viewProj, imgMinX, imgMinY, imgW, imgH, screenEnds[a]);
-        }
 
         const ImGuiIO& io = ImGui::GetIO();
         const ImVec2 mouse = io.MousePos;
+        const bool mouseInViewport = viewportHovered;
 
-        if (!gizmoDragging && viewportHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        // 1. Zoom via mouse wheel over viewport (when not dragging gizmo).
+        if (mouseInViewport && interactionMode != ViewportInteractionMode::GizmoDrag &&
+            std::fabs(io.MouseWheel) > 1e-4f)
         {
-            int bestAxis = -1;
-            float bestDistSq = 14.0f * 14.0f; // 14 px hit tolerance
-            for (int a = 0; a < 3; ++a)
-            {
-                if (!axisVisible[a]) continue;
-                const float dSq = distPointToSegmentSq(mouse, screenOrigin, screenEnds[a]);
-                if (dSq < bestDistSq)
-                {
-                    bestDistSq = dSq;
-                    bestAxis = a;
-                }
-            }
-
-            if (bestAxis >= 0)
-            {
-                gizmoDragging = true;
-                gizmoActiveAxis = bestAxis;
-                gizmoDragStartMouseX = mouse.x;
-                gizmoDragStartMouseY = mouse.y;
-                gizmoStartPos = obj->getTransform().position;
-                gizmoStartRot = obj->getTransform().rotation;
-                gizmoStartScale = obj->getTransform().scale;
-                history.beginTransaction(ctx.world, gizmoMode == GizmoMode::Move ? "Gizmo Move" :
-                                         (gizmoMode == GizmoMode::Rotate ? "Gizmo Rotate" : "Gizmo Scale"));
-            }
+            ctx.camera.zoomToPivot(io.MouseWheel);
         }
 
-        if (gizmoDragging)
+        // Compute current gizmo basis for selected primary entity.
+        GameObject* primary = (selectedObjectId != 0) ? ctx.world.findObjectById(selectedObjectId) : nullptr;
+        GizmoBasis currentBasis{};
+        Vec3 primaryCenter{};
+        if (primary && gizmoMode != GizmoMode::None)
         {
-            if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && gizmoActiveAxis >= 0)
+            primaryCenter = ctx.world.getWorldPosition(*primary);
+            const float gScale = ViewportInteraction::computeGizmoScale(ctx.camera, primaryCenter);
+            currentBasis = ViewportInteraction::computeGizmoBasis(ctx.world.getWorldModelMatrix(*primary), gizmoSpace, gScale);
+        }
+
+        // Update hover axis when idle and hovering viewport.
+        if (interactionMode == ViewportInteractionMode::Idle)
+        {
+            if (mouseInViewport && primary && gizmoMode != GizmoMode::None)
             {
-                const float dx = mouse.x - gizmoDragStartMouseX;
-                const float dy = mouse.y - gizmoDragStartMouseY;
-                const ImVec2 axisVec(screenEnds[gizmoActiveAxis].x - screenOrigin.x,
-                                     screenEnds[gizmoActiveAxis].y - screenOrigin.y);
-                const float axisPxLen = std::sqrt(axisVec.x * axisVec.x + axisVec.y * axisVec.y);
-                const float projPx = (axisPxLen > 1e-3f)
-                    ? ((dx * axisVec.x + dy * axisVec.y) / axisPxLen)
-                    : dx;
-
-                if (gizmoMode == GizmoMode::Move)
-                {
-                    float delta = projPx * 0.025f;
-                    if (snapEnabled && gridSnap > 0.0f) delta = std::round(delta / gridSnap) * gridSnap;
-                    obj->getTransform().position = gizmoStartPos + axes[gizmoActiveAxis] * delta;
-                }
-                else if (gizmoMode == GizmoMode::Rotate)
-                {
-                    float deg = (dx - dy) * 0.5f;
-                    if (snapEnabled && angleSnap > 0.0f) deg = std::round(deg / angleSnap) * angleSnap;
-                    Vec3 r = gizmoStartRot;
-                    if (gizmoActiveAxis == 0) r.x += deg;
-                    else if (gizmoActiveAxis == 1) r.y += deg;
-                    else r.z += deg;
-                    obj->getTransform().rotation = r;
-                }
-                else if (gizmoMode == GizmoMode::Scale)
-                {
-                    float factor = std::max(0.05f, 1.0f + projPx * 0.01f);
-                    Vec3 s = gizmoStartScale;
-                    if (io.KeyShift) { s = gizmoStartScale * factor; }
-                    else if (gizmoActiveAxis == 0) s.x = std::max(0.05f, gizmoStartScale.x * factor);
-                    else if (gizmoActiveAxis == 1) s.y = std::max(0.05f, gizmoStartScale.y * factor);
-                    else s.z = std::max(0.05f, gizmoStartScale.z * factor);
-                    obj->getTransform().scale = s;
-                }
-
-                markDirty("Gizmo transform updated.");
+                gizmoHoveredAxis = ViewportInteraction::hitTestGizmo(
+                    gizmoMode, primaryCenter, currentBasis, viewProj, vp, mouse.x, mouse.y);
             }
             else
             {
-                const bool moved = (obj->getTransform().position != gizmoStartPos) ||
-                                   (obj->getTransform().rotation != gizmoStartRot) ||
-                                   (obj->getTransform().scale != gizmoStartScale);
+                gizmoHoveredAxis = GizmoAxis::None;
+            }
+        }
+
+        const bool hitGizmo = (gizmoHoveredAxis != GizmoAxis::None);
+        const bool rmbDown = ImGui::IsMouseDown(ImGuiMouseButton_Right);
+        const bool mmbDown = ImGui::IsMouseDown(ImGuiMouseButton_Middle);
+        const bool rmbClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+        const bool mmbClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
+        const bool lmbClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+        const bool lmbDown = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+
+        // Strict priority state machine transition from Idle.
+        if (interactionMode == ViewportInteractionMode::Idle)
+        {
+            const bool uiBlocking = io.WantCaptureKeyboard || io.WantTextInput;
+            const ViewportInteractionMode next = ViewportInteraction::evaluateInteractionStart(
+                interactionMode,
+                uiBlocking,
+                mouseInViewport,
+                rmbClicked,
+                mmbClicked,
+                lmbClicked,
+                hitGizmo
+            );
+
+            if (next == ViewportInteractionMode::GizmoDrag && primary)
+            {
+                interactionMode = ViewportInteractionMode::GizmoDrag;
+                gizmoActiveAxis = gizmoHoveredAxis;
+                gizmoDragStartMouseX = mouse.x;
+                gizmoDragStartMouseY = mouse.y;
+                gizmoDragCenter = primaryCenter;
+                gizmoDragScale = currentBasis.scale;
+                gizmoDragAxes = currentBasis.axes;
+                gizmoStartStates.clear();
+                for (std::uint64_t id : selectedIds)
+                {
+                    if (const GameObject* o = ctx.world.findObjectById(id))
+                    {
+                        gizmoStartStates.push_back(GizmoObjectStartState{
+                            id, o->getTransform().position, o->getTransform().rotation, o->getTransform().scale
+                        });
+                    }
+                }
+                if (gizmoStartStates.empty())
+                {
+                    gizmoStartStates.push_back(GizmoObjectStartState{
+                        primary->getId(), primary->getTransform().position, primary->getTransform().rotation, primary->getTransform().scale
+                    });
+                }
+                const char* txLabel = gizmoMode == GizmoMode::Move ? "Gizmo Move"
+                                    : (gizmoMode == GizmoMode::Rotate ? "Gizmo Rotate" : "Gizmo Scale");
+                history.beginTransaction(ctx.world, txLabel);
+            }
+            else if (next == ViewportInteractionMode::CameraOrbit)
+            {
+                interactionMode = ViewportInteractionMode::CameraOrbit;
+                lastCamMouseX = mouse.x;
+                lastCamMouseY = mouse.y;
+            }
+            else if (next == ViewportInteractionMode::CameraPan)
+            {
+                interactionMode = ViewportInteractionMode::CameraPan;
+                lastCamMouseX = mouse.x;
+                lastCamMouseY = mouse.y;
+            }
+            else if (next == ViewportInteractionMode::ObjectPick)
+            {
+                Ray pickRay;
+                if (ViewportInteraction::screenPointToRay(mouse.x, mouse.y, vp, viewProj, pickRay))
+                {
+                    const PickResult hit = ViewportInteraction::pickObject(ctx.world, pickRay);
+                    if (hit.hit())
+                    {
+                        if (io.KeyCtrl) toggleSelection(hit.objectId);
+                        else selectSingle(hit.objectId);
+                        if (const GameObject* sel = ctx.world.findObjectById(selectedObjectId))
+                            sceneStatusMessage = "Selected: " + sel->getName();
+                    }
+                    else if (!io.KeyCtrl)
+                    {
+                        clearSelection();
+                        sceneStatusMessage = "Selection cleared.";
+                    }
+                }
+                interactionMode = ViewportInteractionMode::Idle;
+            }
+        }
+
+        // Handle active exclusive interaction modes (handles release even outside viewport!).
+        if (interactionMode == ViewportInteractionMode::CameraOrbit)
+        {
+            if (rmbDown)
+            {
+                const float dx = mouse.x - lastCamMouseX;
+                const float dy = mouse.y - lastCamMouseY;
+                if (std::fabs(dx) > 1e-4f || std::fabs(dy) > 1e-4f)
+                {
+                    ctx.camera.orbit(dx, dy);
+                }
+                lastCamMouseX = mouse.x;
+                lastCamMouseY = mouse.y;
+            }
+            else
+            {
+                interactionMode = ViewportInteractionMode::Idle;
+            }
+        }
+        else if (interactionMode == ViewportInteractionMode::CameraPan)
+        {
+            if (mmbDown)
+            {
+                const float dx = mouse.x - lastCamMouseX;
+                const float dy = mouse.y - lastCamMouseY;
+                if (std::fabs(dx) > 1e-4f || std::fabs(dy) > 1e-4f)
+                {
+                    ctx.camera.pan(dx, dy);
+                }
+                lastCamMouseX = mouse.x;
+                lastCamMouseY = mouse.y;
+            }
+            else
+            {
+                interactionMode = ViewportInteractionMode::Idle;
+            }
+        }
+        else if (interactionMode == ViewportInteractionMode::GizmoDrag)
+        {
+            if (lmbDown && gizmoActiveAxis != GizmoAxis::None && !gizmoStartStates.empty())
+            {
+                const ViewportSnapSettings snap{ snapEnabled, gridSnap, angleSnap, scaleSnap };
+                const float dx = mouse.x - gizmoDragStartMouseX;
+                const float dy = mouse.y - gizmoDragStartMouseY;
+                const int axisIdx = (gizmoActiveAxis == GizmoAxis::Uniform) ? 0 : static_cast<int>(gizmoActiveAxis);
+                const Vec3 activeAxisVec = gizmoDragAxes[static_cast<std::size_t>(std::clamp(axisIdx, 0, 2))];
+
+                ScreenPoint spOrigin{}, spEnd{};
+                float projPx = dx;
+                if (ViewportInteraction::projectWorldToScreen(gizmoDragCenter, viewProj, vp, spOrigin) &&
+                    ViewportInteraction::projectWorldToScreen(gizmoDragCenter + activeAxisVec * gizmoDragScale, viewProj, vp, spEnd))
+                {
+                    const float ax = spEnd.x - spOrigin.x;
+                    const float ay = spEnd.y - spOrigin.y;
+                    const float len = std::sqrt(ax * ax + ay * ay);
+                    if (len > 1e-3f) projPx = (dx * ax + dy * ay) / len;
+                }
+
+                bool anyChanged = false;
+                for (const auto& st : gizmoStartStates)
+                {
+                    GameObject* o = ctx.world.findObjectById(st.id);
+                    if (!o) continue;
+                    if (gizmoMode == GizmoMode::Move)
+                    {
+                        const float worldPerPx = gizmoDragScale / 110.0f;
+                        const Vec3 np = ViewportInteraction::applyMove(st.pos, activeAxisVec, projPx * worldPerPx, snap);
+                        if (np != o->getTransform().position) { o->getTransform().position = np; anyChanged = true; }
+                    }
+                    else if (gizmoMode == GizmoMode::Rotate)
+                    {
+                        const float deg = ViewportInteraction::computeRotationDeltaDegrees(
+                            gizmoDragCenter, activeAxisVec, gizmoDragScale, viewProj, vp,
+                            gizmoDragStartMouseX, gizmoDragStartMouseY, mouse.x, mouse.y);
+                        const Vec3 nr = ViewportInteraction::applyRotate(st.rot, activeAxisVec, gizmoActiveAxis, gizmoSpace, deg, snap);
+                        if (nr != o->getTransform().rotation) { o->getTransform().rotation = nr; anyChanged = true; }
+                    }
+                    else if (gizmoMode == GizmoMode::Scale)
+                    {
+                        const Vec3 ns = ViewportInteraction::applyScale(st.scale, gizmoActiveAxis, projPx * 0.01f, io.KeyShift, snap);
+                        if (ns != o->getTransform().scale) { o->getTransform().scale = ns; anyChanged = true; }
+                    }
+                }
+                if (anyChanged)
+                {
+                    ctx.world.markModified();
+                    markDirty("Viewport transform updated.");
+                }
+            }
+            else
+            {
+                bool moved = false;
+                for (const auto& st : gizmoStartStates)
+                {
+                    if (const GameObject* o = ctx.world.findObjectById(st.id))
+                    {
+                        if (o->getTransform().position != st.pos ||
+                            o->getTransform().rotation != st.rot ||
+                            o->getTransform().scale != st.scale)
+                        {
+                            moved = true;
+                            break;
+                        }
+                    }
+                }
                 history.commitTransaction(moved);
-                gizmoDragging = false;
-                gizmoActiveAxis = -1;
+                gizmoStartStates.clear();
+                gizmoActiveAxis = GizmoAxis::None;
+                interactionMode = ViewportInteractionMode::Idle;
             }
         }
     }
@@ -835,6 +1010,7 @@ namespace horizon
             if (active) ImGui::PopStyleColor();
             ImGui::SameLine();
         };
+        modeBtn("Select", GizmoMode::None);
         modeBtn("Move", GizmoMode::Move);
         modeBtn("Rotate", GizmoMode::Rotate);
         modeBtn("Scale", GizmoMode::Scale);
@@ -843,10 +1019,24 @@ namespace horizon
             gizmoSpace = (gizmoSpace == GizmoSpace::Global) ? GizmoSpace::Local : GizmoSpace::Global;
         ImGui::SameLine();
         ImGui::Checkbox("Snap", &snapEnabled);
+        ImGui::SameLine();
+        if (ImGui::SmallButton("SnapCfg")) ImGui::OpenPopup("SnapSettingsPopup");
+        if (ImGui::BeginPopup("SnapSettingsPopup"))
+        {
+            ImGui::TextColored(kBrassBright, "Transform Snapping");
+            ImGui::DragFloat("Move (units)", &gridSnap, 0.05f, 0.05f, 10.0f, "%.2f");
+            ImGui::DragFloat("Rotate (deg)", &angleSnap, 1.0f, 1.0f, 90.0f, "%.1f");
+            ImGui::DragFloat("Scale (step)", &scaleSnap, 0.05f, 0.01f, 2.0f, "%.2f");
+            ImGui::EndPopup();
+        }
 
         ImGui::SameLine(); ImGui::TextDisabled("|"); ImGui::SameLine();
 
-        if (ImGui::Button(gameViewMode ? "Game View" : "Scene View"))
+        if (ImGui::Button("Focus")) triggerFocusSelected(ctx.world, ctx.camera);
+        ImGui::SameLine();
+        if (ImGui::Button("Reset")) triggerResetCamera(ctx.camera);
+        ImGui::SameLine();
+        if (ImGui::Button(gameViewMode ? "Game" : "Scene"))
             gameViewMode = !gameViewMode;
         ImGui::SameLine();
         const bool isOrtho = (ctx.camera.getProjectionMode() == ProjectionMode::Orthographic);

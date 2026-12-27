@@ -16,6 +16,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace horizon
 {
@@ -33,11 +34,24 @@ namespace horizon
         Local
     };
 
+    enum class GizmoAxis
+    {
+        None = -1,
+        X = 0,
+        Y = 1,
+        Z = 2,
+        Uniform = 3
+    };
+
     struct GizmoRenderState
     {
         std::uint64_t selectedObjectId = 0;
+        std::vector<std::uint64_t> selectedObjectIds;
         GizmoMode mode = GizmoMode::Move;
         GizmoSpace space = GizmoSpace::Global;
+        GizmoAxis hoveredAxis = GizmoAxis::None;
+        GizmoAxis activeAxis = GizmoAxis::None;
+        float gizmoScale = 1.0f;
         bool drawGizmo = false;
     };
 
@@ -118,6 +132,7 @@ namespace horizon
         int axesVertexCount = 0;
         unsigned int skyVAO = 0, skyVBO = 0;
         unsigned int dynLineVAO = 0, dynLineVBO = 0;
+        std::size_t dynLineCapacity = 0;
 
         GraphicsSettings settings;
         RenderStats lastStats;

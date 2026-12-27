@@ -129,11 +129,12 @@ namespace horizon
 
     bool Renderer::createGizmoResources()
     {
+        dynLineCapacity = 4096;
         glGenVertexArrays(1, &dynLineVAO);
         glGenBuffers(1, &dynLineVBO);
         glBindVertexArray(dynLineVAO);
         glBindBuffer(GL_ARRAY_BUFFER, dynLineVBO);
-        glBufferData(GL_ARRAY_BUFFER, 4096 * sizeof(LineVertex), nullptr, GL_DYNAMIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(dynLineCapacity * sizeof(LineVertex)), nullptr, GL_DYNAMIC_DRAW);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(0));
         glEnableVertexAttribArray(0);
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(LineVertex), reinterpret_cast<void*>(3 * sizeof(float)));
@@ -669,43 +670,142 @@ namespace horizon
         const GizmoRenderState& gizmo
     )
     {
-        if (!gizmo.drawGizmo || gizmo.selectedObjectId == 0 || !lineShader || !dynLineVAO) return;
-        const GameObject* obj = world.findObjectById(gizmo.selectedObjectId);
-        if (!obj) return;
+        if (!gizmo.drawGizmo || !lineShader || !dynLineVAO) return;
+
+        auto pushSeg = [](std::vector<LineVertex>& dst, const Vec3& a, const Vec3& b, float r, float g, float bl) {
+            dst.push_back(LineVertex{ a.x, a.y, a.z, r, g, bl });
+            dst.push_back(LineVertex{ b.x, b.y, b.z, r, g, bl });
+        };
+
+        auto axisColor = [&](GizmoAxis axis, float& r, float& g, float& b) {
+            if (gizmo.activeAxis == axis) { r = 0.98f; g = 0.88f; b = 0.52f; return; }
+            if (gizmo.hoveredAxis == axis) { r = 1.00f; g = 0.95f; b = 0.72f; return; }
+            if (axis == GizmoAxis::X) { r = 0.94f; g = 0.28f; b = 0.24f; }
+            else if (axis == GizmoAxis::Y) { r = 0.34f; g = 0.86f; b = 0.42f; }
+            else if (axis == GizmoAxis::Z) { r = 0.32f; g = 0.60f; b = 0.96f; }
+            else { r = 0.87f; g = 0.71f; b = 0.41f; } // Antique Brass (Uniform)
+        };
 
         std::vector<LineVertex> lines;
-        const Vec3 center = world.getWorldPosition(*obj);
-        const Mat4 model = world.getWorldModelMatrix(*obj);
+        lines.reserve(1024);
 
-        // Selection AABB highlight in antique brass!
-        AABB selBox = obj->getMesh() ? obj->getMesh()->getLocalBounds() : AABB::fromCenterHalfExtents(Vec3(0,0,0), Vec3(0.5f,0.5f,0.5f));
-        const Vec3 s = obj->getTransform().scale;
-        const Vec3 he(std::fabs(selBox.halfExtents().x * s.x) + 0.04f,
-                      std::fabs(selBox.halfExtents().y * s.y) + 0.04f,
-                      std::fabs(selBox.halfExtents().z * s.z) + 0.04f);
-        appendBoxLines(lines, AABB::fromCenterHalfExtents(center, he), 0.87f, 0.71f, 0.41f);
+        // Selection AABB highlight for ALL selected objects (primary brighter antique brass).
+        auto drawSelBox = [&](std::uint64_t id, bool primary) {
+            const GameObject* o = world.findObjectById(id);
+            if (!o || !world.isEntityAlive(id)) return;
+            const Vec3 c = world.getWorldPosition(*o);
+            AABB selBox = o->getMesh()
+                ? o->getMesh()->getLocalBounds()
+                : AABB::fromCenterHalfExtents(Vec3(0, 0, 0), Vec3(0.4f, 0.4f, 0.4f));
+            const Vec3 sc = o->getTransform().scale;
+            const Vec3 he(std::fabs(selBox.halfExtents().x * sc.x) + 0.04f,
+                          std::fabs(selBox.halfExtents().y * sc.y) + 0.04f,
+                          std::fabs(selBox.halfExtents().z * sc.z) + 0.04f);
+            if (primary) appendBoxLines(lines, AABB::fromCenterHalfExtents(c, he), 0.90f, 0.74f, 0.42f);
+            else appendBoxLines(lines, AABB::fromCenterHalfExtents(c, he), 0.72f, 0.57f, 0.29f);
+        };
 
-        // Transform gizmo handles.
-        if (gizmo.mode != GizmoMode::None)
+        if (!gizmo.selectedObjectIds.empty())
         {
-            const float len = 1.65f;
-            Vec3 ax(1,0,0), ay(0,1,0), az(0,0,1);
+            for (std::uint64_t id : gizmo.selectedObjectIds)
+            {
+                drawSelBox(id, id == gizmo.selectedObjectId);
+            }
+        }
+        else if (gizmo.selectedObjectId != 0)
+        {
+            drawSelBox(gizmo.selectedObjectId, true);
+        }
+
+        const GameObject* obj = (gizmo.selectedObjectId != 0) ? world.findObjectById(gizmo.selectedObjectId) : nullptr;
+        if (obj && world.isEntityAlive(obj->getId()) && gizmo.mode != GizmoMode::None)
+        {
+            const Vec3 center = world.getWorldPosition(*obj);
+            const Mat4 model = world.getWorldModelMatrix(*obj);
+            const float len = std::max(0.25f, gizmo.gizmoScale);
+
+            Vec3 ax(1, 0, 0), ay(0, 1, 0), az(0, 0, 1);
             if (gizmo.space == GizmoSpace::Local)
             {
                 ax = model.transformDirection(ax).normalized();
                 ay = model.transformDirection(ay).normalized();
                 az = model.transformDirection(az).normalized();
             }
-            const Vec3 ex = center + ax * len;
-            const Vec3 ey = center + ay * len;
-            const Vec3 ez = center + az * len;
+            const Vec3 basis[3] = { ax, ay, az };
+            const GizmoAxis axisEnum[3] = { GizmoAxis::X, GizmoAxis::Y, GizmoAxis::Z };
 
-            lines.push_back(LineVertex{ center.x, center.y, center.z, 0.95f, 0.30f, 0.25f });
-            lines.push_back(LineVertex{ ex.x, ex.y, ex.z, 0.95f, 0.30f, 0.25f });
-            lines.push_back(LineVertex{ center.x, center.y, center.z, 0.35f, 0.88f, 0.42f });
-            lines.push_back(LineVertex{ ey.x, ey.y, ey.z, 0.35f, 0.88f, 0.42f });
-            lines.push_back(LineVertex{ center.x, center.y, center.z, 0.35f, 0.62f, 0.95f });
-            lines.push_back(LineVertex{ ez.x, ez.y, ez.z, 0.35f, 0.62f, 0.95f });
+            if (gizmo.mode == GizmoMode::Move)
+            {
+                for (int a = 0; a < 3; ++a)
+                {
+                    float r = 1.0f, g = 1.0f, b = 1.0f;
+                    axisColor(axisEnum[a], r, g, b);
+                    const Vec3 dir = basis[a];
+                    const Vec3 tip = center + dir * len;
+                    const Vec3 base = center + dir * (len * 0.78f);
+                    pushSeg(lines, center, tip, r, g, b);
+
+                    // 4-fin crisp arrowhead cone.
+                    const Vec3 ref = (std::fabs(dir.y) < 0.9f) ? Vec3(0, 1, 0) : Vec3(1, 0, 0);
+                    const Vec3 u = dir.cross(ref).normalized();
+                    const Vec3 v = dir.cross(u).normalized();
+                    const float headR = len * 0.085f;
+                    const Vec3 p0 = base + u * headR;
+                    const Vec3 p1 = base - u * headR;
+                    const Vec3 p2 = base + v * headR;
+                    const Vec3 p3 = base - v * headR;
+                    pushSeg(lines, tip, p0, r, g, b);
+                    pushSeg(lines, tip, p1, r, g, b);
+                    pushSeg(lines, tip, p2, r, g, b);
+                    pushSeg(lines, tip, p3, r, g, b);
+                    pushSeg(lines, p0, p2, r, g, b);
+                    pushSeg(lines, p2, p1, r, g, b);
+                    pushSeg(lines, p1, p3, r, g, b);
+                    pushSeg(lines, p3, p0, r, g, b);
+                }
+            }
+            else if (gizmo.mode == GizmoMode::Rotate)
+            {
+                // 3 full 48-segment 3D rotation rings (Red X, Green Y, Blue Z)!
+                constexpr int kSegments = 48;
+                const float radius = len * 0.92f;
+                const float step = (2.0f * kPi) / static_cast<float>(kSegments);
+                for (int a = 0; a < 3; ++a)
+                {
+                    float r = 1.0f, g = 1.0f, b = 1.0f;
+                    axisColor(axisEnum[a], r, g, b);
+                    const Vec3 dir = basis[a];
+                    const Vec3 ref = (std::fabs(dir.y) < 0.9f) ? Vec3(0, 1, 0) : Vec3(1, 0, 0);
+                    const Vec3 u = dir.cross(ref).normalized();
+                    const Vec3 v = dir.cross(u).normalized();
+                    for (int sIdx = 0; sIdx < kSegments; ++sIdx)
+                    {
+                        const float a0 = static_cast<float>(sIdx) * step;
+                        const float a1 = static_cast<float>(sIdx + 1) * step;
+                        const Vec3 p0 = center + (u * std::cos(a0) + v * std::sin(a0)) * radius;
+                        const Vec3 p1 = center + (u * std::cos(a1) + v * std::sin(a1)) * radius;
+                        pushSeg(lines, p0, p1, r, g, b);
+                    }
+                    // Inner subtle cross-reference tick indicating local/global axis orientation.
+                    pushSeg(lines, center, center + dir * (len * 0.25f), r * 0.85f, g * 0.85f, b * 0.85f);
+                }
+            }
+            else if (gizmo.mode == GizmoMode::Scale)
+            {
+                const float cubeR = len * 0.068f;
+                for (int a = 0; a < 3; ++a)
+                {
+                    float r = 1.0f, g = 1.0f, b = 1.0f;
+                    axisColor(axisEnum[a], r, g, b);
+                    const Vec3 end = center + basis[a] * len;
+                    pushSeg(lines, center, end, r, g, b);
+                    appendBoxLines(lines, AABB::fromCenterHalfExtents(end, Vec3(cubeR, cubeR, cubeR)), r, g, b);
+                }
+                // Center Uniform Scale handle in Antique Brass.
+                float ur = 0.87f, ug = 0.71f, ub = 0.41f;
+                axisColor(GizmoAxis::Uniform, ur, ug, ub);
+                appendBoxLines(lines, AABB::fromCenterHalfExtents(center, Vec3(cubeR * 1.35f, cubeR * 1.35f, cubeR * 1.35f)), ur, ug, ub);
+            }
         }
 
         if (lines.empty()) return;
@@ -716,6 +816,11 @@ namespace horizon
         lineShader->setMat4("uViewProjection", viewProjection.data());
         glBindVertexArray(dynLineVAO);
         glBindBuffer(GL_ARRAY_BUFFER, dynLineVBO);
+        if (lines.size() > dynLineCapacity)
+        {
+            dynLineCapacity = lines.size() * 2;
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(dynLineCapacity * sizeof(LineVertex)), nullptr, GL_DYNAMIC_DRAW);
+        }
         glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(lines.size() * sizeof(LineVertex)), lines.data());
         glDrawArrays(GL_LINES, 0, static_cast<int>(lines.size()));
         glBindVertexArray(0);

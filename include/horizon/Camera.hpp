@@ -1,5 +1,7 @@
 #pragma once
 
+#include "horizon/Core/Math.hpp"
+
 #include <string>
 
 namespace horizon
@@ -38,6 +40,29 @@ namespace horizon
 
         void processMouseScroll(float yOffset);
 
+        // Editor viewport orbit / pan / zoom / focus controls (v0.32+).
+        void orbit(float deltaX, float deltaY);
+        void pan(float deltaX, float deltaY);
+        void zoomToPivot(float scrollDelta);
+        void focusOnBounds(const Vec3& center, float boundsRadius);
+        void resetSceneView();
+
+        void setPivot(const Vec3& newPivot);
+        Vec3 getPivot() const noexcept;
+        void setOrbitDistance(float distance);
+        float getOrbitDistance() const noexcept;
+        void setZoomLimits(float minDist, float maxDist) noexcept;
+        float getMinZoomDistance() const noexcept;
+        float getMaxZoomDistance() const noexcept;
+        void setZoomSensitivity(float sensitivity) noexcept;
+        float getZoomSensitivity() const noexcept;
+        void setOrbitSensitivity(float sensitivity) noexcept;
+        void setPanSensitivity(float sensitivity) noexcept;
+
+        // Builds exact view/projection matrix for a given viewport aspect ratio.
+        Mat4 getViewMatrixMat4() const noexcept;
+        Mat4 getProjectionMatrix(float aspectRatio, float nearPlane, float farPlane) const noexcept;
+
         void setPosition(float x, float y, float z);
         void setYawPitch(float newYaw, float newPitch);
         void setZoom(float newZoom);
@@ -61,9 +86,12 @@ namespace horizon
 
     private:
         void updateVectors();
+        void updatePositionFromPivot();
+        void syncPivotFromPosition();
         void updateViewMatrix();
 
         float position[3];
+        float pivot[3];
         float front[3];
         float up[3];
         float right[3];
@@ -71,6 +99,13 @@ namespace horizon
 
         float yaw;
         float pitch;
+
+        float orbitDistance = 7.0f;
+        float minZoomDistance = 1.0f;
+        float maxZoomDistance = 120.0f;
+        float orbitSensitivity = 0.25f;
+        float panSensitivity = 0.0018f;
+        float zoomSensitivity = 0.14f;
 
         float movementSpeed;
         float mouseSensitivity;

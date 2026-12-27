@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { BookOpen, ChevronDown, Download, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Archive, BookOpen, ChevronDown, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { CodeBlock } from '../components/CodeBlock';
-import { FAQ_ITEMS, SITE } from '../data/site';
+import { FAQ_ITEMS, PREVIOUS_RELEASES, SITE } from '../data/site';
 
 export function DownloadPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -14,7 +14,7 @@ export function DownloadPage() {
           <h1>Download Horizon Engine</h1>
           <p>
             Free, open source, and MIT licensed. Download the Windows x64 installer or the official
-            56-page PDF handbook—both verified directly from this workspace.
+            57-page PDF handbook—both verified directly from this workspace.
           </p>
         </div>
       </section>
@@ -53,9 +53,9 @@ export function DownloadPage() {
                 Official Handbook {SITE.versionTag}
               </h2>
               <p style={{ marginBottom: '1rem', fontSize: '0.92rem' }}>
-                35 chapters across 8 parts—covering installation, Horizon Studio, PBR rendering,
-                spatial-grid physics, C++20 architecture, C# scripting, a complete beginner game
-                tutorial, API reference, and glossary.
+                35 chapters across 8 parts—updated for v0.32.0 with the complete viewport camera,
+                ray-based object picking, Move/Rotate/Scale gizmos, Local/Global, snapping, undo/redo,
+                PBR rendering, spatial-grid physics, C++20, C# scripting, tutorial, and API reference.
               </p>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.77rem', color: 'var(--silver-muted)', marginBottom: '1.1rem', wordBreak: 'break-all' }}>
                 <div>File: {SITE.handbookName}</div>
@@ -126,16 +126,73 @@ export function DownloadPage() {
           <div className="card card-static" style={{ marginTop: '2rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
               <ShieldCheck size={18} style={{ color: 'var(--brass-bright)' }} />
-              <h3 style={{ margin: 0 }}>Release Notes — {SITE.versionTag} (Stabilisation)</h3>
+              <h3 style={{ margin: 0 }}>Release Notes — {SITE.versionTag} (Complete Viewport Interaction System)</h3>
             </div>
             <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.25rem', color: 'var(--silver)', fontSize: '0.92rem' }}>
-              <li>Pre-edit <code className="inline-code">EditorHistory</code> undo/redo transactions, dirty-state tracking, and Unsaved Changes modal.</li>
-              <li>Project-relative <code className="inline-code">PathResolver</code>, <code className="inline-code">AssetRegistry</code> (<code className="inline-code">.hreg</code> GUIDs), reimport, and decoder hardening.</li>
-              <li>C# ABI v2 layout checks, tombstone entity IDs, validate-before-unload hot-reload, and 4-tier compiler discovery.</li>
-              <li>Spatial-hash grid broadphase, exact <code className="inline-code">overlapSphere()</code>, exact Capsule raycasting, and <code className="inline-code">PhysicsStats</code>.</li>
-              <li>Profile-aware atomic staged standalone exports with strict missing-script validation.</li>
-              <li>Inno Setup 6 Windows installer and 56-page Official PDF Handbook.</li>
+              <li>Pivot-based camera controls: RMB orbit (clamped ±89°), MMB pan, wheel zoom, <code className="inline-code">F</code> focus, and <code className="inline-code">Home</code> reset—hover never rotates the camera.</li>
+              <li>Exact Gauss-Jordan unprojection + double-sided Möller–Trumbore ray-vs-triangle picking with meshless light proxies and <code className="inline-code">Ctrl+Click</code> multi-selection.</li>
+              <li>Interactive 3D Move (4-fin cones), Rotate (48-segment rings), and Scale (3D end-cubes + brass uniform center handle) gizmos with Local/Global toggle and configurable <code className="inline-code">SnapCfg</code>.</li>
+              <li>Strict <code className="inline-code">ViewportInteractionMode</code> priority state machine, <code className="inline-code">Escape</code> cancel restore, and single-entry multi-object undo/redo transactions.</li>
+              <li>Verified with 14/14 Release &amp; Debug CTest suites (including <code className="inline-code">ViewportInteractionTest</code>), Inno Setup installer upgrade QA, and 57-page PDF Handbook.</li>
             </ul>
+          </div>
+
+          <h2 style={{ margin: '2.5rem 0 0.75rem', color: 'var(--silver-bright)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Archive size={20} style={{ color: 'var(--brass-bright)' }} /> Previous Releases Archive
+          </h2>
+          <p style={{ margin: '0 0 1.1rem', color: 'var(--silver-muted)', fontSize: '0.93rem' }}>
+            Historical release artifacts preserved intact. Only genuine available binaries are linked—unavailable
+            historical packages are labeled explicitly rather than redirected.
+          </p>
+          <div className="grid grid-2">
+            {PREVIOUS_RELEASES.map((rel) => (
+              <article key={rel.version} className="card card-static">
+                <span className="pill" style={{ marginBottom: '0.65rem' }}>{rel.tag} · Archived</span>
+                <h3 style={{ margin: '0 0 0.35rem', color: 'var(--silver-bright)' }}>
+                  Horizon Engine {rel.tag}
+                </h3>
+                <p style={{ margin: '0 0 0.55rem', fontSize: '0.88rem', color: 'var(--brass-bright)' }}>
+                  {rel.title}
+                </p>
+                <p style={{ margin: '0 0 0.9rem', fontSize: '0.88rem' }}>{rel.notes}</p>
+                {(rel.installer || rel.handbook) ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                    {rel.installer ? (
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.73rem', color: 'var(--silver-muted)', wordBreak: 'break-all' }}>
+                        <div>Installer: {rel.installer.name} · {rel.installer.size}</div>
+                        <div>SHA-256: {rel.installer.sha256}</div>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--silver-muted)' }}>Installer binary: Unavailable</div>
+                    )}
+                    {rel.handbook ? (
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.73rem', color: 'var(--silver-muted)', wordBreak: 'break-all' }}>
+                        <div>Handbook: {rel.handbook.name} · {rel.handbook.size}</div>
+                        <div>SHA-256: {rel.handbook.sha256}</div>
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--silver-muted)' }}>PDF handbook: Unavailable</div>
+                    )}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.35rem' }}>
+                      {rel.installer && (
+                        <a href={rel.installer.href} download={rel.installer.name} className="btn btn-secondary btn-sm">
+                          <Download size={14} /> Installer ({rel.tag})
+                        </a>
+                      )}
+                      {rel.handbook && (
+                        <a href={rel.handbook.href} download={rel.handbook.name} className="btn btn-ghost btn-sm">
+                          <BookOpen size={14} /> Handbook ({rel.tag})
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: '0.84rem', color: 'var(--silver-muted)', fontStyle: 'italic' }}>
+                    {rel.archiveNote}
+                  </div>
+                )}
+              </article>
+            ))}
           </div>
 
           <h2 style={{ margin: '2.5rem 0 0.85rem', color: 'var(--silver-bright)' }}>Frequently Asked Questions</h2>

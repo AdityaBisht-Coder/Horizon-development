@@ -85,7 +85,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             <div className="hero-facts">
               <span><Cpu size={14} /> C++20 Native Core</span>
               <span><FileCode2 size={14} /> C# CoreCLR Scripting</span>
-              <span><Gauge size={14} /> 2.48 MB Installer</span>
+              <span><Gauge size={14} /> 2.50 MB Installer</span>
             </div>
           </div>
 
@@ -148,8 +148,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <div className="card-icon"><Gauge size={19} /></div>
               <h3>Built for Modest Hardware</h3>
               <p>
-                Lightweight Dear ImGui editor, zero bloated third-party frameworks, 2.48 MB installer,
-                and 13/13 CTest suites passing in Release and Debug at MSVC <code className="inline-code">/W4</code>.
+                Lightweight Dear ImGui editor, zero bloated third-party frameworks, 2.50 MB installer,
+                and 14/14 CTest suites passing in Release and Debug at MSVC <code className="inline-code">/W4</code>.
               </p>
             </article>
           </div>
@@ -195,9 +195,10 @@ export function HomePage({ onNavigate }: HomePageProps) {
             <div className="card card-static">
               <h3>Latest Release — {SITE.versionTag}</h3>
               <p>
-                Version {SITE.version} is a dedicated stabilization release introducing pre-edit undo
-                transactions, GUID-backed relative asset registries, spatial-grid physics, decoder
-                hardening, atomic staged exports, an Inno Setup Windows installer, and a 56-page PDF handbook.
+                Version {SITE.version} delivers the complete viewport interaction system—pivot camera
+                orbit/pan/zoom/focus, exact Möller–Trumbore ray picking, 3D Move/Rotate (48-segment rings)/Scale
+                gizmos, Local/Global toggle, snapping, multi-object undo/redo, a 2.50 MB Windows installer, and
+                a 57-page PDF handbook.
               </p>
             </div>
           </div>
@@ -235,7 +236,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             Ready to start your first project with Horizon Engine?
           </h2>
           <p className="section-lead" style={{ margin: '0 auto 1.75rem' }}>
-            Download the {SITE.versionTag} Windows installer, read the official 56-page handbook, or
+            Download the {SITE.versionTag} Windows installer, read the official 57-page handbook, or
             inspect the full C++20 and C# source code on GitHub.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -243,7 +244,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <Download size={17} /> Download {SITE.versionTag}
             </a>
             <a href={SITE.handbookFile} download={SITE.handbookName} className="btn btn-secondary">
-              <BookOpen size={17} /> PDF Handbook (56 pp.)
+              <BookOpen size={17} /> PDF Handbook (57 pp.)
             </a>
             <a href={SITE.repoUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">
               View on GitHub <ExternalLink size={14} />

@@ -23,13 +23,13 @@ export const DOC_SECTIONS: DocSection[] = [
   {
     id: 'getting-started',
     title: 'Getting Started',
-    summary: 'Overview of Horizon Engine v0.31.0, design principles, and quick-launch commands.',
+    summary: 'Overview of Horizon Engine v0.32.0, design principles, and quick-launch commands.',
     sourceRef: 'README.md',
-    keywords: ['start', 'overview', 'quickstart', 'launch', 'version', '0.31.0'],
+    keywords: ['start', 'overview', 'quickstart', 'launch', 'version', '0.32.0'],
     blocks: [
       {
         type: 'p',
-        text: 'Horizon Engine v0.31.0 is a lightweight, open-source (MIT) 3D game engine built with C++20, OpenGL 3.3 Core, GLFW 3.4, Dear ImGui 1.91.9b, and dynamic .NET 8+ CoreCLR C# scripting (C-ABI v2).',
+        text: 'Horizon Engine v0.32.0 is a lightweight, open-source (MIT) 3D game engine built with C++20, OpenGL 3.3 Core, GLFW 3.4, Dear ImGui 1.91.9b, and dynamic .NET 8+ CoreCLR C# scripting (C-ABI v2).',
       },
       {
         type: 'h3',
@@ -67,7 +67,7 @@ export const DOC_SECTIONS: DocSection[] = [
     blocks: [
       {
         type: 'p',
-        text: 'Run dist/HorizonEngine-0.31.0-Setup.exe (2.48 MB, Inno Setup 6.7.3) on Windows 10/11 (x64). An OpenGL 3.3 Core GPU and the .NET 8.0+ (x64) Runtime (Microsoft.NETCore.App + hostfxr.dll) are required.',
+        text: 'Run dist/HorizonEngine-0.32.0-Setup.exe (2.50 MB, Inno Setup 6.7.3) on Windows 10/11 (x64). An OpenGL 3.3 Core GPU and the .NET 8.0+ (x64) Runtime (Microsoft.NETCore.App + hostfxr.dll) are required.',
       },
       {
         type: 'table',
@@ -125,7 +125,7 @@ export const DOC_SECTIONS: DocSection[] = [
         type: 'code',
         lang: 'hproj',
         label: 'examples/SkyCollectorCS/SkyCollectorCS.hproj',
-        code: 'HORIZON_PROJECT 1\nNAME "SkyCollectorCS"\nVERSION "0.31.0"\nENGINE_VERSION "0.31.0"\nASSET_REGISTRY "asset_registry.hreg"\nSTARTUP_SCENE "sky_collector_cs.hscene"\nASSETS_DIR "assets"\nSCENES_DIR "."\nSCRIPTS_DIR "."\nSCRIPT_ASSEMBLY "scripts/SkyCollectorCS.Scripts.dll"\nWINDOW 1280 720\nQUALITY medium\nEND_PROJECT',
+        code: 'HORIZON_PROJECT 1\nNAME "SkyCollectorCS"\nVERSION "0.32.0"\nENGINE_VERSION "0.32.0"\nASSET_REGISTRY "asset_registry.hreg"\nSTARTUP_SCENE "sky_collector_cs.hscene"\nASSETS_DIR "assets"\nSCENES_DIR "."\nSCRIPTS_DIR "."\nSCRIPT_ASSEMBLY "scripts/SkyCollectorCS.Scripts.dll"\nWINDOW 1280 720\nQUALITY medium\nEND_PROJECT',
       },
     ],
   },
@@ -144,7 +144,7 @@ export const DOC_SECTIONS: DocSection[] = [
         type: 'ul',
         items: [
           'Menu Bar: File, Edit, Create, Play, Build, View, Help → About',
-          'Toolbar: New, Save, Undo, Redo, Move/Rotate/Scale, Global/Local, Snap, Scene/Game View, Persp/Ortho, PLAY (F5), Export',
+          'Toolbar: New, Save, Undo, Redo, Select/Move/Rotate/Scale, Global/Local, Snap, SnapCfg, Focus, Reset, Scene/Game View, Persp/Ortho, PLAY (F5), Export',
           'Bottom Drawer Tabs: Assets, Console, Profiler, C# Scripting, Build & Export, Graphics & Lighting',
           'Unsaved Changes Modal protects New Scene, Load Scene, Demo, New Project, and Exit',
           'Editor shortcuts respect ImGui::GetIO().WantCaptureKeyboard || WantTextInput',
@@ -152,19 +152,23 @@ export const DOC_SECTIONS: DocSection[] = [
       },
       {
         type: 'table',
-        headers: ['Shortcut', 'Mode', 'Action'],
+        headers: ['Input / Shortcut', 'Mode', 'Action'],
         rows: [
+          ['RMB + drag / MMB + drag / Wheel', 'Viewport', 'Orbit camera / Pan camera / Smooth exponential zoom'],
+          ['F / Home', 'Viewport', 'Focus selected object (scene fallback) / Reset scene view'],
+          ['Left-click / Ctrl + Left-click', 'Viewport', 'Select via exact ray picking / Toggle multi-selection'],
+          ['Escape', 'Viewport', 'Cancel active transform drag (or exit when idle)'],
           ['Ctrl+S / Ctrl+Z / Ctrl+Y', 'Editor', 'Save / Undo / Redo'],
           ['Ctrl+D / Delete', 'Editor', 'Duplicate / Delete selected object(s)'],
-          ['Tab', 'Editor', 'Toggle viewport camera capture (WASD/EQ + mouse + scroll)'],
+          ['Tab (optional)', 'Editor', 'Legacy free-fly capture (WASD/EQ + mouse)'],
           ['F5', 'Both', 'Enter or Exit Play Mode (restores pre-play world)'],
           ['WASD / Arrows / Space / P / R', 'Play', 'Move, Jump, Pause/Resume, Restart'],
         ],
       },
       {
         type: 'callout',
-        variant: 'warn',
-        text: 'Dear ImGui v1.91.9b (master branch) does not include docking branch flags. Viewport mesh ray-picking is also not implemented yet—select entities in the Hierarchy panel.',
+        variant: 'info',
+        text: 'Dear ImGui v1.91.9b (master branch) uses persistent split panes (dockable panels are planned for v0.35.0). Rotate rings (48 segments), Move 4-fin cones, Scale uniform handle, Local/Global, and SnapCfg (0.5 / 15° / 0.1) are all live in v0.32.0.',
       },
     ],
   },
@@ -215,7 +219,7 @@ export const DOC_SECTIONS: DocSection[] = [
   {
     id: 'cpp-dev',
     title: 'C++ Development',
-    summary: 'Building from source with CMake + MSVC /W4 and running the 13 CTest suites.',
+    summary: 'Building from source with CMake + MSVC /W4 and running the 14 CTest suites.',
     sourceRef: 'BUILDING.md',
     keywords: ['cpp', 'cmake', 'msvc', 'build', 'compile', 'ctest', 'debug', 'release'],
     blocks: [
@@ -227,7 +231,7 @@ export const DOC_SECTIONS: DocSection[] = [
       },
       {
         type: 'p',
-        text: 'When Roslyn csc.exe or a .NET 8/9/10 shared runtime is unavailable, native targets and the 12 native CTest suites still build and run normally while ScriptingTest is cleanly omitted with an explicit CMake status message.',
+        text: 'When Roslyn csc.exe or a .NET 8/9/10 shared runtime is unavailable, native targets and the 13 native CTest suites still build and run normally while ScriptingTest is cleanly omitted with an explicit CMake status message.',
       },
     ],
   },

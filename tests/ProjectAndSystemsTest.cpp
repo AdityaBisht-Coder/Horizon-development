@@ -189,11 +189,11 @@ int main()
     {
         std::ifstream mf(exportDir / "export_manifest.txt");
         std::string mfText((std::istreambuf_iterator<char>(mf)), std::istreambuf_iterator<char>());
-        check(mfText.find("EngineVersion: 0.31.0") != std::string::npos &&
+        check(mfText.find("EngineVersion: 0.32.0") != std::string::npos &&
               mfText.find("Profile: Release") != std::string::npos &&
               mfText.find("Status: SUCCESS") != std::string::npos &&
               mfText.find("SourceExecutable:") != std::string::npos,
-              "Export manifest records version 0.31.0, profile, source binary, and SUCCESS status");
+              "Export manifest records version 0.32.0, profile, source binary, and SUCCESS status");
     }
 
     // 8. Missing required script assembly MUST fail export validation cleanly!

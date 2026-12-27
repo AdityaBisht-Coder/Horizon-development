@@ -4,7 +4,7 @@ if(POLICY CMP0169)
     cmake_policy(SET CMP0169 OLD)
 endif()
 
-project(HorizonEngine VERSION 0.31.0 LANGUAGES C CXX)
+project(HorizonEngine VERSION 0.32.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,6 +96,7 @@ add_executable(Horizon
     src/Core/Engine.cpp
     src/Editor/EditorTheme.cpp
     src/Editor/Editor.cpp
+    src/Editor/ViewportInteraction.cpp
     src/Platform/Window.cpp
     src/Input/Input.cpp
     src/Renderer/Framebuffer.cpp
@@ -312,6 +313,18 @@ if(WIN32)
     target_link_libraries(WorldAndGameTest PRIVATE winmm)
 endif()
 
+add_executable(ViewportInteractionTest
+    tests/ViewportInteractionTest.cpp
+    src/Editor/ViewportInteraction.cpp
+    src/Editor/EditorHistory.cpp
+    src/Camera/Camera.cpp
+    src/Scene/Transform.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
+    src/Scene/Mesh.cpp
+)
+target_include_directories(ViewportInteractionTest PRIVATE include external/glad/include)
+
 add_executable(EditorStabilityTest
     tests/EditorStabilityTest.cpp
     src/Editor/EditorHistory.cpp
@@ -371,7 +384,7 @@ if(MSVC)
     foreach(t
         CameraTest ProfilerTest SceneSerializerTest SceneStorageTest MathTest
         AssetsTest PhysicsTest AudioTest WorldAndGameTest ProjectAndSystemsTest
-        EditorStabilityTest AssetPipelineTest
+        EditorStabilityTest AssetPipelineTest ViewportInteractionTest
     )
         target_compile_options(${t} PRIVATE /W4)
     endforeach()
@@ -389,6 +402,7 @@ if(BUILD_TESTING)
     add_test(NAME WorldAndGameTest COMMAND WorldAndGameTest)
     add_test(NAME EditorStabilityTest COMMAND EditorStabilityTest)
     add_test(NAME AssetPipelineTest COMMAND AssetPipelineTest)
+    add_test(NAME ViewportInteractionTest COMMAND ViewportInteractionTest)
     if(TARGET ScriptingTest)
         add_test(NAME ScriptingTest COMMAND ScriptingTest)
     endif()

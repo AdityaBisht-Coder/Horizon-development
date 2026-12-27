@@ -1,4 +1,4 @@
-# Building Horizon Engine v0.31.0
+# Building Horizon Engine v0.32.0
 
 ## Requirements
 
@@ -17,7 +17,7 @@ build/
   development/   # Debug/development build output
   release/       # Optimized release build output
 dist/
-  HorizonEngine-v0.31.0/   # Packaged distribution ready to run
+  HorizonEngine-v0.32.0/   # Packaged distribution ready to run
 ```
 
 ## Configure & Build (Release)
@@ -68,5 +68,5 @@ ctest --test-dir build/release --output-on-failure
 ## Package Release Distribution
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package_game.ps1 -BuildDir build/release -OutputDir dist/HorizonEngine-v0.31.0
+powershell -ExecutionPolicy Bypass -File scripts/package_game.ps1 -BuildDir build/release -OutputDir dist/HorizonEngine-v0.32.0
 ```

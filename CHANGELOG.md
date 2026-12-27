@@ -2,6 +2,31 @@
 
 All notable changes to Horizon Engine are documented in this file.
 
+## [0.32.0] — Complete Viewport Interaction System
+
+### Viewport Camera Controls
+- Added pivot-based editor camera orbit (`Camera::orbit`, RMB + drag only — hover never rotates camera), view-plane pan (`Camera::pan`, MMB + drag scaled by distance), smooth exponential zoom (`Camera::zoomToPivot`, scroll wheel), `focusOnBounds()` (`F` key, with scene-focus fallback), and `resetSceneView()` (`Home` key).
+- Added configurable zoom limits (`minZoomDistance`/`maxZoomDistance`) and orbit/pan/zoom sensitivities while preserving the full existing `Camera` API and pitch clamping (`[-89°, +89°]`).
+
+### Object Selection & Ray Picking
+- Added `ViewportInteraction` (`include/horizon/Editor/ViewportInteraction.hpp`, `src/Editor/ViewportInteraction.cpp`) with exact Gauss-Jordan 4×4 matrix inversion, NDC ray unprojection supporting Perspective and Orthographic projections, transformed-AABB broadphase, and exact double-sided Möller–Trumbore ray-vs-triangle picking against real scene mesh geometry (plus selectable proxy spheres for enabled meshless lights).
+- Integrated left-click selection, empty-space deselection, `Ctrl+Click` multi-selection toggle, selection synchronization with Hierarchy & Inspector, and automatic dead-entity selection pruning.
+
+### Transform Gizmo System & Renderer Overhaul
+- Upgraded `Renderer::renderGizmoOverlay` with dynamic VBO resizing, multi-selection antique brass highlight boxes, camera-distance-adaptive gizmo scaling, hover/active axis highlight feedback, and depth-disabled overlay rendering.
+- **Move tool:** X (red), Y (green), Z (blue) shafts with 4-fin arrowhead cones and axis-constrained translation.
+- **Rotate tool:** Full 48-segment X/Y/Z 3D rotation rings with ring-tangent drag math and Local/Global orientation.
+- **Scale tool:** X/Y/Z shafts with 3D end-cube handles plus Antique Brass center Uniform scale cube handle (and `Shift` uniform scale), clamped safely above `0.05`.
+
+### Interaction Priority, Snapping & Undo/Redo
+- Implemented strict `ViewportInteractionMode` priority state machine (`GizmoDrag` > `CameraOrbit`/`CameraPan` > `ObjectPick` > Editor UI), respecting `ImGui::GetIO().WantCaptureKeyboard || WantTextInput` and releasing drags cleanly even if the cursor leaves the viewport.
+- Added `Escape` cancellation restoring pre-drag transforms across all selected objects and discarding the active `EditorHistory` transaction.
+- Added multi-object gizmo drag support committing **one** undo transaction per completed drag.
+- Upgraded viewport toolbar with `Select`, `Move`, `Rotate`, `Scale`, `Global`/`Local`, `Snap`, `SnapCfg` popup (`0.5` units, `15°`, `0.1` scale — persisted in `editor_layout.ini`), `Focus`, and `Reset`.
+
+### Testing
+- Added `ViewportInteractionTest` (14th automated CTest suite) covering camera orbit/pan/zoom/pitch/focus/resize, offset-viewport ray generation, nearest-hit/hidden/destroyed picking, Move/Rotate/Scale gizmo hit-testing, Local vs Global basis, snapping, cancel transactions, and state-machine priority.
+
 ## [0.31.0] — Stabilisation, Reliability & Engineering Improvement Release
 
 ### Editor Stability & Undo/Redo
