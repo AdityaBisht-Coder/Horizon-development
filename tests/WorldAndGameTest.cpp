@@ -26,10 +26,12 @@ int main()
     EditorHistory history(16);
 
     GameObject& parent = world.createObject("Parent");
+    const std::uint64_t parentId = parent.getId();
     parent.getTransform().position = Vec3(5.0f, 0.0f, 0.0f);
 
     GameObject& child = world.createObject("Child");
-    child.setParentId(parent.getId());
+    const std::uint64_t childId = child.getId();
+    child.setParentId(parentId);
     child.getTransform().position = Vec3(2.0f, 3.0f, 0.0f);
 
     const Vec3 childWorld = world.getWorldPosition(child);
@@ -37,14 +39,14 @@ int main()
           "World position resolves parent hierarchy");
 
     history.pushSnapshot(world);
-    GameObject* dup = world.duplicateObject(child.getId());
+    GameObject* dup = world.duplicateObject(childId);
     check(dup != nullptr && world.getObjectCount() == 3, "Duplicate object creates distinct copy");
 
     check(history.undo(world) && world.getObjectCount() == 2, "Undo restores previous world snapshot");
     check(history.redo(world) && world.getObjectCount() == 3, "Redo reapplies world snapshot");
 
-    // Removing parent unparents children safely.
-    check(world.removeObject(parent.getId()), "Remove parent object");
+    // Removing parent unparents children safely (use stable ID, not pre-undo reference).
+    check(world.removeObject(parentId), "Remove parent object");
     const GameObject* survivingChild = world.findObjectByName("Child");
     check(survivingChild != nullptr && survivingChild->getParentId() == 0,
           "Children are safely unparented when parent is deleted");

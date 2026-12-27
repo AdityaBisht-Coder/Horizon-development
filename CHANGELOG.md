@@ -2,6 +2,54 @@
 
 All notable changes to Horizon Engine are documented in this file.
 
+## [0.31.0] — Stabilisation, Reliability & Engineering Improvement Release
+
+### Editor Stability & Undo/Redo
+- Added `EditorHistory` multi-frame edit transaction API (`beginTransaction`, `commitTransaction`, `cancelTransaction`) with labels and snapshot limits (`src/Editor/EditorHistory.cpp`).
+- Fixed transform Inspector undo bug so `DragFloat3` captures the true pre-edit state before mutation and commits a single undo entry per drag.
+- Extended pre-edit undo and dirty-state tracking across Name, Tag, Visibility, Transform, Mesh, PBR Material, Light, Physics, Audio, and C# Script components/fields.
+- Added Unsaved Changes modal (`Save & Continue` / `Don't Save` / `Cancel`) protecting New Scene, Load Scene, Load Demo, New Project, and Exit actions.
+- Added Load Error popup (no silent fallback to demo scene on failed `--game`/`--scene` loads).
+- Guarded editor keyboard shortcuts with `ImGui::GetIO().WantCaptureKeyboard || WantTextInput`.
+- Implemented interactive mouse-driven 3D Move/Rotate/Scale gizmos in the viewport (`handleViewportGizmoDrag`) with screen-space axis hit-testing, Local/Global support, snapping, Shift uniform scale, and undo transactions.
+- Added multi-object mixed-value notice and bulk Show/Hide All controls in the Inspector.
+
+### Engine Initialization & Entity Lifetime
+- Added explicit `EngineInitStage` tracking with strict reverse-order rollback during `Engine::shutdown()` on partial initialization failure.
+- Added `destroyedIds` tombstone tracking, `isEntityAlive(id)`, `wasEntityDestroyed(id)`, `getRevision()`, and `markModified()` on `World` to prevent destroyed entity ID aliasing and invalid managed callbacks.
+
+### Project Asset Pipeline & Portability
+- Added `PathResolver` (Windows slash normalization, project-root containment / traversal rejection, safe legacy absolute-to-relative migration) and `AssetRegistry` (`asset_registry.hreg`, stable FNV-1a GUIDs, content hashes, atomic save/load, `scanDirectory`, change detection, missing-asset tracking).
+- Integrated `AssetRegistry` into `AssetManager` using canonical relative-path keys so duplicate filenames in different folders (e.g. `assets/terrain/stone.bmp` vs `assets/buildings/stone.tga`) remain distinct.
+- Added `importProjectAssets`, `reimportAsset`, `reimportAllChanged`, `removeTexture`, missing-asset diagnostics, and generation-based GPU texture cache invalidation (`Renderer::invalidateTexture` / `clearTextureCache`).
+- Updated `ProjectManager` with `ASSET_REGISTRY` support and automatic registry initialization/scanning on project creation and open.
+- Updated `SceneSerializer` with optional `projectRoot` and `AssetManager*` for portable relative OBJ paths, safe legacy absolute migration, and non-crashing missing-asset logging.
+
+### C# Scripting Stability (ABI v2 preserved)
+- Added compile-time `static_assert` layout verification on `ScriptInterop.hpp` C-ABI structs (`ScriptVec3`, `ScriptFieldInfo`).
+- Replaced scattered static callback pointers in `ScriptEngine` with explicit `ScriptCallbackContext` and added `isEntityAlive(id)` guards on entity callbacks.
+- Updated `ScriptHost.cs` `LoadScriptAssembly` to validate candidate collectible `AssemblyLoadContext` before unloading the previous ALC, preserving working scripts on failed reload.
+- Added idempotent `SafeDestroyBehaviour` / `Destroyed` flag to prevent repeated `OnDestroy` calls and pinned `activeBridge` against GC collection.
+- Improved `ScriptCompiler` discovery priority: explicit user path → `HORIZON_CSC`/`CSC` env vars → Visual Studio Roslyn `csc.exe` → `dotnet/sdk` `csc.dll`.
+
+### Physics Improvements
+- Replaced unrestricted all-pairs simulation checks with a lightweight uniform spatial-hash grid broadphase (`setBroadphaseCellSize`, sorted packed pair deduplication, `largeBodies` fallback >64 cells).
+- Added `PhysicsStats` instrumentation (`totalBodies`, `broadphaseCandidatePairs`, `allPairsBaseline`, `narrowphaseTests`, `collisionsDetected`, `stepTimeMs`) surfaced in the Profiler tab.
+- Implemented exact shape-specific `overlapSphere()` (Sphere, Capsule, Box), improved Capsule-vs-Box closest-point collision, and exact `intersectRayCapsule()` (shaft + hemispheres).
+- Explicitly documented that rotated oriented boxes (OBB) are not implemented (`Box` remains axis-aligned AABB).
+
+### Rendering & Decoder Hardening
+- Hardened `TextureLoader` against malformed files: `kMaxTextureDim = 8192`, `kMaxDecodedBytes = 128 MB`, integer overflow checks, BMP `dibSize`/`pixelOffset`/`BI_BITFIELDS`/`INT32_MIN` guards, TGA horizontal-origin (`desc & 0x10`) fix, strict TGA RLE incomplete/bounds checks, and PPM payload overflow checks.
+- Hardened `Framebuffer` creation, resizing, invalid dimensions, `glGenFramebuffers == 0`, incomplete status logging, and null-FBO bind guard.
+- Improved directional shadow camera to focus on the camera forward view with texel snapping to reduce shimmering.
+- Added `droppedPointLights` warning counter (max 8 active point lights) surfaced in the Profiler tab.
+- Honestly renamed the single-pass bright-threshold lift to **Soft Glow** (not full multi-pass HDR separable Gaussian blur bloom).
+
+### Build, Export & Testing
+- Hardened `BuildPipeline` with profile-aware executable resolution (`Development` → `build/development/Horizon.exe`, `Release` → `build/release/Horizon.exe`), hard error on missing required script DLL, atomic staging directory export, post-copy verification, rich `export_manifest.txt`, quoted `RunGame.bat` supporting spaces, and `asset_registry.hreg` validation/copying.
+- Guarded `ScriptingTest` in `CMakeLists.txt` behind `ROSLYN_CSC AND DOTNET_SHARED_DIRS` so missing .NET prerequisites skip honestly rather than failing/misreporting.
+- Added `EditorStabilityTest` and `AssetPipelineTest`, and expanded `PhysicsTest`, `ScriptingTest`, and `ProjectAndSystemsTest` (13 automated CTest suites when .NET prerequisites are present).
+
 ## [0.30.0] — Game Development Platform, Cleanup & Modernization
 
 - Added `ProjectManager` (`.hproj` creation from `Empty3D` and `SkyCollectorCS` templates, save/load, asset scanning).

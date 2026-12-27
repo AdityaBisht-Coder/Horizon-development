@@ -4,7 +4,7 @@ if(POLICY CMP0169)
     cmake_policy(SET CMP0169 OLD)
 endif()
 
-project(HorizonEngine VERSION 0.30.0 LANGUAGES C CXX)
+project(HorizonEngine VERSION 0.31.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -66,7 +66,9 @@ set(HORIZON_CORE_SOURCES
     src/Camera/Camera.cpp
     src/Input/InputMap.cpp
     src/Assets/ObjLoader.cpp
+    src/Assets/AssetRegistry.cpp
     src/Assets/AssetManager.cpp
+    src/Editor/EditorHistory.cpp
     src/Renderer/Texture.cpp
     src/Scene/Transform.cpp
     src/Scene/GameObject.cpp
@@ -254,13 +256,19 @@ target_include_directories(ProfilerTest PRIVATE include)
 add_executable(SceneSerializerTest
     tests/SceneSerializerTest.cpp
     src/Assets/ObjLoader.cpp
+    src/Assets/AssetRegistry.cpp
+    src/Assets/AssetManager.cpp
+    src/Renderer/Texture.cpp
+    src/Core/Logger.cpp
     src/Scene/Transform.cpp
     src/Scene/GameObject.cpp
     src/Scene/World.cpp
     src/Scene/Mesh.cpp
     src/Scene/SceneSerializer.cpp
+    external/glad/src/gl.c
 )
-target_include_directories(SceneSerializerTest PRIVATE include)
+target_include_directories(SceneSerializerTest PRIVATE include external/glad/include)
+target_link_libraries(SceneSerializerTest PRIVATE OpenGL::GL)
 
 add_executable(SceneStorageTest tests/SceneStorageTest.cpp src/Scene/SceneStorage.cpp)
 target_include_directories(SceneStorageTest PRIVATE include)
@@ -272,8 +280,10 @@ add_executable(AssetsTest
     tests/AssetsTest.cpp
     src/Scene/Mesh.cpp
     src/Assets/ObjLoader.cpp
+    src/Assets/AssetRegistry.cpp
     src/Renderer/Texture.cpp
     src/Assets/AssetManager.cpp
+    src/Core/Logger.cpp
     external/glad/src/gl.c
 )
 target_include_directories(AssetsTest PRIVATE include external/glad/include)
@@ -302,19 +312,47 @@ if(WIN32)
     target_link_libraries(WorldAndGameTest PRIVATE winmm)
 endif()
 
-add_executable(ScriptingTest tests/ScriptingTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
-target_include_directories(ScriptingTest PRIVATE include external/glad/include)
-target_link_libraries(ScriptingTest PRIVATE OpenGL::GL)
-if(WIN32)
-    target_link_libraries(ScriptingTest PRIVATE winmm)
-endif()
-if(TARGET HorizonManaged)
-    add_dependencies(ScriptingTest HorizonManaged)
-endif()
-target_compile_definitions(ScriptingTest PRIVATE
-    HORIZON_MANAGED_DIR="${HORIZON_MANAGED_DIR}"
-    HORIZON_SCRIPTS_DIR="${HORIZON_SCRIPTS_DIR}"
+add_executable(EditorStabilityTest
+    tests/EditorStabilityTest.cpp
+    src/Editor/EditorHistory.cpp
+    src/Scene/Transform.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
+    src/Scene/Mesh.cpp
 )
+target_include_directories(EditorStabilityTest PRIVATE include)
+
+add_executable(AssetPipelineTest
+    tests/AssetPipelineTest.cpp
+    src/Assets/AssetRegistry.cpp
+    src/Assets/AssetManager.cpp
+    src/Assets/ObjLoader.cpp
+    src/Renderer/Texture.cpp
+    src/Scene/Mesh.cpp
+    src/Core/Logger.cpp
+    external/glad/src/gl.c
+)
+target_include_directories(AssetPipelineTest PRIVATE include external/glad/include)
+target_link_libraries(AssetPipelineTest PRIVATE OpenGL::GL)
+
+if(ROSLYN_CSC AND DOTNET_SHARED_DIRS)
+    add_executable(ScriptingTest tests/ScriptingTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
+    target_include_directories(ScriptingTest PRIVATE include external/glad/include)
+    target_link_libraries(ScriptingTest PRIVATE OpenGL::GL)
+    if(WIN32)
+        target_link_libraries(ScriptingTest PRIVATE winmm)
+    endif()
+    add_dependencies(ScriptingTest HorizonManaged)
+    target_compile_definitions(ScriptingTest PRIVATE
+        HORIZON_MANAGED_DIR="${HORIZON_MANAGED_DIR}"
+        HORIZON_SCRIPTS_DIR="${HORIZON_SCRIPTS_DIR}"
+    )
+    if(MSVC)
+        target_compile_options(ScriptingTest PRIVATE /W4)
+    endif()
+else()
+    message(STATUS "ScriptingTest skipped: Roslyn csc or .NET 8+ shared runtime not found.")
+endif()
 
 add_executable(ProjectAndSystemsTest tests/ProjectAndSystemsTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
 target_include_directories(ProjectAndSystemsTest PRIVATE include external/glad/include)
@@ -332,7 +370,8 @@ target_compile_definitions(ProjectAndSystemsTest PRIVATE
 if(MSVC)
     foreach(t
         CameraTest ProfilerTest SceneSerializerTest SceneStorageTest MathTest
-        AssetsTest PhysicsTest AudioTest WorldAndGameTest ScriptingTest ProjectAndSystemsTest
+        AssetsTest PhysicsTest AudioTest WorldAndGameTest ProjectAndSystemsTest
+        EditorStabilityTest AssetPipelineTest
     )
         target_compile_options(${t} PRIVATE /W4)
     endforeach()
@@ -348,7 +387,11 @@ if(BUILD_TESTING)
     add_test(NAME PhysicsTest COMMAND PhysicsTest)
     add_test(NAME AudioTest COMMAND AudioTest)
     add_test(NAME WorldAndGameTest COMMAND WorldAndGameTest)
-    add_test(NAME ScriptingTest COMMAND ScriptingTest)
+    add_test(NAME EditorStabilityTest COMMAND EditorStabilityTest)
+    add_test(NAME AssetPipelineTest COMMAND AssetPipelineTest)
+    if(TARGET ScriptingTest)
+        add_test(NAME ScriptingTest COMMAND ScriptingTest)
+    endif()
     add_test(NAME ProjectAndSystemsTest COMMAND ProjectAndSystemsTest)
 endif()
 

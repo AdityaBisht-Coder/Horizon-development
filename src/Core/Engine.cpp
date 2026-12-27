@@ -35,13 +35,7 @@ namespace horizon
         }
     }
 
-    Engine::Engine()
-        : running(false),
-          initialized(false),
-          imguiInitialized(false),
-          previousTabPressed(false)
-    {
-    }
+    Engine::Engine() = default;
 
     Engine::~Engine()
     {
@@ -55,34 +49,44 @@ namespace horizon
         const EngineLaunchOptions& options
     )
     {
-        if (initialized) return true;
+        if (initStage == EngineInitStage::FullyInitialized) return true;
 
         standaloneMode = options.standaloneGameMode;
         profiler.reset();
         Logger::instance().info(std::string("Initializing ") + kEngineTitle + "...");
 
+        // 1. Window
         if (!window.create(width, height, title))
         {
             Logger::instance().error("Engine: Window initialization failed!");
             return false;
         }
+        initStage = EngineInitStage::WindowReady;
         glfwSetDropCallback(window.nativeHandle(), dropCallback);
 
+        // 2. GLAD
         if (!gladLoadGL((GLADloadfunc)glfwGetProcAddress))
         {
             Logger::instance().error("Engine: GLAD initialization failed!");
+            shutdown();
             return false;
         }
+        initStage = EngineInitStage::GladReady;
 
+        // 3. Input
         if (!input.initialize(window.nativeHandle()))
         {
             Logger::instance().error("Engine: Input initialization failed!");
+            shutdown();
             return false;
         }
+        initStage = EngineInitStage::InputReady;
 
+        // 4. Audio (non-fatal on headless systems)
         audio.initialize(false);
+        initStage = EngineInitStage::AudioReady;
 
-        // Initialize .NET CoreCLR C# runtime host.
+        // 5. .NET CoreCLR Scripting Host (optional when managed runtime files absent)
         {
             const auto rtConfig = ScriptEngine::findManagedFile("Horizon.runtimeconfig.json");
             const auto rtDll = ScriptEngine::findManagedFile("Horizon.Runtime.dll");
@@ -93,50 +97,122 @@ namespace horizon
                 {
                     scriptEngine.bindContext(&world, &audio, &scriptInput);
                     const auto demoScripts = ScriptEngine::findManagedFile("../scripts/SkyCollectorCS.Scripts.dll");
-                    if (!demoScripts.empty()) scriptEngine.loadAssembly(demoScripts, &err);
+                    if (!demoScripts.empty())
+                    {
+                        scriptEngine.loadAssembly(demoScripts, &err);
+                    }
+                }
+                else
+                {
+                    Logger::instance().warn("C# scripting unavailable: " + err);
                 }
             }
         }
+        initStage = EngineInitStage::ScriptingReady;
 
+        // 6. Dear ImGui context + backends with explicit rollback on partial failure.
         IMGUI_CHECKVERSION();
-        ImGui::CreateContext();
+        if (ImGui::CreateContext() == nullptr)
+        {
+            Logger::instance().error("Engine: ImGui::CreateContext failed!");
+            shutdown();
+            return false;
+        }
+        initStage = EngineInitStage::ImGuiContextReady;
+
         ImGuiIO& io = ImGui::GetIO();
         io.IniFilename = nullptr;
         EditorTheme::apply();
 
-        if (!ImGui_ImplGlfw_InitForOpenGL(window.nativeHandle(), true) ||
-            !ImGui_ImplOpenGL3_Init("#version 330"))
+        if (!ImGui_ImplGlfw_InitForOpenGL(window.nativeHandle(), true))
         {
-            Logger::instance().error("Engine: ImGui initialization failed!");
+            Logger::instance().error("Engine: ImGui GLFW backend initialization failed!");
+            shutdown();
             return false;
         }
-        imguiInitialized = true;
+        initStage = EngineInitStage::ImGuiGlfwReady;
 
-        // Load requested project / scene, otherwise default showcase demo.
-        bool sceneLoaded = false;
+        if (!ImGui_ImplOpenGL3_Init("#version 330"))
+        {
+            Logger::instance().error("Engine: ImGui OpenGL3 backend initialization failed!");
+            shutdown();
+            return false;
+        }
+        initStage = EngineInitStage::ImGuiGl3Ready;
+
+        // 7. Load requested project / scene explicitly. Never silently replace a failed load with the demo!
         if (!options.projectPath.empty())
         {
             std::string err;
-            if (ProjectManager::load(options.projectPath, project, &err))
+            if (!ProjectManager::load(options.projectPath, project, &err))
             {
+                Logger::instance().error("Failed to open project '" + options.projectPath + "': " + err);
+                editor.reportLoadFailure("Failed to open project: " + options.projectPath, err);
+                if (standaloneMode)
+                {
+                    shutdown();
+                    return false;
+                }
+            }
+            else
+            {
+                assets.setProjectRoot(project.projectRoot);
+                const auto regPath = ProjectManager::getAssetRegistryPath(project);
+                assets.getRegistry().load(regPath);
+                const auto scan = assets.importProjectAssets(project.assetsDir);
+                assets.getRegistry().save(regPath);
+                Logger::instance().info(
+                    "Project assets scanned: " + std::to_string(scan.discovered) +
+                    " found, " + std::to_string(scan.missing) + " missing."
+                );
+
                 const auto sceneFile = ProjectManager::resolvePath(project, project.startupScene);
-                sceneLoaded = SceneSerializer::load(sceneFile.string(), world, &err);
+                if (!SceneSerializer::load(sceneFile.string(), world, &err, project.projectRoot, &assets))
+                {
+                    Logger::instance().error("Failed to load startup scene '" + sceneFile.string() + "': " + err);
+                    editor.reportLoadFailure("Failed to load startup scene: " + sceneFile.string(), err);
+                    if (standaloneMode)
+                    {
+                        shutdown();
+                        return false;
+                    }
+                }
+                else
+                {
+                    editor.setLoadedScenePath(sceneFile);
+                }
+
                 renderer.getGraphicsSettings().applyPreset(project.defaultQuality);
                 window.setTitle(project.name + " — " + kEngineTitle);
                 if (!project.scriptAssembly.empty() && scriptEngine.isInitialized())
                 {
                     const auto sdll = ProjectManager::resolvePath(project, project.scriptAssembly);
-                    scriptEngine.loadAssembly(sdll, &err);
+                    if (!scriptEngine.loadAssembly(sdll, &err))
+                    {
+                        Logger::instance().warn("Could not load project script assembly '" + sdll.string() + "': " + err);
+                    }
                 }
             }
         }
         else if (!options.scenePath.empty())
         {
             std::string err;
-            sceneLoaded = SceneSerializer::load(options.scenePath, world, &err);
+            if (!SceneSerializer::load(options.scenePath, world, &err))
+            {
+                Logger::instance().error("Failed to load scene '" + options.scenePath + "': " + err);
+                editor.reportLoadFailure("Failed to load scene: " + options.scenePath, err);
+                if (standaloneMode)
+                {
+                    shutdown();
+                    return false;
+                }
+            }
+            else
+            {
+                editor.setLoadedScenePath(options.scenePath);
+            }
         }
-
-        if (!sceneLoaded)
+        else
         {
             PlayableGame::buildDemoScene(world, assets);
             project.name = "SkyCollectorCS";
@@ -146,21 +222,29 @@ namespace horizon
         camera.setPosition(0.0f, 7.5f, 14.5f);
         camera.lookAt(0.0f, 1.0f, -1.5f);
 
+        // 8. Renderer
         if (!renderer.create())
         {
             Logger::instance().error("Engine: Renderer initialization failed!");
+            shutdown();
             return false;
         }
+        initStage = EngineInitStage::RendererReady;
 
-        viewportFbo.createColorDepth(800, 500);
+        // 9. Offscreen Viewport FBO
+        if (!viewportFbo.createColorDepth(800, 500))
+        {
+            Logger::instance().warn("Engine: Offscreen viewport framebuffer creation failed; will retry on resize.");
+        }
+        initStage = EngineInitStage::ViewportFboReady;
 
         if (standaloneMode)
         {
-            game.startSession(world, assets, camera, audio, true);
+            game.startSession(world, assets, camera, audio, false);
             scriptEngine.startScripts(world);
         }
 
-        initialized = true;
+        initStage = EngineInitStage::FullyInitialized;
         running = true;
         exitRequested = false;
         Logger::instance().info(std::string(kEngineTitle) + " ready!");
@@ -169,7 +253,7 @@ namespace horizon
 
     void Engine::run()
     {
-        if (!initialized) return;
+        if (initStage != EngineInitStage::FullyInitialized) return;
 
         using Clock = std::chrono::steady_clock;
         auto prevTime = Clock::now();
@@ -188,14 +272,8 @@ namespace horizon
 
             if (vsyncSetting != window.isVSyncEnabled()) window.setVSync(vsyncSetting);
 
-            if (input.isKeyPressed(GLFW_KEY_ESCAPE))
-            {
-                if (game.isActive() && !standaloneMode) game.stopSession(world, camera);
-                else { running = false; break; }
-            }
-
             EditorContext editorCtx{
-                world, assets, renderer, camera, profiler, audio, game, scriptEngine,
+                world, assets, renderer, camera, profiler, physics, audio, game, scriptEngine,
                 viewportFbo, project, vsyncSetting, exitRequested, window.width(), window.height()
             };
 
@@ -205,25 +283,58 @@ namespace horizon
                 gPendingDrops.clear();
             }
 
-            if (!standaloneMode)
+            const bool uiWantsKeyboard = ImGui::GetIO().WantCaptureKeyboard || ImGui::GetIO().WantTextInput;
+
+            if (input.isKeyPressed(GLFW_KEY_ESCAPE) && !uiWantsKeyboard)
+            {
+                if (game.isActive() && !standaloneMode)
+                {
+                    scriptEngine.stopScripts(world);
+                    game.stopSession(world, camera);
+                }
+                else if (!standaloneMode && editor.hasUnsavedChanges())
+                {
+                    editor.requestExitWithGuard();
+                }
+                else
+                {
+                    running = false;
+                    break;
+                }
+            }
+
+            if (!standaloneMode && !uiWantsKeyboard)
             {
                 const bool f5 = input.isKeyPressed(GLFW_KEY_F5);
                 if (f5 && !previousF5Pressed)
                 {
-                    if (game.isActive()) { scriptEngine.stopScripts(world); game.stopSession(world, camera); }
-                    else { input.setCursorCaptured(false); game.startSession(world, assets, camera, audio, true); scriptEngine.startScripts(world); }
+                    if (game.isActive())
+                    {
+                        scriptEngine.stopScripts(world);
+                        game.stopSession(world, camera);
+                    }
+                    else
+                    {
+                        input.setCursorCaptured(false);
+                        game.startSession(world, assets, camera, audio, true);
+                        scriptEngine.startScripts(world);
+                    }
                 }
                 previousF5Pressed = f5;
+            }
+            else if (uiWantsKeyboard)
+            {
+                previousF5Pressed = input.isKeyPressed(GLFW_KEY_F5);
             }
 
             if (game.isActive())
             {
                 const bool pKey = input.isKeyPressed(GLFW_KEY_P);
-                if (pKey && !previousPausePressed) game.togglePause();
+                if (pKey && !previousPausePressed && !uiWantsKeyboard) game.togglePause();
                 previousPausePressed = pKey;
 
                 const bool rKey = input.isKeyPressed(GLFW_KEY_R);
-                if (rKey && !previousRestartPressed) game.restartSession(world, assets, camera, audio);
+                if (rKey && !previousRestartPressed && !uiWantsKeyboard) game.restartSession(world, assets, camera, audio);
                 previousRestartPressed = rKey;
 
                 scriptInput.beginFrame();
@@ -255,30 +366,43 @@ namespace horizon
             else
             {
                 profiler.setPhysicsTimeMs(0.0);
-                const bool ctrl = input.isKeyPressed(GLFW_KEY_LEFT_CONTROL) || input.isKeyPressed(GLFW_KEY_RIGHT_CONTROL);
-                const bool sKey = ctrl && input.isKeyPressed(GLFW_KEY_S);
-                if (sKey && !previousSavePressed) editor.triggerSave(editorCtx);
-                previousSavePressed = sKey;
+                // Respect ImGui keyboard focus so typing in Inspector/Console never fires shortcuts!
+                if (!uiWantsKeyboard)
+                {
+                    const bool ctrl = input.isKeyPressed(GLFW_KEY_LEFT_CONTROL) || input.isKeyPressed(GLFW_KEY_RIGHT_CONTROL);
+                    const bool sKey = ctrl && input.isKeyPressed(GLFW_KEY_S);
+                    if (sKey && !previousSavePressed) editor.triggerSave(editorCtx);
+                    previousSavePressed = sKey;
 
-                const bool zKey = ctrl && input.isKeyPressed(GLFW_KEY_Z);
-                if (zKey && !previousUndoPressed) editor.triggerUndo(world);
-                previousUndoPressed = zKey;
+                    const bool zKey = ctrl && input.isKeyPressed(GLFW_KEY_Z);
+                    if (zKey && !previousUndoPressed) editor.triggerUndo(world);
+                    previousUndoPressed = zKey;
 
-                const bool yKey = ctrl && input.isKeyPressed(GLFW_KEY_Y);
-                if (yKey && !previousRedoPressed) editor.triggerRedo(world);
-                previousRedoPressed = yKey;
+                    const bool yKey = ctrl && input.isKeyPressed(GLFW_KEY_Y);
+                    if (yKey && !previousRedoPressed) editor.triggerRedo(world);
+                    previousRedoPressed = yKey;
 
-                const bool dKey = ctrl && input.isKeyPressed(GLFW_KEY_D);
-                if (dKey && !previousDuplicatePressed) editor.triggerDuplicate(world);
-                previousDuplicatePressed = dKey;
+                    const bool dKey = ctrl && input.isKeyPressed(GLFW_KEY_D);
+                    if (dKey && !previousDuplicatePressed) editor.triggerDuplicate(world);
+                    previousDuplicatePressed = dKey;
 
-                const bool delKey = input.isKeyPressed(GLFW_KEY_DELETE) && !ImGui::GetIO().WantTextInput;
-                if (delKey && !previousDeletePressed) editor.triggerDelete(world);
-                previousDeletePressed = delKey;
+                    const bool delKey = input.isKeyPressed(GLFW_KEY_DELETE);
+                    if (delKey && !previousDeletePressed) editor.triggerDelete(world);
+                    previousDeletePressed = delKey;
 
-                const bool tabKey = input.isKeyPressed(GLFW_KEY_TAB);
-                if (tabKey && !previousTabPressed) input.setCursorCaptured(!input.isCursorCaptured());
-                previousTabPressed = tabKey;
+                    const bool tabKey = input.isKeyPressed(GLFW_KEY_TAB);
+                    if (tabKey && !previousTabPressed) input.setCursorCaptured(!input.isCursorCaptured());
+                    previousTabPressed = tabKey;
+                }
+                else
+                {
+                    previousSavePressed = false;
+                    previousUndoPressed = false;
+                    previousRedoPressed = false;
+                    previousDuplicatePressed = false;
+                    previousDeletePressed = false;
+                    previousTabPressed = false;
+                }
 
                 if (input.isCursorCaptured())
                 {
@@ -338,32 +462,51 @@ namespace horizon
 
     void Engine::shutdown()
     {
-        if (!initialized && !imguiInitialized) return;
+        if (initStage == EngineInitStage::Uninitialized) return;
         running = false;
 
-        if (initialized)
+        // Tear down strictly in reverse order of initialization stage reached.
+        if (initStage >= EngineInitStage::FullyInitialized)
         {
             editor.saveWorkspaceLayout();
-            scriptEngine.stopScripts(world);
-            scriptEngine.shutdown();
-            audio.shutdown();
-            viewportFbo.destroy();
-            renderer.destroy();
-            world.clear();
-            assets.clear();
         }
-
-        if (imguiInitialized)
+        if (initStage >= EngineInitStage::ViewportFboReady)
+        {
+            viewportFbo.destroy();
+        }
+        if (initStage >= EngineInitStage::RendererReady)
+        {
+            renderer.destroy();
+        }
+        if (initStage >= EngineInitStage::ImGuiGl3Ready)
         {
             ImGui_ImplOpenGL3_Shutdown();
-            ImGui_ImplGlfw_Shutdown();
-            ImGui::DestroyContext();
-            imguiInitialized = false;
         }
-        initialized = false;
+        if (initStage >= EngineInitStage::ImGuiGlfwReady)
+        {
+            ImGui_ImplGlfw_Shutdown();
+        }
+        if (initStage >= EngineInitStage::ImGuiContextReady)
+        {
+            ImGui::DestroyContext();
+        }
+        if (initStage >= EngineInitStage::ScriptingReady)
+        {
+            scriptEngine.stopScripts(world);
+            scriptEngine.shutdown();
+        }
+        if (initStage >= EngineInitStage::AudioReady)
+        {
+            audio.shutdown();
+        }
+
+        world.clear();
+        assets.clear();
+        initStage = EngineInitStage::Uninitialized;
     }
 
     bool Engine::isRunning() const { return running; }
+    EngineInitStage Engine::getInitStage() const noexcept { return initStage; }
     Profiler& Engine::getProfiler() noexcept { return profiler; }
     const Profiler& Engine::getProfiler() const noexcept { return profiler; }
 }

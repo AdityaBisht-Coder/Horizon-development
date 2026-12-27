@@ -16,6 +16,7 @@ namespace horizon
         std::size_t triangleCount = 0;
         std::size_t meshCacheCount = 0;
         std::size_t activeLightCount = 0;
+        std::size_t droppedPointLights = 0;
     };
 
     class Profiler

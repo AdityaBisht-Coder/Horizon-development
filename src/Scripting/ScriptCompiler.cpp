@@ -3,6 +3,7 @@
 #include "horizon/Scripting/DotNetHost.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <regex>
 #include <sstream>
@@ -61,9 +62,57 @@ namespace horizon
         }
     }
 
+    namespace
+    {
+        std::filesystem::path gConfiguredCompilerPath;
+
+        std::string getEnvVar(const char* name)
+        {
+#ifdef _MSC_VER
+            char* val = nullptr;
+            size_t len = 0;
+            if (_dupenv_s(&val, &len, name) != 0 || !val) return {};
+            std::string res(val);
+            std::free(val);
+            return res;
+#else
+            const char* val = std::getenv(name);
+            return val ? std::string(val) : std::string{};
+#endif
+        }
+    }
+
+    void ScriptCompiler::setConfiguredCompilerPath(const std::filesystem::path& path)
+    {
+        gConfiguredCompilerPath = path;
+    }
+
+    std::filesystem::path ScriptCompiler::getConfiguredCompilerPath()
+    {
+        return gConfiguredCompilerPath;
+    }
+
     std::filesystem::path ScriptCompiler::findCSharpCompiler()
     {
         std::error_code ec;
+
+        // 1. Explicit user-configured compiler path.
+        if (!gConfiguredCompilerPath.empty() && std::filesystem::exists(gConfiguredCompilerPath, ec))
+        {
+            return gConfiguredCompilerPath;
+        }
+
+        // 2. Environment variables (HORIZON_CSC, CSC).
+        for (const char* envName : { "HORIZON_CSC", "CSC" })
+        {
+            const std::string envVal = getEnvVar(envName);
+            if (!envVal.empty() && std::filesystem::exists(envVal, ec))
+            {
+                return std::filesystem::path(envVal);
+            }
+        }
+
+        // 3. Visual Studio Build Tools / IDE Roslyn compiler discovery on Windows.
 #ifdef _WIN32
         const char* candidates[] = {
             "C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe",
@@ -75,6 +124,18 @@ namespace horizon
         for (const char* path : candidates)
         {
             if (std::filesystem::exists(path, ec)) return path;
+        }
+#endif
+
+        // 4. dotnet CLI fallback (checked if SDK exists).
+#ifdef _WIN32
+        if (std::filesystem::exists("C:/Program Files/dotnet/sdk", ec))
+        {
+            for (const auto& entry : std::filesystem::directory_iterator("C:/Program Files/dotnet/sdk", ec))
+            {
+                const auto cscDll = entry.path() / "Roslyn" / "bincore" / "csc.dll";
+                if (std::filesystem::exists(cscDll, ec)) return cscDll;
+            }
         }
 #endif
         return {};

@@ -2,7 +2,7 @@
 
 namespace horizon
 {
-    // Official Horizon Engine v0.30.0 Visual Identity:
+    // Official Horizon Studio Visual Identity (Horizon Engine v0.31.0):
     // Graphite primary background, dark charcoal panels,
     // antique brass primary accent, warm silver secondary accent.
     namespace Palette

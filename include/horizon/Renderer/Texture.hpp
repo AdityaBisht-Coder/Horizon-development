@@ -13,13 +13,19 @@ namespace horizon
         int width = 0;
         int height = 0;
         int channels = 4;
+        std::uint64_t generation = 1;
         std::vector<std::uint8_t> pixels; // Tightly packed RGBA8
 
         bool isValid() const noexcept
         {
-            return width > 0 && height > 0 &&
-                   pixels.size() == static_cast<std::size_t>(width) *
-                                    static_cast<std::size_t>(height) * 4u;
+            if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
+            {
+                return false;
+            }
+            const std::uint64_t expected =
+                static_cast<std::uint64_t>(width) *
+                static_cast<std::uint64_t>(height) * 4ull;
+            return pixels.size() == expected;
         }
     };
 
@@ -78,9 +84,11 @@ namespace horizon
         void destroy();
 
         unsigned int id() const noexcept { return textureId; }
+        std::uint64_t getUploadedGeneration() const noexcept { return uploadedGeneration; }
         bool isValid() const noexcept { return textureId != 0; }
 
     private:
         unsigned int textureId = 0;
+        std::uint64_t uploadedGeneration = 0;
     };
 }

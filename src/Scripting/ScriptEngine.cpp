@@ -9,10 +9,7 @@
 
 namespace horizon
 {
-    ScriptEngine* ScriptEngine::activeEngine = nullptr;
-    World* ScriptEngine::activeWorld = nullptr;
-    AudioEngine* ScriptEngine::activeAudio = nullptr;
-    const ScriptInputSnapshot* ScriptEngine::activeInput = nullptr;
+    ScriptEngine::ScriptCallbackContext ScriptEngine::callbackCtx{};
 
     namespace
     {
@@ -48,25 +45,25 @@ namespace horizon
         };
 
         api.entityExists = [](std::uint64_t id) -> std::uint8_t {
-            return (activeWorld && activeWorld->findObjectById(id) != nullptr) ? 1 : 0;
+            return (callbackCtx.world && callbackCtx.world->isEntityAlive(id)) ? 1 : 0;
         };
         api.findEntityByName = [](const char* name) -> std::uint64_t {
-            if (!activeWorld || !name) return 0;
-            const GameObject* obj = activeWorld->findObjectByName(name);
+            if (!callbackCtx.world || !name) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectByName(name);
             return obj ? obj->getId() : 0;
         };
         api.findEntityByTag = [](const char* tag) -> std::uint64_t {
-            if (!activeWorld || !tag) return 0;
-            for (const auto& obj : activeWorld->getObjects())
+            if (!callbackCtx.world || !tag) return 0;
+            for (const auto& obj : callbackCtx.world->getObjects())
             {
                 if (obj && obj->getTag() == tag) return obj->getId();
             }
             return 0;
         };
         api.findEntitiesByTag = [](const char* tag, std::uint64_t* outIds, std::int32_t maxCount) -> std::int32_t {
-            if (!activeWorld || !tag || !outIds || maxCount <= 0) return 0;
+            if (!callbackCtx.world || !tag || !outIds || maxCount <= 0) return 0;
             std::int32_t count = 0;
-            for (const auto& obj : activeWorld->getObjects())
+            for (const auto& obj : callbackCtx.world->getObjects())
             {
                 if (obj && obj->getTag() == tag && count < maxCount)
                 {
@@ -76,193 +73,196 @@ namespace horizon
             return count;
         };
         api.createEntity = [](const char* name) -> std::uint64_t {
-            if (!activeWorld) return 0;
-            return activeWorld->createObject(name ? name : "Object").getId();
+            if (!callbackCtx.world) return 0;
+            return callbackCtx.world->createObject(name ? name : "Object").getId();
         };
         api.destroyEntity = [](std::uint64_t id) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            return activeWorld->removeObject(id) ? 1 : 0;
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            return callbackCtx.world->removeObject(id) ? 1 : 0;
         };
         api.getEntityCount = []() -> std::int32_t {
-            return activeWorld ? static_cast<std::int32_t>(activeWorld->getObjectCount()) : 0;
+            return callbackCtx.world ? static_cast<std::int32_t>(callbackCtx.world->getObjectCount()) : 0;
         };
 
         api.getEntityName = [](std::uint64_t id, char* buf, std::int32_t size) -> std::int32_t {
-            if (!activeWorld) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             return obj ? copyStringToBuffer(obj->getName(), buf, size) : 0;
         };
         api.setEntityName = [](std::uint64_t id, const char* name) -> std::uint8_t {
-            if (!activeWorld || !name) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !name || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->setName(name);
+            callbackCtx.world->markModified();
             return 1;
         };
         api.getEntityTag = [](std::uint64_t id, char* buf, std::int32_t size) -> std::int32_t {
-            if (!activeWorld) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             return obj ? copyStringToBuffer(obj->getTag(), buf, size) : 0;
         };
         api.setEntityTag = [](std::uint64_t id, const char* tag) -> std::uint8_t {
-            if (!activeWorld || !tag) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !tag || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->setTag(tag);
+            callbackCtx.world->markModified();
             return 1;
         };
         api.getEntityVisible = [](std::uint64_t id) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             return (obj && obj->isVisible()) ? 1 : 0;
         };
         api.setEntityVisible = [](std::uint64_t id, std::uint8_t visible) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->setVisible(visible != 0);
+            callbackCtx.world->markModified();
             return 1;
         };
 
         api.getPosition = [](std::uint64_t id, ScriptVec3* out) -> std::uint8_t {
-            if (!activeWorld || !out) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !out || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             const Vec3& p = obj->getTransform().position;
             *out = ScriptVec3{ p.x, p.y, p.z };
             return 1;
         };
         api.setPosition = [](std::uint64_t id, ScriptVec3 v) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->getTransform().position = Vec3(v.x, v.y, v.z);
             return 1;
         };
         api.getRotation = [](std::uint64_t id, ScriptVec3* out) -> std::uint8_t {
-            if (!activeWorld || !out) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !out || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             const Vec3& r = obj->getTransform().rotation;
             *out = ScriptVec3{ r.x, r.y, r.z };
             return 1;
         };
         api.setRotation = [](std::uint64_t id, ScriptVec3 v) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->getTransform().rotation = Vec3(v.x, v.y, v.z);
             return 1;
         };
         api.getScale = [](std::uint64_t id, ScriptVec3* out) -> std::uint8_t {
-            if (!activeWorld || !out) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !out || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             const Vec3& s = obj->getTransform().scale;
             *out = ScriptVec3{ s.x, s.y, s.z };
             return 1;
         };
         api.setScale = [](std::uint64_t id, ScriptVec3 v) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->getTransform().scale = Vec3(v.x, v.y, v.z);
             return 1;
         };
 
         api.getMaterialColor = [](std::uint64_t id, ScriptVec3* out) -> std::uint8_t {
-            if (!activeWorld || !out) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !out || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             const Vec3& c = obj->getMaterial().color;
             *out = ScriptVec3{ c.x, c.y, c.z };
             return 1;
         };
         api.setMaterialColor = [](std::uint64_t id, ScriptVec3 v) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->getMaterial().color = Vec3(v.x, v.y, v.z);
             return 1;
         };
 
         api.getVelocity = [](std::uint64_t id, ScriptVec3* out) -> std::uint8_t {
-            if (!activeWorld || !out) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !out || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             const Vec3& v = obj->getPhysics().velocity;
             *out = ScriptVec3{ v.x, v.y, v.z };
             return 1;
         };
         api.setVelocity = [](std::uint64_t id, ScriptVec3 v) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->getPhysics().velocity = Vec3(v.x, v.y, v.z);
             return 1;
         };
         api.isGrounded = [](std::uint64_t id) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             return (obj && obj->getPhysics().isGrounded) ? 1 : 0;
         };
 
         api.getKey = [](std::int32_t key) -> std::uint8_t {
-            return (activeInput && activeInput->getKey(key)) ? 1 : 0;
+            return (callbackCtx.input && callbackCtx.input->getKey(key)) ? 1 : 0;
         };
         api.getKeyDown = [](std::int32_t key) -> std::uint8_t {
-            return (activeInput && activeInput->getKeyDown(key)) ? 1 : 0;
+            return (callbackCtx.input && callbackCtx.input->getKeyDown(key)) ? 1 : 0;
         };
         api.getKeyUp = [](std::int32_t key) -> std::uint8_t {
-            return (activeInput && activeInput->getKeyUp(key)) ? 1 : 0;
+            return (callbackCtx.input && callbackCtx.input->getKeyUp(key)) ? 1 : 0;
         };
 
         api.getDeltaTime = []() -> float {
-            return activeEngine ? activeEngine->getDeltaTime() : 0.0f;
+            return callbackCtx.engine ? callbackCtx.engine->getDeltaTime() : 0.0f;
         };
         api.getFixedDeltaTime = []() -> float {
-            return activeEngine ? activeEngine->getFixedDeltaTime() : (1.0f / 60.0f);
+            return callbackCtx.engine ? callbackCtx.engine->getFixedDeltaTime() : (1.0f / 60.0f);
         };
         api.getElapsedTime = []() -> float {
-            return activeEngine ? activeEngine->getElapsedTime() : 0.0f;
+            return callbackCtx.engine ? callbackCtx.engine->getElapsedTime() : 0.0f;
         };
         api.getFrameCount = []() -> std::int32_t {
-            return activeEngine ? activeEngine->getFrameCount() : 0;
+            return callbackCtx.engine ? callbackCtx.engine->getFrameCount() : 0;
         };
 
         api.playAudio = [](const char* clip, float vol) -> std::uint8_t {
-            if (!activeAudio || !clip) return 0;
-            return activeAudio->playClip(clip, vol, AudioChannel::SFX) ? 1 : 0;
+            if (!callbackCtx.audio || !clip) return 0;
+            return callbackCtx.audio->playClip(clip, vol, AudioChannel::SFX) ? 1 : 0;
         };
         api.playAudioChannel = [](const char* clip, float vol, std::int32_t ch) -> std::uint8_t {
-            if (!activeAudio || !clip) return 0;
+            if (!callbackCtx.audio || !clip) return 0;
             const auto channel = (ch >= 0 && ch <= 2) ? static_cast<AudioChannel>(ch) : AudioChannel::SFX;
-            return activeAudio->playClip(clip, vol, channel) ? 1 : 0;
+            return callbackCtx.audio->playClip(clip, vol, channel) ? 1 : 0;
         };
         api.getMaterialMetallic = [](std::uint64_t id, float* outVal) -> std::uint8_t {
-            if (!activeWorld || !outVal) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !outVal || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             *outVal = obj->getMaterial().metallic;
             return 1;
         };
         api.setMaterialMetallic = [](std::uint64_t id, float val) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->getMaterial().metallic = std::clamp(val, 0.0f, 1.0f);
             return 1;
         };
         api.getMaterialRoughness = [](std::uint64_t id, float* outVal) -> std::uint8_t {
-            if (!activeWorld || !outVal) return 0;
-            const GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !outVal || !callbackCtx.world->isEntityAlive(id)) return 0;
+            const GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             *outVal = obj->getMaterial().roughness;
             return 1;
         };
         api.setMaterialRoughness = [](std::uint64_t id, float val) -> std::uint8_t {
-            if (!activeWorld) return 0;
-            GameObject* obj = activeWorld->findObjectById(id);
+            if (!callbackCtx.world || !callbackCtx.world->isEntityAlive(id)) return 0;
+            GameObject* obj = callbackCtx.world->findObjectById(id);
             if (!obj) return 0;
             obj->getMaterial().roughness = std::clamp(val, 0.05f, 1.0f);
             return 1;
@@ -272,11 +272,11 @@ namespace horizon
             std::uint64_t ignoreId, std::uint32_t layerMask,
             std::uint64_t* outEntityId, float* outDist, ScriptVec3* outPoint
         ) -> std::uint8_t {
-            if (!activeWorld) return 0;
+            if (!callbackCtx.world) return 0;
             PhysicsWorld tempPhys;
             RaycastHit hit;
             if (!tempPhys.raycast(
-                    *activeWorld,
+                    *callbackCtx.world,
                     Ray(Vec3(origin.x, origin.y, origin.z), Vec3(direction.x, direction.y, direction.z)),
                     hit, ignoreId, maxDist, layerMask))
             {
@@ -326,7 +326,7 @@ namespace horizon
             return false;
         }
 
-        activeEngine = this;
+        callbackCtx.engine = this;
         const HorizonNativeApi api = buildNativeApi();
         if (host.getFunctions().initialize(&api) == 0)
         {
@@ -348,10 +348,7 @@ namespace horizon
             return;
         }
         unloadAssembly();
-        if (activeEngine == this) activeEngine = nullptr;
-        activeWorld = nullptr;
-        activeAudio = nullptr;
-        activeInput = nullptr;
+        if (callbackCtx.engine == this) callbackCtx = ScriptCallbackContext{};
         initialized = false;
     }
 
@@ -382,7 +379,7 @@ namespace horizon
         const std::string utf8 = dllPath.string();
         if (host.getFunctions().loadScriptAssembly(utf8.c_str()) == 0)
         {
-            assemblyLoaded = false;
+            // Keep assemblyLoaded unchanged when a hot-reload fails so active scripts keep running.
             if (errorMessage) *errorMessage = getLastError();
             return false;
         }
@@ -412,7 +409,7 @@ namespace horizon
             return false;
         }
 
-        // Preserve live field values before unloading the collectible ALC.
+        // Preserve live field values BEFORE attempting reload.
         for (const auto& obj : world.getObjects())
         {
             if (!obj) continue;
@@ -425,10 +422,23 @@ namespace horizon
             }
         }
 
-        stopScripts(world);
+        // ScriptHost.LoadScriptAssembly validates the new DLL BEFORE unloading the working ALC!
+        // If loading fails, keep existing live scripts running untouched.
         if (!loadAssembly(loadedAssemblyPath, errorMessage))
         {
             return false;
+        }
+
+        // Clear stale native instance handles (managed side already called OnDestroy during swap).
+        for (const auto& obj : world.getObjects())
+        {
+            if (!obj) continue;
+            for (auto& comp : obj->getScripts())
+            {
+                comp.instanceId = 0;
+                comp.awakeCalled = false;
+                comp.startCalled = false;
+            }
         }
 
         startScripts(world);
@@ -459,10 +469,10 @@ namespace horizon
         const ScriptInputSnapshot* input
     ) noexcept
     {
-        activeEngine = this;
-        activeWorld = world;
-        activeAudio = audio;
-        activeInput = input;
+        callbackCtx.engine = this;
+        callbackCtx.world = world;
+        callbackCtx.audio = audio;
+        callbackCtx.input = input;
     }
 
     bool ScriptEngine::instantiateForObject(GameObject& obj, ScriptComponent& comp)
@@ -493,8 +503,8 @@ namespace horizon
     void ScriptEngine::startScripts(World& world)
     {
         if (!initialized || !assemblyLoaded) return;
-        activeEngine = this;
-        activeWorld = &world;
+        callbackCtx.engine = this;
+        callbackCtx.world = &world;
         elapsedTime = 0.0f;
         frameCount = 0;
 
@@ -563,8 +573,8 @@ namespace horizon
     void ScriptEngine::updateScripts(World& world, float deltaTime)
     {
         if (!initialized || !assemblyLoaded) return;
-        activeEngine = this;
-        activeWorld = &world;
+        callbackCtx.engine = this;
+        callbackCtx.world = &world;
         currentDeltaTime = deltaTime;
         elapsedTime += deltaTime;
         ++frameCount;
@@ -596,8 +606,8 @@ namespace horizon
     void ScriptEngine::fixedUpdateScripts(World& world, float fixedDt)
     {
         if (!initialized || !assemblyLoaded) return;
-        activeEngine = this;
-        activeWorld = &world;
+        callbackCtx.engine = this;
+        callbackCtx.world = &world;
         currentFixedDeltaTime = fixedDt;
 
         for (const auto& obj : world.getObjects())
@@ -619,8 +629,8 @@ namespace horizon
     )
     {
         if (!initialized || !assemblyLoaded || events.empty()) return;
-        activeEngine = this;
-        activeWorld = &world;
+        callbackCtx.engine = this;
+        callbackCtx.world = &world;
 
         for (const auto& ev : events)
         {

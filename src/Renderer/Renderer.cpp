@@ -1,4 +1,5 @@
 #include "horizon/Renderer.hpp"
+#include "horizon/Core/Version.hpp"
 
 #include <glad/gl.h>
 
@@ -508,7 +509,7 @@ namespace horizon
         glFrontFace(GL_CCW);
 
         initialized = true;
-        std::cout << "Horizon PBR Renderer v0.30.0 initialized!\n";
+        std::cout << "Horizon PBR Renderer v" << kVersionString << " initialized!\n";
         return true;
     }
 
@@ -543,11 +544,38 @@ namespace horizon
         const unsigned int fallback = isNormalMap ? defaultNormalTex->id() : defaultWhiteTex->id();
         if (name.empty() || !assets) return fallback;
 
-        auto cached = textureCache.find(name);
-        if (cached != textureCache.end() && cached->second) return cached->second->id();
+        // Release GPU handles for textures deleted from AssetManager.
+        if (assets->getTextureCacheVersion() != lastTextureCacheVersion)
+        {
+            for (auto it = textureCache.begin(); it != textureCache.end();)
+            {
+                const auto data = assets->getTexture(it->first);
+                if (!data || !data->isValid())
+                {
+                    it = textureCache.erase(it);
+                }
+                else
+                {
+                    ++it;
+                }
+            }
+            lastTextureCacheVersion = assets->getTextureCacheVersion();
+        }
 
         const auto data = assets->getTexture(name);
         if (!data || !data->isValid()) return fallback;
+
+        auto cached = textureCache.find(name);
+        if (cached != textureCache.end() && cached->second)
+        {
+            // Re-upload immediately if the texture was reimported (generation bumped).
+            if (cached->second->getUploadedGeneration() == data->generation)
+            {
+                return cached->second->id();
+            }
+            cached->second->upload(*data, true);
+            return cached->second->id();
+        }
 
         auto gpuTex = std::make_unique<GpuTexture>();
         if (!gpuTex->upload(*data, true)) return fallback;
@@ -556,12 +584,35 @@ namespace horizon
         return id;
     }
 
-    void Renderer::renderShadowPass(const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix)
+    void Renderer::invalidateTexture(const std::string& name)
     {
+        textureCache.erase(name);
+    }
+
+    void Renderer::clearTextureCache()
+    {
+        textureCache.clear();
+    }
+
+    void Renderer::renderShadowPass(const Camera& camera, const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix)
+    {
+        // Fit shadow frustum around the camera's forward focus point and snap to texel increments
+        // to handle scenes away from origin and eliminate shadow shimmering during camera motion.
+        const float* cp = camera.getPosition();
+        const float* cf = camera.getFront();
+        const float shadowRadius = 18.0f;
+        Vec3 focus(cp[0] + cf[0] * 10.0f, cp[1] + cf[1] * 10.0f, cp[2] + cf[2] * 10.0f);
         const Vec3 dir = dirLight.direction.normalized();
-        const Vec3 lightPos = -dir * 22.0f;
-        const Mat4 lightView = Mat4::lookAt(lightPos, Vec3(0.0f, 0.0f, 0.0f), Vec3(0.0f, 1.0f, 0.0f));
-        const Mat4 lightProj = Mat4::orthographic(-18.0f, 18.0f, -18.0f, 18.0f, 1.0f, 55.0f);
+        if (settings.shadowMapSize > 0)
+        {
+            const float worldUnitsPerTexel = (shadowRadius * 2.0f) / static_cast<float>(settings.shadowMapSize);
+            focus.x = std::floor(focus.x / worldUnitsPerTexel) * worldUnitsPerTexel;
+            focus.y = std::floor(focus.y / worldUnitsPerTexel) * worldUnitsPerTexel;
+            focus.z = std::floor(focus.z / worldUnitsPerTexel) * worldUnitsPerTexel;
+        }
+        const Vec3 lightPos = focus - dir * 24.0f;
+        const Mat4 lightView = Mat4::lookAt(lightPos, focus, Vec3(0.0f, 1.0f, 0.0f));
+        const Mat4 lightProj = Mat4::orthographic(-shadowRadius, shadowRadius, -shadowRadius, shadowRadius, 1.0f, 60.0f);
         outLightSpaceMatrix = Mat4::multiply(lightProj, lightView);
 
         if (!settings.enableShadows || settings.shadowMapSize <= 0 || !shadowShader) return;
@@ -705,7 +756,7 @@ namespace horizon
         Mat4 lightSpace = Mat4::identity();
         if (settings.enableLighting && settings.enableShadows && hasDirLight)
         {
-            renderShadowPass(world, dirLight, lightSpace);
+            renderShadowPass(camera, world, dirLight, lightSpace);
         }
 
         target.bind();
@@ -757,10 +808,27 @@ namespace horizon
                 hasDirLight = true;
                 dirLight = l;
             }
-            else if (l.type == LightType::Point && static_cast<int>(pointLights.size()) < pointLimit)
+            else if (l.type == LightType::Point)
             {
-                pointLights.push_back(PointLightGPU{ world.getWorldPosition(*obj), l.color, l.intensity, l.range });
+                if (static_cast<int>(pointLights.size()) < pointLimit)
+                {
+                    pointLights.push_back(PointLightGPU{ world.getWorldPosition(*obj), l.color, l.intensity, l.range });
+                }
+                else
+                {
+                    ++lastStats.droppedPointLights;
+                }
             }
+        }
+        if (lastStats.droppedPointLights > 0 && !warnedPointLightCap)
+        {
+            std::cerr << "[Horizon Renderer] Warning: " << lastStats.droppedPointLights
+                      << " point light(s) exceed active limit (" << pointLimit << ").\n";
+            warnedPointLightCap = true;
+        }
+        else if (lastStats.droppedPointLights == 0)
+        {
+            warnedPointLightCap = false;
         }
         if (!hasDirLight && settings.enableLighting)
         {
@@ -780,14 +848,25 @@ namespace horizon
             glGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFbo);
             if (boundFbo == 0)
             {
-                renderShadowPass(world, dirLight, lightSpace);
+                renderShadowPass(camera, world, dirLight, lightSpace);
                 glViewport(0, 0, width, height);
             }
             else
             {
+                const float* cp = camera.getPosition();
+                const float* cf = camera.getFront();
+                const float shadowRadius = 18.0f;
+                Vec3 focus(cp[0] + cf[0] * 10.0f, cp[1] + cf[1] * 10.0f, cp[2] + cf[2] * 10.0f);
+                if (settings.shadowMapSize > 0)
+                {
+                    const float texel = (shadowRadius * 2.0f) / static_cast<float>(settings.shadowMapSize);
+                    focus.x = std::floor(focus.x / texel) * texel;
+                    focus.y = std::floor(focus.y / texel) * texel;
+                    focus.z = std::floor(focus.z / texel) * texel;
+                }
                 const Vec3 dir = dirLight.direction.normalized();
-                const Mat4 lv = Mat4::lookAt(-dir * 22.0f, Vec3(0,0,0), Vec3(0,1,0));
-                const Mat4 lp = Mat4::orthographic(-18.0f, 18.0f, -18.0f, 18.0f, 1.0f, 55.0f);
+                const Mat4 lv = Mat4::lookAt(focus - dir * 24.0f, focus, Vec3(0,1,0));
+                const Mat4 lp = Mat4::orthographic(-shadowRadius, shadowRadius, -shadowRadius, shadowRadius, 1.0f, 60.0f);
                 lightSpace = Mat4::multiply(lp, lv);
             }
         }

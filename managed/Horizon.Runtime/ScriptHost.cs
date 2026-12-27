@@ -113,6 +113,7 @@ namespace Horizon.Runtime
         public ulong EntityId;
         public GameBehaviour Behaviour;
         public List<FieldEntry> EditableFields;
+        public bool Destroyed;
     }
 
     public static unsafe class ScriptHost
@@ -383,6 +384,8 @@ namespace Horizon.Runtime
             return fields;
         }
 
+        private static EngineBridge activeBridge;
+
         [UnmanagedCallersOnly]
         public static int Initialize(HorizonNativeApi* api)
         {
@@ -392,7 +395,9 @@ namespace Horizon.Runtime
             }
             nativeApi = *api;
             apiReady = true;
-            EngineBridge.Current = BuildBridge();
+            // Pin bridge in a static field so CoreCLR GC never collects delegate targets while native calls occur.
+            activeBridge = BuildBridge();
+            EngineBridge.Current = activeBridge;
             lastError = string.Empty;
             exceptionCount = 0;
             return 1;
@@ -401,6 +406,9 @@ namespace Horizon.Runtime
         [UnmanagedCallersOnly]
         public static int LoadScriptAssembly(byte* utf8DllPath)
         {
+            CollectibleScriptLoadContext candidateAlc = null;
+            var candidateTypes = new List<Type>();
+            var candidateMap = new Dictionary<string, Type>(StringComparer.Ordinal);
             try
             {
                 string path = ReadUtf8(utf8DllPath);
@@ -410,32 +418,50 @@ namespace Horizon.Runtime
                     return 0;
                 }
 
-                UnloadInternal();
-
-                // Load from bytes so the DLL file on disk is never locked (enables live rebuild & hot-reload!).
+                // Load and validate the NEW assembly from bytes BEFORE tearing down the working one!
+                // If the new DLL is corrupt or fails type loading, active scripts stay intact.
                 byte[] bytes = File.ReadAllBytes(path);
-                activeAlc = new CollectibleScriptLoadContext();
+                candidateAlc = new CollectibleScriptLoadContext();
                 using var ms = new MemoryStream(bytes);
-                Assembly asm = activeAlc.LoadFromStream(ms);
+                Assembly asm = candidateAlc.LoadFromStream(ms);
 
                 foreach (Type t in asm.GetTypes())
                 {
                     if (!t.IsAbstract && t.IsClass && typeof(GameBehaviour).IsAssignableFrom(t) &&
                         t.GetConstructor(Type.EmptyTypes) != null)
                     {
-                        scriptTypes.Add(t);
-                        scriptTypeMap[t.FullName ?? t.Name] = t;
+                        candidateTypes.Add(t);
+                        candidateMap[t.FullName ?? t.Name] = t;
                     }
                 }
+
+                // Validation passed — safely swap out the previous collectible ALC.
+                UnloadInternal();
+                activeAlc = candidateAlc;
+                candidateAlc = null;
+                scriptTypes.AddRange(candidateTypes);
+                foreach (var kv in candidateMap) scriptTypeMap[kv.Key] = kv.Value;
 
                 lastError = string.Empty;
                 return 1;
             }
             catch (Exception ex)
             {
+                if (candidateAlc != null)
+                {
+                    candidateAlc.Unload();
+                }
                 RecordException("LoadScriptAssembly", ex);
                 return 0;
             }
+        }
+
+        private static void SafeDestroyBehaviour(ScriptInstanceRecord rec)
+        {
+            if (rec == null || rec.Destroyed) return;
+            rec.Destroyed = true;
+            try { rec.Behaviour?.OnDestroy(); }
+            catch (Exception ex) { RecordException($"{rec.Behaviour?.GetType().Name ?? "Script"}.OnDestroy", ex); }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -443,8 +469,7 @@ namespace Horizon.Runtime
         {
             foreach (var rec in instances.Values.ToList())
             {
-                try { rec.Behaviour?.OnDestroy(); }
-                catch (Exception ex) { RecordException("OnDestroy", ex); }
+                SafeDestroyBehaviour(rec);
             }
             instances.Clear();
             entityInstances.Clear();
@@ -530,8 +555,7 @@ namespace Horizon.Runtime
         public static void DestroyInstance(ulong instanceId)
         {
             if (!instances.TryGetValue(instanceId, out var rec)) return;
-            try { rec.Behaviour?.OnDestroy(); }
-            catch (Exception ex) { RecordException("OnDestroy", ex); }
+            SafeDestroyBehaviour(rec);
 
             instances.Remove(instanceId);
             if (entityInstances.TryGetValue(rec.EntityId, out var list))
@@ -593,8 +617,7 @@ namespace Horizon.Runtime
         public static void InvokeOnDestroy(ulong instanceId)
         {
             if (!instances.TryGetValue(instanceId, out var rec)) return;
-            try { rec.Behaviour.OnDestroy(); }
-            catch (Exception ex) { RecordException($"{rec.Behaviour.GetType().Name}.OnDestroy", ex); }
+            SafeDestroyBehaviour(rec);
         }
 
         [UnmanagedCallersOnly]
