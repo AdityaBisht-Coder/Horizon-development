@@ -170,6 +170,16 @@ namespace horizon
         if (loc >= 0) glUniformMatrix4fv(loc, 1, GL_FALSE, value);
     }
 
+    void Shader::setVec2(
+        const std::string& name,
+        float x,
+        float y
+    ) const
+    {
+        const int loc = getUniformLocation(name);
+        if (loc >= 0) glUniform2f(loc, x, y);
+    }
+
     void Shader::setVec3(
         const std::string& name,
         float x,

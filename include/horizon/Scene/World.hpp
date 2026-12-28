@@ -51,6 +51,13 @@ namespace horizon
 
         GameObject* duplicateObject(std::uint64_t id);
 
+        // Scene graph & safe hierarchy operations (v0.33+).
+        bool isDescendantOf(std::uint64_t candidateId, std::uint64_t ancestorId) const;
+        bool canReparent(std::uint64_t childId, std::uint64_t newParentId) const;
+        bool reparentObject(std::uint64_t childId, std::uint64_t newParentId);
+        std::vector<const GameObject*> getRootObjects() const;
+        std::vector<const GameObject*> getChildren(std::uint64_t parentId) const;
+
         Mat4 getWorldModelMatrix(const GameObject& object) const;
         Vec3 getWorldPosition(const GameObject& object) const;
 

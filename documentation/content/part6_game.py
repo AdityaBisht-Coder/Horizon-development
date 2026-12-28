@@ -4,7 +4,7 @@ PART = {
     "key": "part6",
     "part_num": "Part VI",
     "title": "Build Your First Game",
-    "subtitle": "Build, debug, and export a complete playable 3D collectible game using verified Horizon Engine v0.32.0 features.",
+    "subtitle": "Build, debug, and export a complete playable 3D collectible game using verified Horizon Engine v0.37.1 features.",
     "intro": (
         "Theory clicks when you build something real. In this part, you will build "
         "Horizon Starter: The Collectible Adventure—based directly on the verified APIs powering "
@@ -18,7 +18,7 @@ PART = {
             "blocks": [
                 ("lead", "In <b>Horizon Starter: The Collectible Adventure</b>, the player navigates a sunlit floating arena, dodges a patrolling red hazard, collects glowing golden pyramids (coins), and reaches a goal beacon once all coins are collected—earning chimes, victory fanfare, and Console score updates."),
                 ("diagram", "dev_workflow"),
-                ("callout", "LIMITATION", "<b>Honest HUD Note:</b> Horizon v0.32.0 does <b>not</b> include a built-in in-game 2D Canvas UI overlay editor for score text. Score, lives, remaining coins, and win/lose messages are tracked on <code>GameManager</code> (visible live in the Inspector via <code>[SerializeField]</code>), logged to the Console via <code>Debug.Log</code>, and signaled audibly via <code>Audio.Play(\"coin\" / \"hit\" / \"win\" / \"lose\")</code>."),
+                ("callout", "LIMITATION", "<b>Honest HUD Note:</b> Horizon v0.37.1 does <b>not</b> include a built-in in-game 2D Canvas UI overlay editor for score text. Score, lives, remaining coins, and win/lose messages are tracked on <code>GameManager</code> (visible live in the Inspector via <code>[SerializeField]</code>), logged to the Console via <code>Debug.Log</code>, and signaled audibly via <code>Audio.Play(\"coin\" / \"hit\" / \"win\" / \"lose\")</code>."),
                 ("h2", "Stage 1–2 — Create Project &amp; Main Scene"),
                 ("ol", [
                     "Launch Horizon Studio → <b>File → New Project...</b>",

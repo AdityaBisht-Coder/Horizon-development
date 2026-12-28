@@ -1,12 +1,14 @@
-# Rendering & Physics Guide (v0.31.0)
+# Rendering & Physics Guide (v0.34.0)
 
 ## Rendering (`OpenGL 3.3 Core`)
 
 - **Cook-Torrance GGX PBR shader:** Fresnel-Schlick, GGX NDF, Smith geometry, tangent-free screen-space `dFdx/dFdy` normal mapping, metallic/roughness/AO, emissive, and hemisphere environment irradiance.
 - **Hardened Texture Pipeline (`TextureLoader` / `GpuTexture`):**
-  - Zero-dependency decoders for `.bmp` (24/32-bit uncompressed), `.tga` (24/32-bit uncompressed & RLE), and `.ppm` (P6 binary), plus built-in procedural textures (`white`, `checker`, `grid`, `metal_brushed`, `stone`, `flat_normal`).
-  - v0.31 safety hardening: `kMaxTextureDim = 8192`, `kMaxDecodedBytes = 128 MB`, integer overflow checks, BMP `dibSize`/`pixelOffset`/`BI_BITFIELDS`/`INT32_MIN` guards, TGA horizontal-origin (`desc & 0x10`) fix, strict TGA RLE incomplete/bounds rejection, and PPM payload validation.
-  - **Generation-based GPU cache invalidation:** Reimporting or replacing a texture bumps `TextureData::generation`, triggering `Renderer` to re-upload without stale GPU state. Deleting a texture calls `invalidateTexture()`.
+  - Decoders for `.bmp` (24/32-bit uncompressed), `.tga` (24/32-bit uncompressed & RLE), `.ppm` (P6 binary), plus **`.png` and `.jpg`/`.jpeg`** via vendored single-header **`stb_image.h`** (MIT OR Unlicense), and built-in procedural textures (`white`, `checker`, `grid`, `metal_brushed`, `stone`, `flat_normal`).
+  - Safety hardening: `kMaxTextureDim = 8192`, `kMaxDecodedBytes = 128 MB`, pre-decode `stbi_info_from_memory` bounds check, integer overflow checks, BMP `dibSize`/`pixelOffset`/`BI_BITFIELDS`/`INT32_MIN` guards, TGA horizontal-origin (`desc & 0x10`) fix, strict TGA RLE incomplete/bounds rejection, and PPM payload validation.
+  - **Generation-based GPU cache invalidation:** Reimporting or replacing a texture bumps `TextureData::generation`, triggering `Renderer` to re-upload without stale GPU state. Deleting a texture calls `invalidateTexture()`. Asset Browser thumbnails reuse the exact same cache via `Renderer::getPreviewTextureId()`.
+- **Model Importing (`ObjLoader` / `GltfLoader`):**
+  - Supports **OBJ**, **glTF 2.0** (`.gltf` + `.bin`), and **GLB** binary models (via vendored MIT **`cgltf.h`**) preserving geometry, normals, UVs, PBR metallic-roughness factors, multi-mesh hierarchies, and dependency tracking.
 - **Framebuffer Safety:** Validates dimensions (`<= 8192`), `glGenFramebuffers == 0`, incomplete framebuffer status (logged to Console), and guards `bind()` on uninitialized FBOs.
 - **Directional Shadow Mapping:** Depth-only FBO shadow pass (`1024×1024` Medium, `2048×2048` High, disabled on Low) centered on the camera forward view with texel snapping to reduce shimmering, 3×3 PCF soft sampling, and slope-scaled bias.
 - **Point Lights:** Capped at **8 active point lights** (`GraphicsSettings::maxPointLights`). Excess enabled point lights are tracked in `RenderStats::droppedPointLights` and surfaced in the Profiler tab instead of silently disappearing.

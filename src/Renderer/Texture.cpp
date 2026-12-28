@@ -2,6 +2,17 @@
 
 #include <glad/gl.h>
 
+#if defined(_MSC_VER)
+#pragma warning(push, 0)
+#endif
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#include "stb_image.h"
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -324,6 +335,60 @@ namespace horizon
             }
             return tex;
         }
+
+        std::shared_ptr<TextureData> decodeStbImage(
+            const std::vector<std::uint8_t>& buf,
+            const std::string& name,
+            const std::string& ext,
+            std::string* err
+        )
+        {
+            if (buf.empty() || buf.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+            {
+                if (err) *err = "Image file is empty or exceeds maximum supported buffer size.";
+                return nullptr;
+            }
+
+            // Pre-check image dimensions before allocating decoded RGBA buffer.
+            int w = 0, h = 0, comp = 0;
+            if (!stbi_info_from_memory(buf.data(), static_cast<int>(buf.size()), &w, &h, &comp))
+            {
+                const char* reason = stbi_failure_reason();
+                if (err) *err = "Invalid or corrupted " + ext + " image" + (reason ? (std::string(": ") + reason) : ".");
+                return nullptr;
+            }
+            if (!validateDimensions(w, h, err))
+            {
+                return nullptr;
+            }
+
+            int decodedW = 0, decodedH = 0, decodedComp = 0;
+            stbi_uc* pixels = stbi_load_from_memory(
+                buf.data(), static_cast<int>(buf.size()), &decodedW, &decodedH, &decodedComp, 4
+            );
+            if (!pixels)
+            {
+                const char* reason = stbi_failure_reason();
+                if (err) *err = "Failed decoding " + ext + " image" + (reason ? (std::string(": ") + reason) : ".");
+                return nullptr;
+            }
+
+            if (!validateDimensions(decodedW, decodedH, err))
+            {
+                stbi_image_free(pixels);
+                return nullptr;
+            }
+
+            const std::size_t byteCount = static_cast<std::size_t>(decodedW) * static_cast<std::size_t>(decodedH) * 4u;
+            auto tex = std::make_shared<TextureData>();
+            tex->name = name;
+            tex->width = decodedW;
+            tex->height = decodedH;
+            tex->channels = std::clamp(decodedComp, 1, 4);
+            tex->pixels.assign(pixels, pixels + byteCount);
+            stbi_image_free(pixels);
+            return tex;
+        }
     }
 
     std::shared_ptr<TextureData> TextureLoader::loadFromFile(
@@ -361,11 +426,72 @@ namespace horizon
         if (ext == ".bmp") out = decodeBmp(bytes, name, errorMessage);
         else if (ext == ".tga") out = decodeTga(bytes, name, errorMessage);
         else if (ext == ".ppm") out = decodePpm(bytes, name, errorMessage);
+        else if (ext == ".png" || ext == ".jpg" || ext == ".jpeg") out = decodeStbImage(bytes, name, ext, errorMessage);
         else
         {
-            if (errorMessage) *errorMessage = "Unsupported texture format '" + ext + "'. Supported: .bmp, .tga, .ppm";
+            if (errorMessage) *errorMessage = "Unsupported texture format '" + ext + "'. Supported: .bmp, .tga, .ppm, .png, .jpg, .jpeg";
             return nullptr;
         }
+
+        if (out && errorMessage) errorMessage->clear();
+        return out;
+    }
+
+    std::shared_ptr<TextureData> TextureLoader::loadFromMemory(
+        const std::uint8_t* data,
+        std::size_t size,
+        const std::string& name,
+        const std::string& formatHint,
+        std::string* errorMessage
+    )
+    {
+        if (!data || size == 0)
+        {
+            if (errorMessage) *errorMessage = "Embedded image buffer is empty.";
+            return nullptr;
+        }
+        if (size > static_cast<std::size_t>(kMaxDecodedBytes))
+        {
+            if (errorMessage) *errorMessage = "Embedded image buffer exceeds maximum supported size (128 MB).";
+            return nullptr;
+        }
+
+        std::string hint = formatHint;
+        std::transform(hint.begin(), hint.end(), hint.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+
+        std::string ext;
+        if (hint == "image/png" || hint == ".png" || hint == "png") ext = ".png";
+        else if (hint == "image/jpeg" || hint == "image/jpg" || hint == ".jpg" || hint == ".jpeg" || hint == "jpg" || hint == "jpeg") ext = ".jpg";
+        else if (hint == "image/bmp" || hint == "image/x-bmp" || hint == "image/x-ms-bmp" || hint == ".bmp" || hint == "bmp") ext = ".bmp";
+        else if (hint == "image/tga" || hint == "image/x-tga" || hint == ".tga" || hint == "tga") ext = ".tga";
+        else if (hint == ".ppm" || hint == "ppm") ext = ".ppm";
+        else if (hint.empty())
+        {
+            // Magic-byte sniffing when glTF MIME type is omitted.
+            if (size >= 8 && data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') ext = ".png";
+            else if (size >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF) ext = ".jpg";
+            else if (size >= 2 && data[0] == 'B' && data[1] == 'M') ext = ".bmp";
+            else if (size >= 2 && data[0] == 'P' && data[1] == '6') ext = ".ppm";
+        }
+        else
+        {
+            if (errorMessage) *errorMessage = "Unsupported embedded image MIME type / format: '" + formatHint + "' (supported: PNG, JPEG, BMP, TGA, PPM).";
+            return nullptr;
+        }
+
+        if (ext.empty())
+        {
+            if (errorMessage) *errorMessage = "Could not determine embedded image format from MIME type or magic bytes.";
+            return nullptr;
+        }
+
+        std::vector<std::uint8_t> bytes(data, data + size);
+        std::shared_ptr<TextureData> out;
+        if (ext == ".bmp") out = decodeBmp(bytes, name, errorMessage);
+        else if (ext == ".tga") out = decodeTga(bytes, name, errorMessage);
+        else if (ext == ".ppm") out = decodePpm(bytes, name, errorMessage);
+        else out = decodeStbImage(bytes, name, ext, errorMessage);
 
         if (out && errorMessage) errorMessage->clear();
         return out;
@@ -536,6 +662,8 @@ namespace horizon
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glBindTexture(GL_TEXTURE_2D, 0);
         uploadedGeneration = data.generation;
+        uploadedWidth = data.width;
+        uploadedHeight = data.height;
         return true;
     }
 
@@ -553,5 +681,7 @@ namespace horizon
             textureId = 0;
         }
         uploadedGeneration = 0;
+        uploadedWidth = 0;
+        uploadedHeight = 0;
     }
 }

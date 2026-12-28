@@ -17,17 +17,17 @@ PART = {
             "title": "First Look at Horizon Studio",
             "blocks": [
                 ("lead", "When you launch <code>Horizon.exe</code> without command-line flags, Horizon Studio opens directly into a clean split-pane IDE layout. Your preferred panel sizes, active bottom tab, visibility toggles, and snapping settings persist automatically in <code>editor_layout.ini</code>."),
-                ("callout", "NOTE", "Horizon v0.32.0 ships with Dear ImGui <code>v1.91.9b</code> (standard master branch), which does <b>not</b> include the optional <code>docking</code> branch. Panels are cleanly arranged in persistent split panes rather than drag-docked floating windows."),
+                ("callout", "NOTE", "Horizon v0.37.1 ships with Dear ImGui <code>v1.91.9b</code> (standard master branch), which does <b>not</b> include the optional <code>docking</code> branch. Instead, Horizon provides interactive 5 px <b>resizable splitters</b> with antique-brass hover highlights, minimum viewport protection, and atomically saved versioned <code>editor_layout.ini</code> (<code>HORIZON_LAYOUT 1</code>) persistence."),
                 ("h2", "7.1 Every Panel and Control"),
                 ("table",
                  ["UI Region", "Exact Menus / Controls", "Purpose"],
                  [
                      ["<b>Main Menu Bar</b>", "<code>File</code>, <code>Edit</code>, <code>Create</code>, <code>Play</code>, <code>Build</code>, <code>View</code>, <code>Help</code>", "Project/scene management, undo/redo, object creation, Play Mode, C# <code>.csproj</code> generation, panel toggles, About dialog."],
                      ["<b>Top Toolbar</b>", "<code>New</code>, <code>Save</code>, <code>Undo</code>, <code>Redo</code> | <code>Select</code>/<code>Move</code>/<code>Rotate</code>/<code>Scale</code> | <code>Global</code>/<code>Local</code> | <code>Snap</code>, <code>SnapCfg</code> | <code>Focus</code>, <code>Reset</code> | <code>Scene</code>/<code>Game</code> | <code>Persp</code>/<code>Ortho</code> | <code>PLAY (F5)</code> | <code>Export</code>", "Fast one-click access to transform tools, snapping increments, camera framing, live gameplay testing, and standalone exporting."],
-                     ["<b>Left Sidebar (Hierarchy)</b>", "<code>+ Cube</code>, <code>+ Sphere</code>, <code>+ Light</code>, search box, visibility toggles, multi-select (<code>Ctrl+Click</code>), right-click menu, Saved Scenes list", "Browse, search, organize, duplicate, delete, focus camera, and save objects as <code>.hprefab</code> prefabs."],
-                     ["<b>Central 3D Viewport</b>", "Offscreen OpenGL 3.3 FBO, ray-based object picking, antique brass selection boxes, 3D Move/Rotate/Scale gizmos", "Navigate via RMB orbit / MMB pan / wheel zoom, click to select, drag gizmos, and drop assets directly into the workspace."],
-                     ["<b>Right Sidebar (Inspector)</b>", "Name, Tag, Visible, Transform, Mesh, PBR Material, Light, Physics, Audio Source, C# Scripts", "Edit every property of the selected object with pre-edit undo transactions and dirty-state tracking."],
-                     ["<b>Bottom Drawer (6 Tabs)</b>", "<code>Assets</code>, <code>Console</code>, <code>Profiler</code>, <code>C# Scripting</code>, <code>Build &amp; Export</code>, <code>Graphics &amp; Lighting</code>", "Import/reimport assets, inspect logs/warnings, profile FPS/physics broadphase, manage C# DLLs, export games, and tune graphics presets."],
+                     ["<b>Left Sidebar (Hierarchy)</b>", "<code>+ Cube</code>, <code>+ Sphere</code>, <code>+ Light</code>, <code>+ Empty</code>, search box (<code>Ctrl+F</code>), recursive tree nodes, drag-and-drop parenting, <code>Scene Root</code> bar, inline <code>F2</code> rename, <code>Shift+Click</code> range select, Saved Scenes list", "Organize parent–child scene hierarchies with cycle prevention, search breadcrumbs, multi-select, and prefab creation."],
+                     ["<b>Central 3D Viewport</b>", "Offscreen OpenGL 3.3 FBO, ray-based object picking, antique brass selection boxes, 3D Move/Rotate/Scale gizmos, Asset Browser drop target", "Navigate via RMB orbit / MMB pan / wheel zoom, click to select, drag gizmos, and drop models, textures, or prefabs directly into the scene."],
+                     ["<b>Right Sidebar (Inspector)</b>", "Parent readout/Unparent, multi-object mixed-value Transform &amp; Material delta editing, Reset/Remove buttons, Light, Physics, Audio Source, C# Scripts", "Edit single or multiple selected objects with pre-edit undo transactions and dirty-state tracking."],
+                     ["<b>Bottom Drawer (7 Tabs)</b>", "<code>Assets</code>, <code>Console</code>, <code>Profiler</code>, <code>C# Scripting</code>, <code>Build &amp; Export</code>, <code>Graphics &amp; Lighting</code>, <code>Materials</code>", "Browse/preview assets, view logs, monitor async GPU timings &amp; run 5 benchmarks, manage C# DLLs, export games, adjust 5 quality presets, and edit reusable <code>.hmat</code> PBR materials with a live OpenGL FBO preview."],
                      ["<b>Status Bar</b>", "Version, scene name + <code>*</code> dirty flag, undo count, selected count, FPS, status message", "At-a-glance health and unsaved-changes awareness."],
                  ],
                  [0.20, 0.42, 0.38]),
@@ -35,7 +35,7 @@ PART = {
                 ("ul", [
                     "<b>Dirty-state tracking:</b> Every serialized edit (Transform, Name, Tag, Visibility, Mesh, Material, Light, Physics, Audio, Scripts) appends <code>*</code> next to the scene name in the status bar.",
                     "<b>Unsaved Changes Modal:</b> Switching scenes, clicking <i>New</i>, loading the demo scene, creating a new project, or pressing <code>ESC</code> when dirty opens a <b>Save &amp; Continue / Don't Save / Cancel</b> dialog.",
-                    "<b>Load Error Popup:</b> If a project or scene fails to load, Horizon Studio displays an actionable <b>Load Error</b> modal (<i>Open Recovery Demo Scene</i> or <i>Dismiss</i>) instead of silently overwriting your screen with a demo scene.",
+                    "<b>Load Error Popup &amp; Transactional Project Open (v0.37.1):</b> If a project configuration (<code>.hproj</code>) or its startup scene fails to load (missing or corrupted), <code>ProjectManager::openProjectTransactional()</code> rolls back completely, returns <code>false</code>, preserves the exact error message in the Welcome Screen and Load Error modal, refuses to overwrite the asset registry, never falls back to the demo scene, and leaves any previously open project intact.",
                 ]),
             ],
         },
@@ -58,14 +58,14 @@ PART = {
                  "MyFirstGame\\\n"
                  "├── MyFirstGame.hproj         # Project manifest (HORIZON_PROJECT 1)\n"
                  "├── asset_registry.hreg       # Stable GUID asset registry (auto-managed)\n"
-                 "├── assets\\                   # Models (.obj), textures (.bmp/.tga/.ppm), audio (.wav)\n"
+                 "├── assets\\                   # Models (.obj/.gltf/.glb), textures (.png/.jpg/.bmp/.tga/.ppm), audio (.wav)\n"
                  "├── scenes\\\n"
                  "│   └── main.hscene           # Startup scene (HORIZON_SCENE 2)\n"
                  "├── scripts\\                  # C# source files & compiled *.Scripts.dll\n"
                  "└── prefabs\\                  # Reusable .hprefab templates",
                  "Project layout created by ProjectManager::createProject()"),
                 ("h2", "8.3 Saving and Reopening Projects"),
-                ("p", "Press <b>Ctrl+S</b> (or <b>File → Save Scene</b>) to save changes to your active <code>.hscene</code>. To reopen a project directly into playable standalone mode, pass <code>--game</code> on the command line (or double-click <code>.hproj</code> if you enabled the optional installer association). When a project opens in Horizon Studio, <code>AssetManager</code> automatically scans <code>assets/</code> and restores registered textures and models."),
+                ("p", "Press <b>Ctrl+S</b> (or <b>File → Save Scene</b>) to save changes to your active <code>.hscene</code>. <code>ProjectManager::save()</code> and <code>SceneSerializer::save()</code> write atomically via flushed temporary files and OS rename. Reopen projects directly into Horizon Studio via the <b>Welcome Screen</b> (Recent Projects + native Windows <code>.hproj</code> picker) or <code>--project &lt;path.hproj&gt;</code>, or directly into playable standalone mode via <code>--game &lt;path.hproj&gt;</code>. Switching projects cleanly resets stale asset caches, undo history, selections, Material Editor state, and benchmark state."),
             ],
         },
         {
@@ -158,7 +158,7 @@ PART = {
                     "<b>Multi-Object Support:</b> Dragging a gizmo transforms all currently selected entities together and commits exactly <b>one</b> <code>EditorHistory</code> undo entry upon mouse release. Pressing <b><code>Escape</code></b> mid-drag restores every object's original transform without recording an undo entry.",
                     "<b>Keyboard Safety:</b> Shortcuts (<code>Ctrl+S</code>, <code>Ctrl+Z</code>, <code>Ctrl+Y</code>, <code>Ctrl+D</code>, <code>Delete</code>, <code>F</code>, <code>Home</code>, <code>F5</code>, <code>Escape</code>) respect <code>ImGui::GetIO().WantCaptureKeyboard || WantTextInput</code> so typing inside Inspector or search boxes never triggers accidental viewport commands.",
                 ]),
-                ("callout", "NOTE", "<code>EditorHistory</code> retains up to 48 full-world snapshots per session. All viewport math, ray picking, gizmo hit-testing, snapping, cancel transactions, and priority rules are verified headlessly in <code>ViewportInteractionTest</code> (14th CTest suite)."),
+                ("callout", "NOTE", "<code>EditorHistory</code> retains up to 48 full-world snapshots per session. Since v0.37.0, reusable <code>.hmat</code> edits attach a <code>MaterialUndoPatch</code> sidecar so Undo and Redo restore <b>World</b>, <b>AssetManager cache</b>, live FBO preview, and the <b>.hmat file on disk</b> together. Viewport math, ray picking, gizmo hit-testing, snapping, cancel transactions, and priority rules are verified headlessly in <code>ViewportInteractionTest</code>."),
             ],
         },
     ],

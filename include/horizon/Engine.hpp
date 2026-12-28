@@ -24,6 +24,7 @@ namespace horizon
         bool standaloneGameMode = false;
         std::string projectPath;
         std::string scenePath;
+        std::string benchmarkOutputDir; // v0.37+: headless/automated real-GPU 5-scenario runner
     };
 
     enum class EngineInitStage
@@ -86,6 +87,7 @@ namespace horizon
 
         EngineInitStage initStage = EngineInitStage::Uninitialized;
         bool standaloneMode = false;
+        std::string benchmarkOutputDir;
         bool running = false;
         bool vsyncSetting = true;
         bool exitRequested = false;

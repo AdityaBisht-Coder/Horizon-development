@@ -2,6 +2,153 @@
 
 All notable changes to Horizon Engine are documented in this file.
 
+## [0.37.1] — Critical Reliability Hotfix, Website & Handbook Modernization
+
+### Critical Transactional Project-Opening Fix
+- Added **`ProjectManager::openProjectTransactional()`** (`include/horizon/Project/Project.hpp`, `src/Project/Project.cpp`) and **`AssetManager::swap()`** (`include/horizon/Assets/AssetManager.hpp`, `src/Assets/AssetManager.cpp`).
+- Fixed **`Editor::openProjectByPath()`** (`src/Editor/Editor.cpp`) which previously continued after a startup-scene load failure, cleared `welcomeStatusMessage`, added the broken project to recent projects, hid the Welcome Screen, and returned `true`.
+- Project config, assets, and startup scene are now staged into isolated instances first; on ANY failure (invalid `.hproj`, missing startup scene, corrupted startup scene), `openProjectByPath()` returns **`false`**, preserves the exact error message in `welcomeStatusMessage`, `sceneStatusMessage`, and the Load Error popup, does **not** fall back to the demo scene, does **not** overwrite the asset registry on disk, and leaves the previously open project/world/assets/history/selection **100% intact**.
+
+### Complete Website & Official Handbook Modernization
+- Updated **`website/package.json`**, **`website/index.html`** (description & `og:title`), **`website/src/data/site.ts`**, `docs.ts`, `roadmap.ts`, `features.ts`, and all pages to **`0.37.1`**, keeping historical archive entries (`v0.30.0`–`v0.37.0`) intact.
+- Completely refreshed **all 8 parts** of the Official Handbook (`documentation/content/part1_intro.py`–`part8_reference.py`) against the actual `v0.37.1` source tree, including Welcome Screen, Asset Browser (`stb_image.h` + `cgltf.h`), `.hmat` Material Editor & live FBO preview, async `GL_TIME_ELAPSED` GPU Profiler, 5 Benchmark scenarios, 5 Performance Presets, atomic saves, synced material undo/redo, and v0.37.1 transactional startup-scene failure handling.
+
+### Testing
+- Added **`ProjectOpenHotfixTest`** (19th CTest suite) covering valid open, missing startup scene, corrupted startup scene, invalid `.hproj`, fresh failed open (no demo fallback), failed switch rollback preserving Project A, clean Project A → Project B switch, and `v0.37.0` project compatibility.
+
+## [0.37.0] — Stability, Reliability & Release Quality
+
+### Data Integrity & Project Reliability
+- **Atomic Project & Layout Writes:** Converted `ProjectManager::save()` and `EditorLayoutConfig::saveToFile()` to write temporary `.tmp` files, flush/validate I/O, and swap atomically via `MoveFileExW` / `std::rename` so crashes or disk errors never corrupt existing `.hproj` or `editor_layout.ini` files.
+- **Hardened Project Validation:** `ProjectManager::createProject()` now rejects empty names, invalid Windows filename characters (`/\:*?"<>|`), `.`/`..`, trailing dots/spaces, and refuses silently overwriting an existing `.hproj`. `ProjectManager::load()` validates all token extractions, rejects missing `END_PROJECT` markers and path-escaping `STARTUP_SCENE`/`SCRIPT_ASSEMBLY` paths, and clamps `WINDOW` dimensions (`320–7680 × 240–4320`).
+- **Clean Project Switching:** `Editor::openProjectByPath()` now cancels active benchmarks/interactions and clears stale `AssetManager` caches, `Renderer` texture cache, `EditorHistory`, selection, rename buffers, active Material Editor state, export report, and scene list before loading a new project — preventing cross-project leakage without falling back to the demo scene on load errors.
+
+### Material Undo/Redo Consistency
+- Added lightweight **`MaterialUndoPatch`** sidecar payloads to `EditorHistory::Entry`, synchronizing **`World`**, **`AssetManager` cache**, live FBO preview, **and `.hmat` files on disk** across mixed non-material and material undo/redo sequences (1 drag = 1 undo transaction via `updateLastMaterialPatchAfter()`).
+
+### Asset Registry Hardening
+- Updated `AssetRegistry::load()` to reject empty GUIDs/paths, duplicate GUIDs, and duplicate relative paths instead of silently overwriting existing entries.
+
+### Profiler & Automated Benchmarking QA
+- Fixed initial **`Min 0.00 ms`** reading by skipping frame 0 in `Engine::run()` and rejecting sub-microsecond noise (`< 1e-6 s`) in `Profiler::recordFrame()`.
+- Added **`--run-benchmarks <outDir>`** CLI runner executing all 5 real-GPU scenarios (`Empty`, `Locomotive55Mesh`, `LargeObjectCount`, `TextureHeavy`, `MaterialHeavy`) on actual hardware (`Intel(R) Arc(TM) 130T GPU`), restoring the original world afterward, and exporting verified CSV + JSON under `out/benchmarks/v0.37.0/`.
+
+### Testing & Release Verification
+- Added **`StabilityV37Test`** (18th CTest suite) covering atomic project/layout saves, spaces in paths, invalid name/traversal/overwrite rejection, malformed `.hproj` rejection, duplicate GUID/path registry rejection, profiler noise filtering, interleaved `MaterialUndoPatch` undo/redo sync, and legacy `HORIZON_SCENE 1` compatibility.
+- Release & Debug MSVC `/W4`: **0 errors, 0 warnings**; **`18/18` CTest passed** in both Release (`45.41s`) and Debug (`47.32s`).
+
+## [0.36.0] — Advanced Profiler & Performance Monitoring
+
+### Async OpenGL 3.3 Core GPU Timing
+- Added **`GpuTimerRing`** (`include/horizon/Renderer/GpuTimer.hpp`, `src/Renderer/GpuTimer.cpp`) using non-blocking 4-slot `GL_TIME_ELAPSED` query rings polled strictly via `GL_QUERY_RESULT_AVAILABLE` (never stalls the GPU with `glFinish`, never nests queries, and never substitutes CPU time for GPU time).
+- Timed disjoint **Shadow Pass** and **Main Pass** inside `Renderer`, displaying honest `N/A` / `pending...` states when unavailable or unsupported.
+- Live verified on **Intel(R) Arc(TM) 130T GPU (8GB)**: `GPU: 0.13–0.19 ms (Shad 0.04 ms | Main 0.09–0.15 ms)` at `115–120 FPS` (120 Hz VSync).
+
+### Upgraded Profiler & Memory Reporting
+- Expanded **`Profiler`** (`include/horizon/Core/Profiler.hpp`, `src/Core/Profiler.cpp`) with pre-reserved zero-allocation history buffers (`60`, `180`, or `360` frames) for **FPS**, **CPU Frame (ms)**, **GPU Render (ms)**, and **Process Working Set (MB)**.
+- Added exact OS working set sampling via Win32 `GetProcessMemoryInfo` (`psapi`) alongside clearly labeled **Estimated GPU Texture / Mesh MB** (computed from `GpuTexture::getWidth()/getHeight()` RGBA8+mip estimate and vertex buffer bytes).
+- Upgraded the **Profiler** bottom-drawer tab with a 2×2 Antique Brass graph layout, CPU subsystem breakdown (`Render`, `UI`, `Physics`), GPU adapter string, configurable history buttons (`60 | 180 | 360`), and `Reset Stats`.
+
+### Evidence-Driven Renderer Optimizations
+- Added per-frame GL state caching across `GL_TEXTURE0..4` (`lastBoundTex[5]`) and `lastBoundVao` in `Renderer.cpp`, skipping redundant binds and reporting exact `redundantTexBindsSkipped` / `redundantVaoBindsSkipped` counts (e.g. `8 tex` skipped on a 4-draw showcase scene).
+
+### Repeatable Benchmark Mode & CSV/JSON Export
+- Added **`BenchmarkSession`** (`include/horizon/Core/Benchmark.hpp`, `src/Core/Benchmark.cpp`) with 5 reproducible scenarios (`Empty`, `Locomotive55Mesh`, `LargeObjectCount`, `TextureHeavy`, `MaterialHeavy`), warm-up vs measurement frame separation, startup spike tracking, VSync-limited detection, safe scene save/restore, and **CSV / JSON export** (`out/benchmarks/`).
+
+### Five Performance Presets & Persistence
+- Expanded `QualityPreset` (`include/horizon/Renderer/GraphicsSettings.hpp`) to **`Very Low`**, **`Low`**, **`Medium`**, **`High`**, and **`Custom`** with clamped `renderScale` (`0.5×–1.0×`) applied to the offscreen viewport FBO (leaving ImGui crisp at native resolution).
+- Persisted `preferredQualityPreset`, custom overrides, and `profilerHistoryLength` in `EditorPreferences` (`HORIZON_PREFS 1`).
+
+### Testing
+- Added **`ProfilerAdvancedTest`** (17th CTest suite) covering fixed history rings (`60/180/360`), Win32 exact working set, GPU timer unsupported/pending fallback integrity, benchmark warm-up separation/startup spike/VSync detection/CSV & JSON export, all 5 presets, and preferences persistence.
+
+## [0.35.0] — Professional Material Editor
+
+### Reusable `.hmat` Material Asset System
+- Added versioned project-local **`HORIZON_MATERIAL 1`** asset format (`include/horizon/Scene/MaterialAsset.hpp`, `src/Scene/MaterialAsset.cpp`) with atomic save/load, stable GUID (`ID`), `NAME`, PBR surface parameters (`BASE_COLOR`, `METALLIC`, `ROUGHNESS`, `AO`, `ALPHA`, `TRANSPARENT`, `UNLIT`, `USE_PBR`), emission (`EMISSION_ENABLED`, `EMISSION`), 4 portable project-relative texture slots (`ALBEDO_MAP`, `NORMAL_MAP`, `METALLIC_MAP`, `ROUGHNESS_MAP`), `UV_SCALE`/`UV_OFFSET`, `FILTER`/`WRAP`, range/finite sanitization, version & `END_MATERIAL` validation, and forward-compatible unknown-field skipping.
+- Added `AssetType::Material` (`.hmat`) to `AssetRegistry` and full CRUD + caching (`loadMaterialAsset`, `saveMaterialAsset`, `createMaterialAsset`, `duplicateMaterialAsset`, `listMaterialPaths`, `applyMaterialToWorld`) in `AssetManager`.
+- Extended `Material` with `emissionEnabled`, `materialAssetPath`, `materialId`, `uvScaleX/Y`, `uvOffsetX/Y`, and added `uUVScale`/`uUVOffset` shader support plus `Shader::setVec2()`.
+
+### Dedicated Material Editor & Real OpenGL 3.3 FBO Preview
+- Added **`Renderer::renderMaterialPreview()`** rendering into an isolated `256×256` OpenGL 3.3 Core `Framebuffer` using the real `pbrShader`, texture cache, hemisphere environment lighting, and key/fill lights across **Sphere**, **Cube**, and **Plane** meshes (zero fake static images).
+- Added **`Materials` bottom-drawer tab** with `.hmat` list (`New`, `Dup`, `Ren`, `Del` confirm modal, `Convert Selected -> .hmat`), interactive drag-to-orbit preview with shared reference counter & `Apply to Selected`, Surface/Emission/Texture Slot editor with live thumbnails and missing-file warnings, `Save .hmat`, and `Reset`.
+- Integrated Inspector (`Material Asset` status/missing warning, `Edit in Material Editor`, `Convert to .hmat...`, `Detach (Make Local)`) and Asset Browser (`[MAT]` badge, `Materials` filter, double-click/open/apply).
+- Integrated `EditorHistory` transaction undo/redo (1 undo entry per slider drag; live world propagation via `applyMaterialToWorld()`; disk write deferred until release).
+- Extended `EditorLayoutConfig::sanitize()` bottom tab clamp from `0..5` to `0..6`.
+
+### Scene Serialization & Relocation Portability
+- Updated `SceneSerializer` (`HORIZON_SCENE 2`) to emit `MAT_REF`, `EMISSION_ENABLED`, and `UV_TRANSFORM` while preserving inline `PBR`/`TEXTURES` fallback values and logging an honest warning if a `.hmat` file is missing during load.
+
+### Testing
+- Added **`MaterialAssetTest`** (16th CTest suite) covering creation, serialization/deserialization, version rejection, invalid/truncated rejection, forward-compatibility, missing texture handling, duplication with fresh GUID, shared live propagation, sibling GLB sub-mesh isolation, undo/redo, full project relocation portability, and missing `.hmat` inline fallback.
+
+## [0.34.2] — Embedded GLB Texture Pipeline Fix
+
+### Embedded GLB / glTF Texture Importing & Material Assignment
+- Added **`TextureLoader::loadFromMemory()`** supporting embedded PNG, JPEG, BMP, TGA, and PPM images with MIME-type parsing, magic-byte sniffing when MIME types are omitted, `kMaxTextureDim = 8192` / `kMaxDecodedBytes = 128 MB` limits, and explicit error messages on unsupported MIME types (e.g. `image/webp`) or corrupt buffers.
+- Upgraded **`GltfLoader`** to extract & decode all embedded GLB `bufferView` images and `data:` base64 URIs once by glTF image index, resolve external relative texture URIs, extract **`normalTexture`** and **`metallicRoughnessTexture`** alongside **`baseColorTexture`** / **`baseColorFactor`**, honor `TEXCOORD_0` / `TEXCOORD_1`, and emit deterministic `#node:<idx>` sub-mesh keys.
+- Upgraded **`AssetManager::loadGltfScene()`** and **`loadModel()`** to:
+  - Write extracted embedded PNG/JPEG images portably to `assets/imported/<stem>_img<idx>.<ext>` (registered in `AssetRegistry`) when a project root is set, or under `embedded:<model>#img:<idx>` standalone.
+  - Split glTF `metallicRoughnessTexture` channels (`G` → roughness, `B` → metallic) to match Horizon's PBR shader samplers.
+  - Cache and resolve `#node:<idx>` sub-meshes so reloading a 55-mesh GLB scene parses the file once without duplicating geometry.
+- Updated **`SceneSerializer`** to preserve `#node:<idx>` sub-mesh suffixes across save and reload.
+- Updated **`Editor::spawnAssetIntoScene()`** to assign `albedoMap`, `normalMap`, `metallicMap`, and `roughnessMap` across every imported child mesh (preserving `baseColorFactor`, `alpha`, `metallic`, `roughness`) and log honest warnings if any texture fails to decode.
+- Added one-shot missing-texture warnings in **`Renderer::resolveTextureId()`** so missing textures are never silently replaced with white.
+
+### Testing
+- Expanded **`AssetPipelineTest`** with two independent embedded-texture GLBs (GLB #1 embedded PNG with omitted MIME sniffing, GLB #2 multi-material embedded PNG + JPEG with `#node:0`/`#node:1` save → close → reopen verification) plus GLB #3 unsupported `image/webp` MIME warning verification.
+
+## [0.34.1] — Performance Fix & Horizon Studio Welcome Screen
+
+### Performance Fixes
+- Eliminated per-frame filesystem polling in `Editor::renderAssetsTab()` and `Editor::renderAssetBrowserPreview()` by adding **`rebuildAssetBrowserCache()`** (`cachedFolders`, `cachedItems`, `cachedMissingCount`, `cachedDupGroupCount`, `cachedSelectedModified`, `cachedSelectedMissingDeps`). On a 2,000-file `assets/` stress test, idle CPU dropped **61.3%** (`1.938s` → `0.750s` over 3s, **2.58× faster**).
+- Replaced per-frame `"uPointLights[" + std::to_string(i) + "]..."` heap allocations in `Renderer.cpp` with static precomputed uniform name arrays.
+- Skipped 3D shadow + PBR FBO passes while the Welcome Screen is visible for instant, quiet startup.
+
+### Horizon Studio Welcome Screen
+- Added **`EditorPreferences`** (`include/horizon/Editor/EditorPreferences.hpp`, `src/Editor/EditorPreferences.cpp`, `HORIZON_PREFS 1`) stored in `%LOCALAPPDATA%\HorizonEngine\preferences.ini` with atomic save/load, corruption recovery, dynamic default project storage directory (`%USERPROFILE%\Documents\Horizon Projects`), `showWelcomeOnStartup`, and deduplicated recent projects history (capped at 10) with missing-project detection.
+- Added full **Horizon Studio Welcome Screen** (`Get Started`, `Recent Projects`, `Project Storage` with `Open Folder` & `Change Location...`, `What's New`, verified `Documentation` links, `Show Welcome Screen on Startup` checkbox, and `Horizon Interactive` footer).
+- Added **`File → Welcome Screen`** and **`File → Open Project...`** (native Windows `GetOpenFileNameW` `.hproj` picker with inline path fallback).
+- Extended **`EditorRefinementTest`** to verify `EditorPreferences` persistence, spaces in paths, deduplication, cap enforcement, removal, and corrupt-file fallback.
+
+## [0.34.0] — Complete Asset Pipeline
+
+### New Formats & Lightweight MIT Dependencies
+- Added **PNG & JPEG** texture decoding via vendored single-header **`external/stb/stb_image.h`** (MIT OR Unlicense, Sean Barrett) with pre-decode `stbi_info_from_memory` bounds checks against `kMaxTextureDim = 8192` and `kMaxDecodedBytes = 128 MB`, preserving existing hardened BMP, TGA, and PPM decoders.
+- Added **glTF 2.0 & GLB** model importing via vendored single-header **`external/cgltf/cgltf.h`** (MIT License, Johannes Kuhlmann) and **`GltfLoader`** (`include/horizon/Assets/GltfLoader.hpp`, `src/Assets/GltfLoader.cpp`), preserving vertex positions, normals, UVs, PBR metallic-roughness material factors, external `.bin`/texture dependency lists, quaternion-to-Euler node rotation, and two-pass parent-child hierarchy resolution.
+
+### Upgraded Asset Registry v2 & Portability
+- Upgraded `AssetRegistry` to **`HORIZON_ASSET_REGISTRY 2`** (fully backwards compatible with v1) adding per-asset `importSettings`, `dependencies`, `moveOrRenameAsset()` preserving **exact stable GUIDs**, `removeByGuid()`, `findDuplicatesByHash()`, and `validateDependencies()`.
+- Added `AssetManager::loadModel()`, `loadGltfScene()`, `renameOrMoveAsset()`, and `deleteAsset()` keeping mesh/texture caches and `keyByGuid` synchronized across rename/move operations.
+- Updated `SceneSerializer` and `Editor::handleDroppedFiles` to load `.gltf`/`.glb` and `.png`/`.jpg`/`.jpeg` via project-relative paths.
+- Updated `ProjectConfig::engineVersion` default to `kVersionString`.
+
+### Dedicated Asset Browser, Interactive Previews & Viewport Drag-and-Drop
+- Replaced the basic Assets drawer with a 3-pane **Asset Browser**: left folder tree (with `+ Create Folder`), center **Grid / List view** (persisted in `editor_layout.ini` via `assetGridView`/`assetSortMode`) with search, type filter, sorting, right-click context menus, duplicate/missing badges, and drag-and-drop sources (`HORIZON_ASSET_PATH`).
+- Added real **OpenGL texture thumbnails** on Grid cards and Preview pane via `Renderer::getPreviewTextureId()` reusing the generation-aware `textureCache`.
+- Added an **interactive 3D wireframe orbit preview** for `.obj`/`.gltf`/`.glb` models in the Preview pane (drag to orbit, scroll to zoom, Reset View, vertex/triangle/dependency counts), plus audio preview playback, rename modal (GUID-preserving), delete confirmation modal, and direct **Scene Viewport drag-and-drop** spawning (preserving multi-mesh glTF hierarchies) with full undo/redo and dirty-state tracking.
+
+### Testing
+- Expanded **`AssetPipelineTest`** to verify PNG & JPEG decoding/rejection, glTF 2.0 & GLB loading, missing `.bin` detection, child-before-parent glTF hierarchy resolution, duplicate content-hash detection, rename/move GUID stability, Registry v2 save/load + v1 backward compatibility, and a **full project relocation portability test** (copying an entire project to a new directory, deleting the original, and reopening with 0 missing assets).
+
+## [0.33.0] — Editor Refinement
+
+### Resizable Workspace & Versioned Layout Persistence
+- Added interactive vertical and horizontal **resizable splitters** separating Hierarchy, Scene Viewport, Inspector, and Bottom Drawer with antique-brass hover/active highlights and minimum panel/viewport guarantees (`Editor::renderSplitterVertical`, `renderSplitterHorizontal`).
+- Extracted versioned **`EditorLayoutConfig`** (`include/horizon/Editor/EditorLayout.hpp`, `src/Editor/EditorLayout.cpp`, `HORIZON_LAYOUT 1`) with full backwards compatibility for unversioned `v0.32.0` `editor_layout.ini`, safe clamping/NaN/corruption recovery, `clampToWindow()`, and `View -> Reset Workspace Layout`.
+
+### Improved Tree Hierarchy & Scene Graph Safety
+- Added `World::isDescendantOf`, `World::canReparent`, `World::reparentObject`, `World::getRootObjects`, and `World::getChildren` preventing self-parenting, dead-parent references, and circular hierarchy cycles.
+- Upgraded Hierarchy to **recursive expandable/collapsible tree nodes** (`ImGui::TreeNodeEx`) with indentation, **drag-and-drop parenting** onto entities or the **Scene Root** drop bar, inline **`F2` rename**, **`Shift+Click` range selection**, `Create Empty Child`, `Unparent to Root`, and parent breadcrumbs while searching.
+
+### Inspector & Keyboard Shortcuts
+- Upgraded Inspector with **Parent readout + Unparent button**, true **multi-object mixed-value indicators** and delta editing for Transform (`Position`, `Rotation`, `Scale`) and PBR Material (`Color`, `Unlit`, `Metallic`, `Roughness`) committing one undo transaction per drag, plus explicit **Reset / Remove** controls across Mesh, Material, Light, Physics, and Audio Source.
+- Added guarded keyboard shortcuts (respecting `WantCaptureKeyboard`/`WantTextInput` and legacy `Tab` free-fly capture): `Q/W/E/R` (Select/Move/Rotate/Scale), `F2` (Rename), `Ctrl+F` (Search Hierarchy), and `Ctrl+1/2/3` (Toggle Hierarchy/Inspector/Bottom Drawer).
+
+### Testing
+- Added **`EditorRefinementTest`** (15th automated CTest suite) covering parent-child operations, cycle prevention, undo/redo reparent & rename, versioned/legacy/corrupt layout configs, minimum viewport clamping, and scene serialization hierarchy round-trip.
+- Updated `ProjectAndSystemsTest` to verify `kVersionString` dynamically.
+
 ## [0.32.0] — Complete Viewport Interaction System
 
 ### Viewport Camera Controls

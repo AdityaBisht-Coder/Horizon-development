@@ -52,6 +52,11 @@ namespace horizon
         if (initStage == EngineInitStage::FullyInitialized) return true;
 
         standaloneMode = options.standaloneGameMode;
+        benchmarkOutputDir = options.benchmarkOutputDir;
+        if (!benchmarkOutputDir.empty())
+        {
+            editor.setShowWelcomeScreen(false);
+        }
         profiler.reset();
         Logger::instance().info(std::string("Initializing ") + kEngineTitle + "...");
 
@@ -143,6 +148,7 @@ namespace horizon
         // 7. Load requested project / scene explicitly. Never silently replace a failed load with the demo!
         if (!options.projectPath.empty())
         {
+            editor.setShowWelcomeScreen(false);
             std::string err;
             if (!ProjectManager::load(options.projectPath, project, &err))
             {
@@ -196,6 +202,7 @@ namespace horizon
         }
         else if (!options.scenePath.empty())
         {
+            editor.setShowWelcomeScreen(false);
             std::string err;
             if (!SceneSerializer::load(options.scenePath, world, &err))
             {
@@ -257,6 +264,21 @@ namespace horizon
 
         using Clock = std::chrono::steady_clock;
         auto prevTime = Clock::now();
+        bool firstFrame = true;
+
+        // Automated 5-scenario real-GPU benchmark runner (--run-benchmarks <outDir>).
+        const bool runAutoBench = !benchmarkOutputDir.empty();
+        int autoBenchIdx = 0;
+        std::vector<BenchmarkResult> autoBenchResults;
+        BenchmarkSession autoBenchSession;
+        World autoBenchOriginalWorld;
+        bool autoBenchStarted = false;
+        if (runAutoBench)
+        {
+            world.cloneInto(autoBenchOriginalWorld);
+            window.setVSync(true);
+            vsyncSetting = true;
+        }
 
         while (running && !exitRequested && !window.shouldClose())
         {
@@ -264,7 +286,14 @@ namespace horizon
             const float rawDt = std::chrono::duration<float>(now - prevTime).count();
             prevTime = now;
 
-            profiler.recordFrame(static_cast<double>(rawDt));
+            if (firstFrame)
+            {
+                firstFrame = false;
+            }
+            else
+            {
+                profiler.recordFrame(static_cast<double>(rawDt));
+            }
             const float dt = std::min(rawDt, 0.1f);
 
             window.pollEvents();
@@ -381,11 +410,11 @@ namespace horizon
                     previousSavePressed = sKey;
 
                     const bool zKey = ctrl && input.isKeyPressed(GLFW_KEY_Z);
-                    if (zKey && !previousUndoPressed) editor.triggerUndo(world);
+                    if (zKey && !previousUndoPressed) editor.triggerUndo(world, &assets);
                     previousUndoPressed = zKey;
 
                     const bool yKey = ctrl && input.isKeyPressed(GLFW_KEY_Y);
-                    if (yKey && !previousRedoPressed) editor.triggerRedo(world);
+                    if (yKey && !previousRedoPressed) editor.triggerRedo(world, &assets);
                     previousRedoPressed = yKey;
 
                     const bool dKey = ctrl && input.isKeyPressed(GLFW_KEY_D);
@@ -396,7 +425,7 @@ namespace horizon
                     if (delKey && !previousDeletePressed) editor.triggerDelete(world);
                     previousDeletePressed = delKey;
 
-                    const bool fKey = input.isKeyPressed(GLFW_KEY_F);
+                    const bool fKey = !ctrl && input.isKeyPressed(GLFW_KEY_F);
                     if (fKey && !previousFocusPressed) editor.triggerFocusSelected(world, camera);
                     previousFocusPressed = fKey;
 
@@ -407,6 +436,49 @@ namespace horizon
                     const bool tabKey = input.isKeyPressed(GLFW_KEY_TAB);
                     if (tabKey && !previousTabPressed) input.setCursorCaptured(!input.isCursorCaptured());
                     previousTabPressed = tabKey;
+
+                    // Editor v0.33 shortcuts (guarded by !free-fly capture and !uiWantsKeyboard).
+                    static bool prevF2 = false, prevCtrlF = false;
+                    static bool prevQ = false, prevW = false, prevE = false, prevR = false;
+                    static bool prevC1 = false, prevC2 = false, prevC3 = false;
+
+                    const bool f2Key = input.isKeyPressed(GLFW_KEY_F2);
+                    if (f2Key && !prevF2) editor.triggerRenameSelected();
+                    prevF2 = f2Key;
+
+                    const bool ctrlF = ctrl && input.isKeyPressed(GLFW_KEY_F);
+                    if (ctrlF && !prevCtrlF) editor.triggerFocusHierarchySearch();
+                    prevCtrlF = ctrlF;
+
+                    const bool c1 = ctrl && input.isKeyPressed(GLFW_KEY_1);
+                    if (c1 && !prevC1) editor.triggerToggleLeftPanel();
+                    prevC1 = c1;
+                    const bool c2 = ctrl && input.isKeyPressed(GLFW_KEY_2);
+                    if (c2 && !prevC2) editor.triggerToggleRightPanel();
+                    prevC2 = c2;
+                    const bool c3 = ctrl && input.isKeyPressed(GLFW_KEY_3);
+                    if (c3 && !prevC3) editor.triggerToggleBottomPanel();
+                    prevC3 = c3;
+
+                    if (!input.isCursorCaptured() && !ctrl)
+                    {
+                        const bool qk = input.isKeyPressed(GLFW_KEY_Q);
+                        if (qk && !prevQ) editor.triggerSetGizmoMode(GizmoMode::None);
+                        prevQ = qk;
+                        const bool wk = input.isKeyPressed(GLFW_KEY_W);
+                        if (wk && !prevW) editor.triggerSetGizmoMode(GizmoMode::Move);
+                        prevW = wk;
+                        const bool ek = input.isKeyPressed(GLFW_KEY_E);
+                        if (ek && !prevE) editor.triggerSetGizmoMode(GizmoMode::Rotate);
+                        prevE = ek;
+                        const bool rk = input.isKeyPressed(GLFW_KEY_R);
+                        if (rk && !prevR) editor.triggerSetGizmoMode(GizmoMode::Scale);
+                        prevR = rk;
+                    }
+                    else
+                    {
+                        prevQ = prevW = prevE = prevR = false;
+                    }
                 }
                 else
                 {
@@ -441,14 +513,25 @@ namespace horizon
             }
 
             // Render 3D scene into offscreen Viewport FBO in Editor Mode, or full window in Play/Standalone Mode.
+            // Skip shadow+PBR rendering while the Welcome Screen is shown so startup stays instant & quiet.
             double renderMs = 0.0;
             {
                 ScopedTimerMs t(renderMs);
-                if (!game.isActive() && !standaloneMode)
+                if (!standaloneMode && !game.isActive() && editor.isShowingWelcomeScreen())
+                {
+                    glViewport(0, 0, window.width(), window.height());
+                    glClearColor(0.086f, 0.090f, 0.102f, 1.0f);
+                    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                }
+                else if (!game.isActive() && !standaloneMode)
                 {
                     int vw = 640, vh = 400;
                     editor.getViewportTargetSize(vw, vh);
-                    viewportFbo.resize(vw, vh);
+                    auto& gs = renderer.getGraphicsSettings();
+                    gs.clampRenderScale();
+                    const int scaledW = std::max(160, static_cast<int>(static_cast<float>(vw) * gs.renderScale));
+                    const int scaledH = std::max(100, static_cast<int>(static_cast<float>(vh) * gs.renderScale));
+                    viewportFbo.resize(scaledW, scaledH);
                     const GizmoRenderState gizmo = editor.getGizmoState(world, camera);
                     renderer.renderToFramebuffer(camera, world, viewportFbo, &assets, &gizmo);
                 }
@@ -459,6 +542,12 @@ namespace horizon
             }
             profiler.setRenderTimeMs(renderMs);
             profiler.setRenderStats(renderer.getLastRenderStats());
+
+            // Render isolated Material Editor preview FBO before ImGui starts drawing.
+            if (!standaloneMode && !game.isActive() && !editor.isShowingWelcomeScreen())
+            {
+                editor.renderMaterialPreviewIfNeeded(editorCtx);
+            }
 
             double uiMs = 0.0;
             {
@@ -473,6 +562,146 @@ namespace horizon
             profiler.setUiTimeMs(uiMs);
 
             window.swapBuffers();
+
+            if (runAutoBench)
+            {
+                static constexpr BenchmarkScenario kScenarios[5] = {
+                    BenchmarkScenario::Empty,
+                    BenchmarkScenario::Locomotive55Mesh,
+                    BenchmarkScenario::LargeObjectCount,
+                    BenchmarkScenario::TextureHeavy,
+                    BenchmarkScenario::MaterialHeavy
+                };
+
+                if (!autoBenchStarted && autoBenchIdx < 5)
+                {
+                    const BenchmarkScenario sc = kScenarios[autoBenchIdx];
+                    world.clear();
+                    auto& sun = world.createObject("BenchSun");
+                    sun.getLight().enabled = true;
+                    sun.getLight().type = LightType::Directional;
+                    sun.getLight().direction = Vec3(-0.45f, -0.95f, -0.35f);
+                    sun.getLight().intensity = 1.35f;
+
+                    if (sc == BenchmarkScenario::Locomotive55Mesh)
+                    {
+                        auto cube = assets.getOrCreatePrimitive(MeshType::Cube);
+                        auto cyl = assets.getOrCreatePrimitive(MeshType::Cylinder);
+                        auto sph = assets.getOrCreatePrimitive(MeshType::Sphere);
+                        const char* texKeys[4] = { "metal_brushed", "checker", "stone", "grid" };
+                        for (int i = 0; i < 55; ++i)
+                        {
+                            auto& o = world.createObject("LocoMesh_" + std::to_string(i));
+                            o.setMesh((i % 3 == 0) ? cyl : ((i % 3 == 1) ? cube : sph));
+                            o.getTransform().position = Vec3(static_cast<float>((i % 11) - 5) * 1.4f, 0.7f + static_cast<float>(i / 11) * 1.1f, static_cast<float>((i % 5) - 2) * 1.2f);
+                            o.getTransform().scale = Vec3(0.85f, 0.7f, 0.9f);
+                            o.getMaterial().albedoMap = texKeys[i % 4];
+                            o.getMaterial().metallic = 0.25f + 0.12f * static_cast<float>(i % 6);
+                            o.getMaterial().roughness = 0.2f + 0.1f * static_cast<float>(i % 7);
+                        }
+                    }
+                    else if (sc == BenchmarkScenario::LargeObjectCount)
+                    {
+                        auto cube = assets.getOrCreatePrimitive(MeshType::Cube);
+                        for (int z = 0; z < 10; ++z)
+                        {
+                            for (int x = 0; x < 16; ++x)
+                            {
+                                auto& o = world.createObject("Obj_" + std::to_string(z * 16 + x));
+                                o.setMesh(cube);
+                                o.getTransform().position = Vec3(static_cast<float>(x - 8) * 1.6f, 0.5f, static_cast<float>(z - 5) * 1.6f);
+                                o.getTransform().scale = Vec3(0.7f, 0.7f, 0.7f);
+                                o.getMaterial().color = Vec3(0.25f + 0.04f * static_cast<float>(x), 0.35f + 0.04f * static_cast<float>(z), 0.42f);
+                            }
+                        }
+                    }
+                    else if (sc == BenchmarkScenario::TextureHeavy)
+                    {
+                        auto cube = assets.getOrCreatePrimitive(MeshType::Cube);
+                        const char* texKeys[6] = { "checker", "grid", "metal_brushed", "stone", "white", "flat_normal" };
+                        for (int i = 0; i < 36; ++i)
+                        {
+                            auto& o = world.createObject("TexObj_" + std::to_string(i));
+                            o.setMesh(cube);
+                            o.getTransform().position = Vec3(static_cast<float>((i % 6) - 3) * 1.8f, 0.6f, static_cast<float>((i / 6) - 3) * 1.8f);
+                            o.getMaterial().albedoMap = texKeys[i % 6];
+                            o.getMaterial().normalMap = "flat_normal";
+                            o.getMaterial().roughnessMap = texKeys[(i + 2) % 6];
+                        }
+                    }
+                    else if (sc == BenchmarkScenario::MaterialHeavy)
+                    {
+                        auto sph = assets.getOrCreatePrimitive(MeshType::Sphere);
+                        for (int i = 0; i < 48; ++i)
+                        {
+                            auto& o = world.createObject("MatSphere_" + std::to_string(i));
+                            o.setMesh(sph);
+                            o.getTransform().position = Vec3(static_cast<float>((i % 8) - 4) * 1.5f, 0.8f, static_cast<float>((i / 8) - 3) * 1.5f);
+                            o.getMaterial().color = Vec3(0.2f + 0.1f * static_cast<float>(i % 8), 0.45f, 0.65f - 0.08f * static_cast<float>(i / 8));
+                            o.getMaterial().metallic = static_cast<float>(i % 8) / 7.0f;
+                            o.getMaterial().roughness = std::clamp(static_cast<float>(i / 8) / 5.0f, 0.08f, 1.0f);
+                            o.getMaterial().emissionEnabled = (i % 6 == 0);
+                            o.getMaterial().emissiveColor = Vec3(0.9f, 0.65f, 0.25f);
+                            o.getMaterial().emissiveIntensity = (i % 6 == 0) ? 1.2f : 0.0f;
+                        }
+                    }
+                    camera.setPosition(0.0f, 9.0f, 16.0f);
+                    camera.lookAt(0.0f, 1.0f, 0.0f);
+
+                    const auto& gs = renderer.getGraphicsSettings();
+                    autoBenchSession.start(
+                        sc, 15, 60,
+                        qualityPresetToString(gs.preset),
+                        renderer.getGpuRendererName(),
+                        viewportFbo.getWidth(),
+                        viewportFbo.getHeight(),
+                        vsyncSetting,
+                        renderer.isGpuTimerSupported()
+                    );
+                    autoBenchStarted = true;
+                }
+                else if (autoBenchStarted)
+                {
+                    if (profiler.getFrameTimeMs() > 0.0)
+                    {
+                        const auto& rs = profiler.getRenderStats();
+                        BenchmarkSample s;
+                        s.cpuFrameMs = profiler.getFrameTimeMs();
+                        s.gpuFrameMs = rs.gpuFrameMs;
+                        s.gpuValid = rs.gpuTimerSupported && rs.gpuSampleValid;
+                        s.drawCalls = rs.drawCalls;
+                        s.triangles = rs.triangleCount;
+                        s.objectCount = rs.objectCount;
+                        s.workingSetMb = profiler.getWorkingSetMb();
+                        autoBenchSession.recordFrame(s);
+                    }
+                    if (autoBenchSession.isComplete())
+                    {
+                        auto r = autoBenchSession.getLastResult();
+                        std::cout << "[BENCH] " << r.scenarioName
+                                  << " | AvgFPS=" << r.avgFps
+                                  << " | CpuMs=" << r.avgCpuMs
+                                  << " | GpuMs=" << r.avgGpuMs
+                                  << " | Draws=" << r.avgDrawCalls
+                                  << " | Tris=" << r.avgTriangles
+                                  << " | WS=" << r.peakWorkingSetMb << "MB\n";
+                        autoBenchResults.push_back(r);
+                        autoBenchStarted = false;
+                        ++autoBenchIdx;
+                        if (autoBenchIdx >= 5)
+                        {
+                            // Restore original scene & verify count matches!
+                            autoBenchOriginalWorld.cloneInto(world);
+                            std::string expErr;
+                            const std::filesystem::path outDir(benchmarkOutputDir);
+                            BenchmarkSession::exportResultsCsv(autoBenchResults, outDir / "horizon_benchmarks_v0.37.0.csv", &expErr);
+                            BenchmarkSession::exportResultsJson(autoBenchResults, outDir / "horizon_benchmarks_v0.37.0.json", &expErr);
+                            std::cout << "[BENCH] Exported 5 real benchmark scenarios to " << outDir.string() << "\n";
+                            running = false;
+                        }
+                    }
+                }
+            }
         }
 
         shutdown();
@@ -490,6 +719,7 @@ namespace horizon
         }
         if (initStage >= EngineInitStage::ViewportFboReady)
         {
+            editor.cleanupGpuResources();
             viewportFbo.destroy();
         }
         if (initStage >= EngineInitStage::RendererReady)

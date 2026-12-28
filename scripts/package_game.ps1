@@ -1,11 +1,11 @@
 param(
     [string]$BuildDir = "build/release",
-    [string]$OutputDir = "dist/HorizonEngine-v0.32.0"
+    [string]$OutputDir = "dist/HorizonEngine-v0.34.2"
 )
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "Packaging Horizon Engine v0.32.0 -> $OutputDir"
+Write-Host "Packaging Horizon Engine v0.34.2 -> $OutputDir"
 
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 New-Item -ItemType Directory -Force -Path "$OutputDir/managed" | Out-Null

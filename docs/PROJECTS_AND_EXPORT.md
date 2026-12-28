@@ -1,4 +1,4 @@
-# Projects, Asset Registry, Runtime & Export (v0.31.0)
+# Projects, Asset Registry, Runtime & Export (v0.34.0)
 
 ## `.hproj` Project Format
 
@@ -22,13 +22,15 @@ END_PROJECT
 
 Create a project from **File → New Project...** using either `Empty 3D (PBR)` or `Sky Collector (C#)`.
 
-## Asset Registry & Project-Relative Paths (`v0.31.0`)
+## Asset Registry v2 & Project-Relative Paths (`v0.31.0` – `v0.34.0`)
 
-- **`asset_registry.hreg` (`HORIZON_ASSET_REGISTRY 1`):** Automatically generated/scanned when creating or opening a project. Tracks each asset's stable FNV-1a **GUID**, normalized forward-slash **relative path**, asset type, file size, last-write ticks, content hash, import generation, and missing status.
+- **`asset_registry.hreg` (`HORIZON_ASSET_REGISTRY 2`, v1 compatible):** Automatically generated/scanned when creating or opening a project. Tracks each asset's stable FNV-1a **GUID**, normalized forward-slash **relative path**, asset type, file size, last-write ticks, content hash, import generation, missing status, `importSettings`, and external `dependencies` (such as glTF `.bin` buffers and texture URIs).
+- **Stable GUIDs Across Rename/Move (`v0.34.0`):** `AssetManager::renameOrMoveAsset()` renames or relocates files inside the project while preserving the exact GUID and migrating in-memory mesh/texture caches.
+- **Duplicate Content Detection (`v0.34.0`):** `AssetRegistry::findDuplicatesByHash()` flags identical files across folders inside the Asset Browser.
 - **No Filename Stem Collisions:** `assets/terrain/stone.bmp` and `assets/buildings/stone.tga` receive distinct GUIDs and cache keys.
 - **Path Security (`PathResolver`):** Rejects directory traversal (`..`) and absolute paths outside the project root while safely migrating legacy absolute paths located inside the project to portable relative paths.
-- **Reimport & Missing Diagnostics:** Use **Assets → Reimport Changed** in the Editor (or `AssetManager::reimportAsset(guidOrPath)`) to update modified assets and bump GPU texture generations. Missing assets never crash or silently substitute unrelated files.
-- **Supported Formats:** `.obj`, `.bmp`, `.tga`, `.ppm`, `.wav`.
+- **Reimport & Missing Diagnostics:** Use **Assets → Reimport Changed** in the Editor (or `AssetManager::reimportAsset(guidOrPath)`) to update modified assets and bump GPU texture generations. Missing assets and missing glTF `.bin` dependencies never crash or silently substitute unrelated files.
+- **Supported Formats:** `.obj`, `.gltf`, `.glb`, `.bmp`, `.tga`, `.ppm`, `.png`, `.jpg`/`.jpeg`, `.wav`.
 
 ## Migrating from v0.30 Projects
 

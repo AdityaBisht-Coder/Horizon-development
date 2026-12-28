@@ -2,12 +2,15 @@
 
 #include "horizon/Assets/AssetManager.hpp"
 #include "horizon/Assets/AssetRegistry.hpp"
+#include "horizon/Assets/GltfLoader.hpp"
 #include "horizon/Assets/ObjLoader.hpp"
 #include "horizon/Core/Logger.hpp"
 #include "horizon/Core/Version.hpp"
 #include "horizon/Scene/Mesh.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -274,7 +277,8 @@ namespace horizon
                  << (material.unlit ? 1 : 0) << "\n";
 
             if (material.usePBR || material.metallic > 0.0f || material.emissiveIntensity > 0.0f ||
-                material.transparent || !material.albedoMap.empty() || !material.normalMap.empty() ||
+                material.emissionEnabled || material.transparent ||
+                !material.albedoMap.empty() || !material.normalMap.empty() ||
                 !material.metallicMap.empty() || !material.roughnessMap.empty())
             {
                 file << "PBR "
@@ -300,6 +304,34 @@ namespace horizon
                 }
             }
 
+            if (material.emissionEnabled)
+            {
+                file << "EMISSION_ENABLED 1\n";
+            }
+
+            if (std::fabs(material.uvScaleX - 1.0f) > 1e-5f || std::fabs(material.uvScaleY - 1.0f) > 1e-5f ||
+                std::fabs(material.uvOffsetX) > 1e-5f || std::fabs(material.uvOffsetY) > 1e-5f)
+            {
+                file << "UV_TRANSFORM "
+                     << material.uvScaleX << " " << material.uvScaleY << " "
+                     << material.uvOffsetX << " " << material.uvOffsetY << "\n";
+            }
+
+            if (!material.materialAssetPath.empty())
+            {
+                std::string savedMatPath = PathResolver::normalizeSlashes(material.materialAssetPath);
+                if (!projectRoot.empty())
+                {
+                    std::filesystem::path resolved;
+                    std::string migrated;
+                    if (PathResolver::resolveInProject(projectRoot, savedMatPath, resolved, &migrated, nullptr))
+                    {
+                        savedMatPath = migrated;
+                    }
+                }
+                file << "MAT_REF " << std::quoted(savedMatPath) << "\n";
+            }
+
             const auto mesh = object->getMesh();
             if (!mesh)
             {
@@ -308,6 +340,13 @@ namespace horizon
             else if (mesh->getType() == MeshType::CustomObj)
             {
                 std::string savedPath = mesh->getAssetPath();
+                std::string nodeSuffix;
+                const std::size_t hashPos = savedPath.find("#node:");
+                if (hashPos != std::string::npos)
+                {
+                    nodeSuffix = savedPath.substr(hashPos);
+                    savedPath = savedPath.substr(0, hashPos);
+                }
                 if (!projectRoot.empty() && !savedPath.empty())
                 {
                     std::filesystem::path resolved;
@@ -317,7 +356,7 @@ namespace horizon
                         savedPath = migrated;
                     }
                 }
-                file << "MESH obj " << std::quoted(savedPath) << "\n";
+                file << "MESH obj " << std::quoted(savedPath + nodeSuffix) << "\n";
             }
             else
             {
@@ -745,6 +784,34 @@ namespace horizon
                         return fail("Failed to read GameObject TEXTURES.");
                     }
                 }
+                else if (version == 2 && token == "EMISSION_ENABLED")
+                {
+                    int emFlag = 0;
+                    if (!(file >> emFlag) || (emFlag != 0 && emFlag != 1))
+                    {
+                        return fail("Failed to read GameObject EMISSION_ENABLED.");
+                    }
+                    material.emissionEnabled = (emFlag != 0);
+                }
+                else if (version == 2 && token == "UV_TRANSFORM")
+                {
+                    if (!(file >> material.uvScaleX >> material.uvScaleY
+                               >> material.uvOffsetX >> material.uvOffsetY) ||
+                        !allFinite({ material.uvScaleX, material.uvScaleY,
+                                     material.uvOffsetX, material.uvOffsetY }))
+                    {
+                        return fail("Failed to read GameObject UV_TRANSFORM.");
+                    }
+                }
+                else if (version == 2 && token == "MAT_REF")
+                {
+                    std::string matRefPath;
+                    if (!(file >> std::quoted(matRefPath)))
+                    {
+                        return fail("Failed to read GameObject MAT_REF.");
+                    }
+                    material.materialAssetPath = PathResolver::normalizeSlashes(matRefPath);
+                }
                 else if (version == 2 && token == "COLLIDER")
                 {
                     std::string shapeStr;
@@ -795,14 +862,23 @@ namespace horizon
                         }
                         else
                         {
-                            std::string loadPath = objPath;
-                            std::string storedAssetPath = objPath;
+                            std::string baseObjPath = objPath;
+                            std::string nodeSuffix;
+                            const std::size_t hashPos = objPath.find("#node:");
+                            if (hashPos != std::string::npos)
+                            {
+                                baseObjPath = objPath.substr(0, hashPos);
+                                nodeSuffix = objPath.substr(hashPos);
+                            }
+
+                            std::string loadPath = baseObjPath;
+                            std::string storedAssetPath = baseObjPath;
                             if (!projectRoot.empty())
                             {
                                 std::filesystem::path resolved;
                                 std::string migrated;
                                 std::string pathErr;
-                                if (PathResolver::resolveInProject(projectRoot, objPath, resolved, &migrated, &pathErr))
+                                if (PathResolver::resolveInProject(projectRoot, baseObjPath, resolved, &migrated, &pathErr))
                                 {
                                     loadPath = resolved.string();
                                     storedAssetPath = migrated;
@@ -812,11 +888,33 @@ namespace horizon
                             std::string objErr;
                             if (assets != nullptr)
                             {
-                                mesh = assets->loadObjMesh(storedAssetPath, &objErr);
+                                mesh = assets->loadModel(storedAssetPath + nodeSuffix, &objErr);
                             }
                             else
                             {
-                                mesh = ObjLoader::loadFromFile(loadPath, &objErr);
+                                std::string ext = std::filesystem::path(loadPath).extension().string();
+                                std::transform(ext.begin(), ext.end(), ext.begin(),
+                                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                                if (ext == ".gltf" || ext == ".glb")
+                                {
+                                    GltfImportData gData;
+                                    if (GltfLoader::loadScene(loadPath, gData, &objErr, storedAssetPath))
+                                    {
+                                        if (!nodeSuffix.empty())
+                                        {
+                                            const std::size_t idx = static_cast<std::size_t>(std::strtoull(nodeSuffix.c_str() + 6, nullptr, 10));
+                                            if (idx < gData.nodes.size()) mesh = gData.nodes[idx].mesh;
+                                        }
+                                        else
+                                        {
+                                            mesh = gData.combinedMesh;
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    mesh = ObjLoader::loadFromFile(loadPath, &objErr);
+                                }
                             }
 
                             if (!mesh)
@@ -825,13 +923,13 @@ namespace horizon
                                 if (assets != nullptr)
                                 {
                                     Logger::instance().error(
-                                        "Missing OBJ mesh '" + storedAssetPath + "': " + objErr
+                                        "Missing model mesh '" + storedAssetPath + "': " + objErr
                                     );
                                     mesh.reset();
                                 }
                                 else
                                 {
-                                    return fail("Failed to load OBJ mesh '" + objPath + "': " + objErr);
+                                    return fail("Failed to load model mesh '" + objPath + "': " + objErr);
                                 }
                             }
                             else
@@ -1029,6 +1127,49 @@ namespace horizon
                 object.getTransform().position = position;
                 object.getTransform().rotation = rotation;
                 object.getTransform().scale = scale;
+
+                // Resolve reusable .hmat reference if present; preserve inline fallback on error.
+                if (!material.materialAssetPath.empty())
+                {
+                    std::shared_ptr<MaterialAsset> resolvedMat;
+                    std::string matErr;
+                    if (assets != nullptr)
+                    {
+                        resolvedMat = assets->getMaterialAsset(material.materialAssetPath);
+                        if (!resolvedMat)
+                        {
+                            resolvedMat = assets->loadMaterialAsset(material.materialAssetPath, &matErr);
+                        }
+                    }
+                    else
+                    {
+                        std::filesystem::path matAbs(material.materialAssetPath);
+                        std::string migrated = material.materialAssetPath;
+                        if (!projectRoot.empty())
+                        {
+                            PathResolver::resolveInProject(projectRoot, material.materialAssetPath, matAbs, &migrated, &matErr);
+                        }
+                        auto tmpMat = std::make_shared<MaterialAsset>();
+                        if (tmpMat->loadFromFile(matAbs, projectRoot, &matErr))
+                        {
+                            tmpMat->relativePath = migrated;
+                            resolvedMat = tmpMat;
+                        }
+                    }
+
+                    if (resolvedMat)
+                    {
+                        resolvedMat->applyTo(material, material.materialAssetPath);
+                    }
+                    else
+                    {
+                        Logger::instance().warn(
+                            "Missing or invalid material asset '" + material.materialAssetPath +
+                            "' on object '" + objectName + "' (using inline fallback): " + matErr
+                        );
+                    }
+                }
+
                 object.getMaterial() = material;
                 object.getLight() = light;
                 object.getPhysics() = physics;

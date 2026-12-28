@@ -229,6 +229,102 @@ namespace horizon
         return &copy;
     }
 
+    bool World::isDescendantOf(std::uint64_t candidateId, std::uint64_t ancestorId) const
+    {
+        if (candidateId == 0 || ancestorId == 0 || candidateId == ancestorId)
+        {
+            return false;
+        }
+        const GameObject* cur = findObjectById(candidateId);
+        constexpr int kMaxDepth = 64;
+        int depth = 0;
+        while (cur && cur->getParentId() != 0 && depth < kMaxDepth)
+        {
+            if (cur->getParentId() == ancestorId)
+            {
+                return true;
+            }
+            cur = findObjectById(cur->getParentId());
+            ++depth;
+        }
+        return false;
+    }
+
+    bool World::canReparent(std::uint64_t childId, std::uint64_t newParentId) const
+    {
+        const GameObject* child = findObjectById(childId);
+        if (!child)
+        {
+            return false;
+        }
+        if (newParentId == 0)
+        {
+            return true; // Unparenting to scene root is always valid
+        }
+        if (childId == newParentId)
+        {
+            return false; // Cannot parent to self
+        }
+        if (!isEntityAlive(newParentId))
+        {
+            return false; // Parent must exist and be alive
+        }
+        if (isDescendantOf(newParentId, childId))
+        {
+            return false; // Would create a circular hierarchy cycle
+        }
+        return true;
+    }
+
+    bool World::reparentObject(std::uint64_t childId, std::uint64_t newParentId)
+    {
+        if (!canReparent(childId, newParentId))
+        {
+            return false;
+        }
+        GameObject* child = findObjectById(childId);
+        if (!child)
+        {
+            return false;
+        }
+        if (child->getParentId() == newParentId)
+        {
+            return true;
+        }
+        child->setParentId(newParentId);
+        ++revision;
+        return true;
+    }
+
+    std::vector<const GameObject*> World::getRootObjects() const
+    {
+        std::vector<const GameObject*> roots;
+        for (const auto& obj : objects)
+        {
+            if (!obj) continue;
+            const std::uint64_t pid = obj->getParentId();
+            if (pid == 0 || !isEntityAlive(pid))
+            {
+                roots.push_back(obj.get());
+            }
+        }
+        return roots;
+    }
+
+    std::vector<const GameObject*> World::getChildren(std::uint64_t parentId) const
+    {
+        std::vector<const GameObject*> children;
+        if (parentId == 0) return children;
+        for (const auto& obj : objects)
+        {
+            if (obj && obj->getParentId() == parentId)
+            {
+                children.push_back(obj.get());
+            }
+        }
+        return children;
+    }
+
     Mat4 World::getWorldModelMatrix(const GameObject& object) const
     {
         Mat4 result = object.getTransform().toMatrix();

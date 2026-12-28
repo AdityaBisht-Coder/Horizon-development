@@ -1,13 +1,31 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
 namespace horizon
 {
     enum class QualityPreset
     {
-        Low,
-        Medium,
-        High
+        VeryLow = 0,
+        Low = 1,
+        Medium = 2,
+        High = 3,
+        Custom = 4
     };
+
+    inline const char* qualityPresetToString(QualityPreset p) noexcept
+    {
+        switch (p)
+        {
+        case QualityPreset::VeryLow: return "Very Low";
+        case QualityPreset::Low: return "Low";
+        case QualityPreset::Medium: return "Medium";
+        case QualityPreset::High: return "High";
+        case QualityPreset::Custom: return "Custom";
+        }
+        return "Medium";
+    }
 
     struct GraphicsSettings
     {
@@ -26,6 +44,7 @@ namespace horizon
 
         int shadowMapSize = 1024;
         int maxPointLights = 4;
+        float renderScale = 1.0f; // Clamped [0.5, 1.0]; applied to offscreen viewport FBO.
         float exposure = 1.0f;
         float bloomStrength = 0.25f;
 
@@ -37,12 +56,18 @@ namespace horizon
         float nearPlane = 0.1f;
         float farPlane = 180.0f;
 
+        void clampRenderScale() noexcept
+        {
+            if (!std::isfinite(renderScale)) renderScale = 1.0f;
+            renderScale = std::clamp(renderScale, 0.5f, 1.0f);
+        }
+
         void applyPreset(QualityPreset newPreset) noexcept
         {
             preset = newPreset;
             switch (newPreset)
             {
-            case QualityPreset::Low:
+            case QualityPreset::VeryLow:
                 enableLighting = false;
                 enablePBR = false;
                 enableShadows = false;
@@ -51,6 +76,21 @@ namespace horizon
                 enableBackfaceCulling = true;
                 shadowMapSize = 0;
                 maxPointLights = 0;
+                renderScale = 0.65f;
+                showGrid = true;
+                showAxes = true;
+                break;
+
+            case QualityPreset::Low:
+                enableLighting = true;
+                enablePBR = false;
+                enableShadows = false;
+                enableSkybox = false;
+                enableBloom = false;
+                enableBackfaceCulling = true;
+                shadowMapSize = 0;
+                maxPointLights = 2;
+                renderScale = 0.85f;
                 showGrid = true;
                 showAxes = true;
                 break;
@@ -64,6 +104,7 @@ namespace horizon
                 enableBackfaceCulling = true;
                 shadowMapSize = 1024;
                 maxPointLights = 4;
+                renderScale = 1.0f;
                 showGrid = true;
                 showAxes = true;
                 break;
@@ -77,8 +118,13 @@ namespace horizon
                 enableBackfaceCulling = true;
                 shadowMapSize = 2048;
                 maxPointLights = 8;
+                renderScale = 1.0f;
                 showGrid = true;
                 showAxes = true;
+                break;
+
+            case QualityPreset::Custom:
+                clampRenderScale();
                 break;
             }
         }
