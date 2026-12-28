@@ -1,8 +1,8 @@
 export const SITE = {
   name: 'Horizon Engine',
   editorName: 'Horizon Studio',
-  version: '0.32.0',
-  versionTag: 'v0.32.0',
+  version: '0.37.0',
+  versionTag: 'v0.37.0',
   license: 'MIT',
   platform: 'Windows 10/11 (x64)',
   graphicsApi: 'OpenGL 3.3 Core',
@@ -10,21 +10,21 @@ export const SITE = {
   scriptingLang: 'C# (.NET 8+ CoreCLR, C-ABI v2)',
   sceneFormat: 'HORIZON_SCENE 2 (v1 compatible)',
   projectFormat: 'HORIZON_PROJECT 1',
-  registryFormat: 'HORIZON_ASSET_REGISTRY 1',
+  registryFormat: 'HORIZON_ASSET_REGISTRY 2 (v1 compatible)',
   repoUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development',
   releasesUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/releases',
   dotnetUrl: 'https://dotnet.microsoft.com/en-us/download/dotnet/8.0',
   innoUrl: 'https://www.innosetup.com',
-  installerFile: './downloads/HorizonEngine-0.32.0-Setup.exe',
-  installerName: 'HorizonEngine-0.32.0-Setup.exe',
-  installerSize: '2.50 MB (2,617,572 bytes)',
-  installerSha256: '825915473A597E89ED71915CCE17011125855BDD49DAFD1C082F65F8CD2C3A16',
-  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.32.0.pdf',
-  handbookName: 'HorizonEngine-Official-Documentation-v0.32.0.pdf',
-  handbookSize: '0.32 MB (57 pages)',
-  handbookSha256: 'E2EDAAC137492D2484A7F5E8F8B2BF9368BA34AA471645CF22BC614C01D47C10',
+  installerFile: './downloads/HorizonEngine-0.37.0-Setup.exe',
+  installerName: 'HorizonEngine-0.37.0-Setup.exe',
+  installerSize: '2.64 MB (2,772,799 bytes)',
+  installerSha256: '9FCF46CCE81F9297384660C24FCD1E747D006EDEF22403E7F1414C00F531E56F',
+  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.37.0.pdf',
+  handbookName: 'HorizonEngine-Official-Documentation-v0.37.0.pdf',
+  handbookSize: '0.32 MB (58 pages)',
+  handbookSha256: '1F880031841BB04055CA6980F6F810A855702A5D58FE0809C936E0AF4DDEC32C',
   logo: './assets/horizon-logo.png',
-  testSummary: '14/14 CTest suites passing in Release & Debug (MSVC /W4)',
+  testSummary: '18/18 CTest suites passing in Release & Debug (MSVC /W4, 0 warnings)',
 } as const;
 
 export type PageRoute =
@@ -67,6 +67,102 @@ export interface ArchiveRelease {
 }
 
 export const PREVIOUS_RELEASES: ArchiveRelease[] = [
+  {
+    version: '0.36.0',
+    tag: 'v0.36.0',
+    title: 'Advanced Profiler & Performance Monitoring',
+    notes:
+      'Async OpenGL 3.3 Core GL_TIME_ELAPSED query ring (GpuTimerRing), 2×2 real-time Profiler graphs (FPS, CPU ms, GPU ms, Win32 Working Set MB), GL state/texture binding cache, 5 reproducible Benchmark scenarios with CSV/JSON export, 5 persisted performance presets (Very Low–Custom with render scale), and ProfilerAdvancedTest (17/17 suites).',
+    installer: {
+      name: 'HorizonEngine-0.36.0-Setup.exe',
+      href: './downloads/HorizonEngine-0.36.0-Setup.exe',
+      size: '2.64 MB (2,763,689 bytes)',
+      sha256: '9FD5A7AECC7603D401EED01547CB18173CA1E73E34CECA4E773C909F0F131831',
+    },
+    handbook: {
+      name: 'HorizonEngine-Official-Documentation-v0.36.0.pdf',
+      href: './downloads/HorizonEngine-Official-Documentation-v0.36.0.pdf',
+      size: '0.32 MB (58 pages)',
+      sha256: '292C1C1B11F0C09AC97FBD1A8AE51A681688F2F2C0697A503E032252D62E7387',
+    },
+  },
+  {
+    version: '0.35.0',
+    tag: 'v0.35.0',
+    title: 'Professional Material Editor',
+    notes:
+      'Reusable .hmat material asset format (HORIZON_MATERIAL 1), dedicated Materials tab with live isolated OpenGL 3.3 Core FBO preview (Sphere/Cube/Plane), live texture thumbnails with missing-file warnings, shared live propagation, GLB sub-mesh isolation, MAT_REF scene serialization with inline fallback, undo/redo transactions, and MaterialAssetTest (16/16 suites).',
+  },
+  {
+    version: '0.34.2',
+    tag: 'v0.34.2',
+    title: 'Embedded GLB Texture Pipeline Fix',
+    notes:
+      'Embedded GLB bufferView and base64 data: URI texture decoding (PNG/JPEG/BMP/TGA/PPM), MIME & magic-byte sniffing, split metallicRoughnessTexture channels, #node:<idx> sub-mesh caching, portable assets/imported/ extraction, and one-shot missing-texture warnings.',
+    installer: {
+      name: 'HorizonEngine-0.34.2-Setup.exe',
+      href: './downloads/HorizonEngine-0.34.2-Setup.exe',
+      size: '2.60 MB (2,727,386 bytes)',
+      sha256: 'C3EF03AC9D6EDED9A9E83BBD4DBC8057C220EE4004E93FCE63B38DC11984F471',
+    },
+  },
+  {
+    version: '0.34.0',
+    tag: 'v0.34.0',
+    title: 'Complete Asset Pipeline',
+    notes:
+      'PNG/JPEG via stb_image.h, glTF 2.0 & GLB via cgltf.h, 3-pane Asset Browser with OpenGL thumbnails and interactive 3D wireframe preview, Asset Registry v2, viewport drag-and-drop, and AssetPipelineTest (15/15 suites).',
+    installer: {
+      name: 'HorizonEngine-0.34.0-Setup.exe',
+      href: './downloads/HorizonEngine-0.34.0-Setup.exe',
+      size: '2.58 MB (2,703,607 bytes)',
+      sha256: '5543FD1F3909EEEE78FF44A221652792734D5B8F0BF19C2C9D30F795C4BF3E6E',
+    },
+    handbook: {
+      name: 'HorizonEngine-Official-Documentation-v0.34.0.pdf',
+      href: './downloads/HorizonEngine-Official-Documentation-v0.34.0.pdf',
+      size: '0.32 MB (58 pages)',
+      sha256: '122A5A6F1D8107CA4B15BAE9516BE0A293522F5B294265C0191A3B7FAE43D93D',
+    },
+  },
+  {
+    version: '0.33.0',
+    tag: 'v0.33.0',
+    title: 'Editor Refinement',
+    notes:
+      'Resizable 5 px splitters with versioned editor_layout.ini (HORIZON_LAYOUT 1), recursive tree Hierarchy with drag-and-drop parenting & cycle prevention, inline F2 rename, Shift+Click range select, multi-object mixed-value Inspector, guarded Q/W/E/R/F2/Ctrl+F/Ctrl+1/2/3 shortcuts, and EditorRefinementTest (15/15 suites).',
+    installer: {
+      name: 'HorizonEngine-0.33.0-Setup.exe',
+      href: './downloads/HorizonEngine-0.33.0-Setup.exe',
+      size: '2.50 MB (2,625,198 bytes)',
+      sha256: '13E6B2DCBE33CE7B5FDA11959E1BEFB1FA9DA55A6657E22BDB3308A2134D2772',
+    },
+    handbook: {
+      name: 'HorizonEngine-Official-Documentation-v0.33.0.pdf',
+      href: './downloads/HorizonEngine-Official-Documentation-v0.33.0.pdf',
+      size: '0.32 MB (57 pages)',
+      sha256: 'C7EC1EA066EF99475E71B935B305856FB72CD6C39A3B1B283D7612C2D1AF055D',
+    },
+  },
+  {
+    version: '0.32.0',
+    tag: 'v0.32.0',
+    title: 'Complete Viewport Interaction System',
+    notes:
+      'Pivot-based viewport camera (RMB orbit, MMB pan, wheel zoom, F focus, Home reset), exact Möller–Trumbore ray-based object picking with Ctrl+Click multi-select, interactive Move/Rotate (48-segment rings)/Scale gizmos, Local/Global toggle, SnapCfg, Escape cancel, and ViewportInteractionTest (14/14 suites).',
+    installer: {
+      name: 'HorizonEngine-0.32.0-Setup.exe',
+      href: './downloads/HorizonEngine-0.32.0-Setup.exe',
+      size: '2.50 MB (2,617,572 bytes)',
+      sha256: '825915473A597E89ED71915CCE17011125855BDD49DAFD1C082F65F8CD2C3A16',
+    },
+    handbook: {
+      name: 'HorizonEngine-Official-Documentation-v0.32.0.pdf',
+      href: './downloads/HorizonEngine-Official-Documentation-v0.32.0.pdf',
+      size: '0.32 MB (57 pages)',
+      sha256: 'E2EDAAC137492D2484A7F5E8F8B2BF9368BA34AA471645CF22BC614C01D47C10',
+    },
+  },
   {
     version: '0.31.0',
     tag: 'v0.31.0',
@@ -112,11 +208,11 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Which asset formats are currently supported?',
-    a: 'Verified supported formats in v0.32.0 are .obj 3D models, .bmp (24/32-bit uncompressed), .tga (uncompressed and RLE), .ppm (P6 binary) textures, and uncompressed PCM .wav audio. PNG, JPEG, FBX, glTF, MP3, and OGG decoders are not implemented (PNG/JPG and glTF 2.0 are planned for v0.33.0).',
+    a: 'Verified supported formats in v0.37.0 are .obj, .gltf, and .glb 3D models; .png, .jpg/.jpeg, .bmp, .tga, and .ppm textures; .hmat PBR material assets; and uncompressed PCM .wav audio. FBX, skeletal glTF animations, MP3, and OGG decoders are not yet implemented.',
   },
   {
-    q: 'Are v0.30 and v0.31 projects compatible with v0.32.0?',
-    a: 'Yes. HORIZON_PROJECT 1, HORIZON_SCENE 1/2, and HORIZON_ASSET_REGISTRY 1 files remain compatible. Opening an older project automatically scans assets/, creates asset_registry.hreg, and migrates in-project absolute paths to portable relative paths.',
+    q: 'Are v0.31–v0.36 projects compatible with v0.37.0?',
+    a: 'Yes. HORIZON_PROJECT 1, HORIZON_SCENE 1/2, and HORIZON_ASSET_REGISTRY 1/2 files remain compatible. Opening an older project automatically scans assets/, updates asset_registry.hreg, and migrates in-project absolute paths to portable relative paths.',
   },
   {
     q: 'Does the installer delete my projects when upgrading or uninstalling?',

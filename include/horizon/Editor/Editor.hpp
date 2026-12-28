@@ -3,9 +3,12 @@
 #include "horizon/Assets/AssetManager.hpp"
 #include "horizon/Audio/AudioEngine.hpp"
 #include "horizon/Camera.hpp"
+#include "horizon/Core/Benchmark.hpp"
 #include "horizon/Core/Math.hpp"
 #include "horizon/Core/Profiler.hpp"
 #include "horizon/Editor/EditorHistory.hpp"
+#include "horizon/Editor/EditorLayout.hpp"
+#include "horizon/Editor/EditorPreferences.hpp"
 #include "horizon/Editor/ViewportInteraction.hpp"
 #include "horizon/Game/PlayableGame.hpp"
 #include "horizon/Physics/PhysicsWorld.hpp"
@@ -22,7 +25,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace horizon
@@ -57,6 +62,17 @@ namespace horizon
 
         void loadWorkspaceLayout();
         void saveWorkspaceLayout() const;
+        void loadPreferences();
+        void savePreferences() const;
+
+        bool isShowingWelcomeScreen() const noexcept { return showWelcomeScreen; }
+        void setShowWelcomeScreen(bool show) noexcept { showWelcomeScreen = show; welcomeOverrideSet = true; }
+        void invalidateAssetBrowserCache() noexcept { assetBrowserCacheDirty = true; }
+        bool openProjectByPath(const std::filesystem::path& hprojPath, EditorContext& ctx);
+
+        // v0.35+: Isolated OpenGL FBO material preview rendered cleanly outside ImGui frame.
+        void renderMaterialPreviewIfNeeded(EditorContext& ctx);
+        void cleanupGpuResources();
 
         void render(EditorContext& ctx);
         void resetHistory();
@@ -64,12 +80,19 @@ namespace horizon
         void handleDroppedFiles(const std::vector<std::string>& paths, EditorContext& ctx);
 
         void triggerSave(EditorContext& ctx);
-        void triggerUndo(World& world);
-        void triggerRedo(World& world);
+        void triggerUndo(World& world, AssetManager* assets = nullptr);
+        void triggerRedo(World& world, AssetManager* assets = nullptr);
         void triggerDuplicate(World& world);
         void triggerDelete(World& world);
         void triggerFocusSelected(const World& world, Camera& camera);
         void triggerResetCamera(Camera& camera);
+        void triggerSetGizmoMode(GizmoMode mode);
+        void triggerRenameSelected();
+        void triggerFocusHierarchySearch();
+        void triggerToggleLeftPanel();
+        void triggerToggleRightPanel();
+        void triggerToggleBottomPanel();
+        void resetWorkspaceLayout();
         bool cancelActiveInteraction(World& world);
         bool hasActiveInteraction() const noexcept { return interactionMode != ViewportInteractionMode::Idle; }
         ViewportInteractionMode getInteractionMode() const noexcept { return interactionMode; }
@@ -100,7 +123,10 @@ namespace horizon
 
         void renderMenuBar(EditorContext& ctx);
         void renderToolbar(EditorContext& ctx);
-        void renderHierarchySidebar(EditorContext& ctx, float y, float h);
+        void renderHierarchySidebar(EditorContext& ctx, float x, float y, float w, float h);
+        void renderHierarchyNode(EditorContext& ctx, const GameObject& obj, const std::vector<std::uint64_t>& visibleOrder, bool filtered);
+        void renderSplitterVertical(const char* id, float x, float y, float h, float& widthVar, float minW, float maxW, bool invertDelta);
+        void renderSplitterHorizontal(const char* id, float x, float y, float w, float& heightVar, float minH, float maxH);
         void renderViewportPanel(EditorContext& ctx, float x, float y, float w, float h);
         void handleViewportGizmoDrag(EditorContext& ctx, float imgMinX, float imgMinY, float imgW, float imgH);
         void renderInspectorSidebar(EditorContext& ctx, float x, float y, float w, float h);
@@ -108,8 +134,23 @@ namespace horizon
         void renderStatusBar(EditorContext& ctx, float h);
 
         void renderAssetsTab(EditorContext& ctx);
+        void renderMaterialsTab(EditorContext& ctx);
+        void renderMaterialPopups(EditorContext& ctx);
+        void openMaterialInEditor(const std::string& relPath);
+        void convertObjectMaterialToHmat(EditorContext& ctx, GameObject& obj, const std::string& matName);
+        void rebuildAssetBrowserCache(EditorContext& ctx);
+        void renderAssetBrowserPreview(EditorContext& ctx, const AssetRecord* rec);
+        void spawnAssetIntoScene(EditorContext& ctx, const std::string& relOrAbsPath);
+        void renderAssetPopups(EditorContext& ctx);
+        void renderWelcomeScreen(EditorContext& ctx);
+        void renderChangeStoragePopup();
+        void renderOpenProjectPopup(EditorContext& ctx);
         void renderConsoleTab();
         void renderProfilerTab(EditorContext& ctx);
+        void startBenchmark(BenchmarkScenario scenario, EditorContext& ctx);
+        void tickBenchmarkIfActive(EditorContext& ctx);
+        void applySavedGraphicsPrefs(EditorContext& ctx);
+        void persistGraphicsPrefs(const GraphicsSettings& gs);
         void renderScriptingTab(EditorContext& ctx);
         void renderBuildTab(EditorContext& ctx);
         void renderGraphicsTab(EditorContext& ctx);
@@ -123,6 +164,7 @@ namespace horizon
         bool isSelected(std::uint64_t id) const;
         void selectSingle(std::uint64_t id);
         void toggleSelection(std::uint64_t id);
+        void selectRange(std::uint64_t anchorId, std::uint64_t targetId, const std::vector<std::uint64_t>& orderedIds);
         void clearSelection();
 
         void pushUndoSnapshot(const World& world, const std::string& label = {});
@@ -151,7 +193,8 @@ namespace horizon
         std::string currentScenePath;
         std::string sceneStatusMessage;
 
-        // Workspace layout state (persisted to editor_layout.ini).
+        // Workspace layout state (persisted to editor_layout.ini, versioned HORIZON_LAYOUT 1).
+        EditorLayoutConfig layout;
         float leftWidth = 270.0f;
         float rightWidth = 320.0f;
         float bottomHeight = 210.0f;
@@ -161,6 +204,78 @@ namespace horizon
         bool showBottomPanel = true;
         bool gameViewMode = false;
         bool layoutLoaded = false;
+
+        // Hierarchy UI refinement state (v0.33+).
+        std::uint64_t selectionAnchorId = 0;
+        std::uint64_t renamingObjectId = 0;
+        char renameBuffer[128] = "";
+        bool focusRenameInput = false;
+        bool focusHierarchySearch = false;
+        std::uint64_t pendingReparentChildId = 0;
+        std::uint64_t pendingReparentParentId = 0;
+        bool hasPendingReparent = false;
+
+        // Dedicated Asset Browser & Preview state (v0.34+).
+        std::string assetBrowserCurrentFolder = "assets";
+        std::string assetBrowserSelectedPath;
+        bool assetBrowserGridView = true;
+        int assetBrowserSortMode = 0;
+        int assetBrowserTypeFilter = 0;
+        char assetBrowserSearch[64] = "";
+        char assetNewFolderName[64] = "NewFolder";
+        char assetRenameBuffer[128] = "";
+        std::string assetPendingActionPath;
+        bool showAssetRenamePopup = false;
+        bool showAssetDeleteConfirm = false;
+        bool showAssetImportPanel = false;
+        std::string assetBrowserMessage;
+        float modelPreviewYaw = 0.65f;
+        float modelPreviewPitch = 0.35f;
+        float modelPreviewZoom = 1.0f;
+
+        // Cached Asset Browser index (v0.34.1 — eliminates per-frame recursive disk scans & sorting!).
+        struct CachedAssetItem
+        {
+            AssetRecord record;
+            std::string filename;
+            std::string shortName;
+            bool isDuplicate = false;
+        };
+        bool assetBrowserCacheDirty = true;
+        std::filesystem::path cachedProjectRoot;
+        std::size_t cachedRegistryCount = 0;
+        std::string cachedFilterFolder;
+        int cachedFilterType = -1;
+        int cachedSortMode = -1;
+        std::string cachedSearchStr;
+        std::string cachedSelectedPath;
+        std::set<std::string> cachedFolders;
+        std::vector<CachedAssetItem> cachedItems;
+        std::size_t cachedMissingCount = 0;
+        std::size_t cachedDupGroupCount = 0;
+        bool cachedSelectedModified = false;
+        std::vector<std::string> cachedSelectedMissingDeps;
+
+        // Welcome Screen & User Preferences (v0.34.1).
+        EditorPreferences preferences;
+        bool prefsLoaded = false;
+        bool graphicsPrefsApplied = false;
+
+        // Advanced Profiler & Benchmark Mode state (v0.36+).
+        BenchmarkSession benchmark;
+        World benchmarkSavedWorld;
+        bool hasBenchmarkSavedWorld = false;
+        int benchmarkScenarioIdx = 0;
+        int benchmarkWarmupFrames = 15;
+        int benchmarkMeasureFrames = 120;
+        std::string benchmarkStatusMessage;
+        bool showWelcomeScreen = true;
+        bool welcomeOverrideSet = false;
+        bool showChangeStoragePopup = false;
+        bool showOpenProjectPopup = false;
+        char storagePathBuffer[260] = "";
+        char openProjectPathBuffer[260] = "";
+        std::string welcomeStatusMessage;
 
         // Interactive 3D Viewport & Gizmo state machine (v0.32+).
         struct GizmoObjectStartState
@@ -193,6 +308,27 @@ namespace horizon
         int viewportWidth = 640;
         int viewportHeight = 400;
         bool viewportHovered = false;
+
+        // Dedicated Material Editor state (v0.35+).
+        Framebuffer materialPreviewFbo;
+        std::string activeMaterialPath;
+        int currentBottomTab = 0;
+        int materialPreviewShape = 0; // 0=Sphere, 1=Cube, 2=Plane
+        float materialPreviewYaw = 28.0f;
+        float materialPreviewPitch = 18.0f;
+        bool materialPreviewNeedsRender = true;
+        bool materialEditDragging = false;
+        MaterialAsset materialEditDraft;
+        MaterialAsset materialDragBefore;
+        std::string materialEditorStatus;
+        char materialNewNameBuffer[64] = "NewMaterial";
+        char materialRenameBuffer[64] = "";
+        bool showMaterialNewPopup = false;
+        bool showMaterialRenamePopup = false;
+        bool showMaterialDeleteConfirm = false;
+        bool showMaterialConvertPopup = false;
+        std::string materialConvertSourceName = "ConvertedMaterial";
+        char materialConvertNameBuffer[64] = "ConvertedMaterial";
 
         // Active Inspector edit transaction tracking (prevents pre/post snapshot bugs).
         bool inspectorEditChanged = false;

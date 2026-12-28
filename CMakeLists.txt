@@ -4,7 +4,7 @@ if(POLICY CMP0169)
     cmake_policy(SET CMP0169 OLD)
 endif()
 
-project(HorizonEngine VERSION 0.32.0 LANGUAGES C CXX)
+project(HorizonEngine VERSION 0.37.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -63,14 +63,19 @@ target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
 set(HORIZON_CORE_SOURCES
     src/Core/Logger.cpp
     src/Core/Profiler.cpp
+    src/Core/Benchmark.cpp
     src/Camera/Camera.cpp
     src/Input/InputMap.cpp
     src/Assets/ObjLoader.cpp
+    src/Assets/GltfLoader.cpp
     src/Assets/AssetRegistry.cpp
     src/Assets/AssetManager.cpp
     src/Editor/EditorHistory.cpp
+    src/Editor/EditorLayout.cpp
+    src/Editor/EditorPreferences.cpp
     src/Renderer/Texture.cpp
     src/Scene/Transform.cpp
+    src/Scene/MaterialAsset.cpp
     src/Scene/GameObject.cpp
     src/Scene/World.cpp
     src/Scene/Mesh.cpp
@@ -100,16 +105,17 @@ add_executable(Horizon
     src/Platform/Window.cpp
     src/Input/Input.cpp
     src/Renderer/Framebuffer.cpp
+    src/Renderer/GpuTimer.cpp
     src/Renderer/Shader.cpp
     src/Renderer/Renderer.cpp
     external/glad/src/gl.c
     ${HORIZON_CORE_SOURCES}
 )
 
-target_include_directories(Horizon PRIVATE include external/glad/include)
+target_include_directories(Horizon PRIVATE include external/glad/include external/stb external/cgltf)
 target_link_libraries(Horizon PRIVATE glfw OpenGL::GL imgui)
 if(WIN32)
-    target_link_libraries(Horizon PRIVATE winmm)
+    target_link_libraries(Horizon PRIVATE winmm shell32 comdlg32 psapi)
 else()
     target_link_libraries(Horizon PRIVATE ${CMAKE_DL_LIBS})
 endif()
@@ -253,22 +259,38 @@ target_include_directories(CameraTest PRIVATE include)
 
 add_executable(ProfilerTest tests/ProfilerTest.cpp src/Core/Profiler.cpp)
 target_include_directories(ProfilerTest PRIVATE include)
+if(WIN32)
+    target_link_libraries(ProfilerTest PRIVATE psapi)
+endif()
+
+add_executable(ProfilerAdvancedTest
+    tests/ProfilerAdvancedTest.cpp
+    src/Core/Profiler.cpp
+    src/Core/Benchmark.cpp
+    src/Editor/EditorPreferences.cpp
+)
+target_include_directories(ProfilerAdvancedTest PRIVATE include)
+if(WIN32)
+    target_link_libraries(ProfilerAdvancedTest PRIVATE psapi)
+endif()
 
 add_executable(SceneSerializerTest
     tests/SceneSerializerTest.cpp
     src/Assets/ObjLoader.cpp
+    src/Assets/GltfLoader.cpp
     src/Assets/AssetRegistry.cpp
     src/Assets/AssetManager.cpp
     src/Renderer/Texture.cpp
     src/Core/Logger.cpp
     src/Scene/Transform.cpp
+    src/Scene/MaterialAsset.cpp
     src/Scene/GameObject.cpp
     src/Scene/World.cpp
     src/Scene/Mesh.cpp
     src/Scene/SceneSerializer.cpp
     external/glad/src/gl.c
 )
-target_include_directories(SceneSerializerTest PRIVATE include external/glad/include)
+target_include_directories(SceneSerializerTest PRIVATE include external/glad/include external/stb external/cgltf)
 target_link_libraries(SceneSerializerTest PRIVATE OpenGL::GL)
 
 add_executable(SceneStorageTest tests/SceneStorageTest.cpp src/Scene/SceneStorage.cpp)
@@ -280,14 +302,19 @@ target_include_directories(MathTest PRIVATE include)
 add_executable(AssetsTest
     tests/AssetsTest.cpp
     src/Scene/Mesh.cpp
+    src/Scene/Transform.cpp
+    src/Scene/MaterialAsset.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
     src/Assets/ObjLoader.cpp
+    src/Assets/GltfLoader.cpp
     src/Assets/AssetRegistry.cpp
     src/Renderer/Texture.cpp
     src/Assets/AssetManager.cpp
     src/Core/Logger.cpp
     external/glad/src/gl.c
 )
-target_include_directories(AssetsTest PRIVATE include external/glad/include)
+target_include_directories(AssetsTest PRIVATE include external/glad/include external/stb external/cgltf)
 target_link_libraries(AssetsTest PRIVATE OpenGL::GL)
 
 add_executable(PhysicsTest
@@ -307,10 +334,10 @@ if(WIN32)
 endif()
 
 add_executable(WorldAndGameTest tests/WorldAndGameTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
-target_include_directories(WorldAndGameTest PRIVATE include external/glad/include)
+target_include_directories(WorldAndGameTest PRIVATE include external/glad/include external/stb external/cgltf)
 target_link_libraries(WorldAndGameTest PRIVATE OpenGL::GL)
 if(WIN32)
-    target_link_libraries(WorldAndGameTest PRIVATE winmm)
+    target_link_libraries(WorldAndGameTest PRIVATE winmm psapi)
 endif()
 
 add_executable(ViewportInteractionTest
@@ -335,25 +362,73 @@ add_executable(EditorStabilityTest
 )
 target_include_directories(EditorStabilityTest PRIVATE include)
 
+add_executable(EditorRefinementTest
+    tests/EditorRefinementTest.cpp
+    src/Editor/EditorHistory.cpp
+    src/Editor/EditorLayout.cpp
+    src/Editor/EditorPreferences.cpp
+    src/Scene/Transform.cpp
+    src/Scene/MaterialAsset.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
+    src/Scene/Mesh.cpp
+    src/Scene/SceneSerializer.cpp
+    src/Assets/AssetRegistry.cpp
+    src/Assets/AssetManager.cpp
+    src/Assets/ObjLoader.cpp
+    src/Assets/GltfLoader.cpp
+    src/Renderer/Texture.cpp
+    src/Core/Logger.cpp
+    external/glad/src/gl.c
+)
+target_include_directories(EditorRefinementTest PRIVATE include external/glad/include external/stb external/cgltf)
+target_link_libraries(EditorRefinementTest PRIVATE OpenGL::GL)
+
 add_executable(AssetPipelineTest
     tests/AssetPipelineTest.cpp
     src/Assets/AssetRegistry.cpp
     src/Assets/AssetManager.cpp
     src/Assets/ObjLoader.cpp
+    src/Assets/GltfLoader.cpp
     src/Renderer/Texture.cpp
+    src/Scene/Transform.cpp
+    src/Scene/MaterialAsset.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
     src/Scene/Mesh.cpp
+    src/Scene/SceneSerializer.cpp
     src/Core/Logger.cpp
     external/glad/src/gl.c
 )
-target_include_directories(AssetPipelineTest PRIVATE include external/glad/include)
+target_include_directories(AssetPipelineTest PRIVATE include external/glad/include external/stb external/cgltf)
 target_link_libraries(AssetPipelineTest PRIVATE OpenGL::GL)
+
+add_executable(MaterialAssetTest
+    tests/MaterialAssetTest.cpp
+    src/Scene/MaterialAsset.cpp
+    src/Scene/Transform.cpp
+    src/Scene/GameObject.cpp
+    src/Scene/World.cpp
+    src/Scene/Mesh.cpp
+    src/Scene/SceneSerializer.cpp
+    src/Assets/AssetRegistry.cpp
+    src/Assets/AssetManager.cpp
+    src/Assets/ObjLoader.cpp
+    src/Assets/GltfLoader.cpp
+    src/Renderer/Texture.cpp
+    src/Editor/EditorHistory.cpp
+    src/Core/Logger.cpp
+    external/glad/src/gl.c
+)
+target_include_directories(MaterialAssetTest PRIVATE include external/glad/include external/stb external/cgltf)
+target_link_libraries(MaterialAssetTest PRIVATE OpenGL::GL)
 
 if(ROSLYN_CSC AND DOTNET_SHARED_DIRS)
     add_executable(ScriptingTest tests/ScriptingTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
-    target_include_directories(ScriptingTest PRIVATE include external/glad/include)
+    target_include_directories(ScriptingTest PRIVATE include external/glad/include external/stb external/cgltf)
     target_link_libraries(ScriptingTest PRIVATE OpenGL::GL)
     if(WIN32)
-        target_link_libraries(ScriptingTest PRIVATE winmm)
+        target_link_libraries(ScriptingTest PRIVATE winmm psapi)
     endif()
     add_dependencies(ScriptingTest HorizonManaged)
     target_compile_definitions(ScriptingTest PRIVATE
@@ -367,11 +442,18 @@ else()
     message(STATUS "ScriptingTest skipped: Roslyn csc or .NET 8+ shared runtime not found.")
 endif()
 
+add_executable(StabilityV37Test tests/StabilityV37Test.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
+target_include_directories(StabilityV37Test PRIVATE include external/glad/include external/stb external/cgltf)
+target_link_libraries(StabilityV37Test PRIVATE OpenGL::GL)
+if(WIN32)
+    target_link_libraries(StabilityV37Test PRIVATE winmm psapi)
+endif()
+
 add_executable(ProjectAndSystemsTest tests/ProjectAndSystemsTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
-target_include_directories(ProjectAndSystemsTest PRIVATE include external/glad/include)
+target_include_directories(ProjectAndSystemsTest PRIVATE include external/glad/include external/stb external/cgltf)
 target_link_libraries(ProjectAndSystemsTest PRIVATE OpenGL::GL)
 if(WIN32)
-    target_link_libraries(ProjectAndSystemsTest PRIVATE winmm)
+    target_link_libraries(ProjectAndSystemsTest PRIVATE winmm psapi)
 endif()
 if(TARGET HorizonManaged)
     add_dependencies(ProjectAndSystemsTest HorizonManaged)
@@ -382,9 +464,9 @@ target_compile_definitions(ProjectAndSystemsTest PRIVATE
 
 if(MSVC)
     foreach(t
-        CameraTest ProfilerTest SceneSerializerTest SceneStorageTest MathTest
+        CameraTest ProfilerTest ProfilerAdvancedTest StabilityV37Test SceneSerializerTest SceneStorageTest MathTest
         AssetsTest PhysicsTest AudioTest WorldAndGameTest ProjectAndSystemsTest
-        EditorStabilityTest AssetPipelineTest ViewportInteractionTest
+        EditorStabilityTest AssetPipelineTest ViewportInteractionTest EditorRefinementTest MaterialAssetTest
     )
         target_compile_options(${t} PRIVATE /W4)
     endforeach()
@@ -393,6 +475,8 @@ endif()
 if(BUILD_TESTING)
     add_test(NAME CameraTest COMMAND CameraTest)
     add_test(NAME ProfilerTest COMMAND ProfilerTest)
+    add_test(NAME ProfilerAdvancedTest COMMAND ProfilerAdvancedTest)
+    add_test(NAME StabilityV37Test COMMAND StabilityV37Test)
     add_test(NAME SceneSerializerTest COMMAND SceneSerializerTest)
     add_test(NAME SceneStorageTest COMMAND SceneStorageTest)
     add_test(NAME MathTest COMMAND MathTest)
@@ -401,7 +485,9 @@ if(BUILD_TESTING)
     add_test(NAME AudioTest COMMAND AudioTest)
     add_test(NAME WorldAndGameTest COMMAND WorldAndGameTest)
     add_test(NAME EditorStabilityTest COMMAND EditorStabilityTest)
+    add_test(NAME EditorRefinementTest COMMAND EditorRefinementTest)
     add_test(NAME AssetPipelineTest COMMAND AssetPipelineTest)
+    add_test(NAME MaterialAssetTest COMMAND MaterialAssetTest)
     add_test(NAME ViewportInteractionTest COMMAND ViewportInteractionTest)
     if(TARGET ScriptingTest)
         add_test(NAME ScriptingTest COMMAND ScriptingTest)

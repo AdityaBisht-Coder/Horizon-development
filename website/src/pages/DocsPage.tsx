@@ -101,12 +101,12 @@ export function DocsPage() {
             <h1>Horizon Engine Documentation</h1>
             <p>
               Searchable technical guides sourced directly from the official Markdown guides and
-              verified v0.32.0 source tree.
+              verified v0.37.0 source tree.
             </p>
           </div>
           <a href={SITE.handbookFile} download={SITE.handbookName} className="btn btn-secondary">
             <BookOpen size={16} />
-            Download Full PDF Handbook (57 pp.)
+            Download Full PDF Handbook (58 pp.)
           </a>
         </div>
       </section>

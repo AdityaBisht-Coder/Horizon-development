@@ -14,9 +14,18 @@ int main(int argc, char** argv)
             options.standaloneGameMode = true;
             options.projectPath = argv[++i];
         }
+        else if (std::strcmp(argv[i], "--project") == 0 && i + 1 < argc)
+        {
+            options.standaloneGameMode = false;
+            options.projectPath = argv[++i];
+        }
         else if (std::strcmp(argv[i], "--scene") == 0 && i + 1 < argc)
         {
             options.scenePath = argv[++i];
+        }
+        else if (std::strcmp(argv[i], "--run-benchmarks") == 0 && i + 1 < argc)
+        {
+            options.benchmarkOutputDir = argv[++i];
         }
         else if (std::strcmp(argv[i], "--version") == 0)
         {

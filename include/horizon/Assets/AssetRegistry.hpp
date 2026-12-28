@@ -16,11 +16,14 @@ namespace horizon
         Audio,
         Scene,
         Prefab,
-        Script
+        Script,
+        Material
     };
 
     std::string assetTypeToString(AssetType type);
     AssetType assetTypeFromExtension(const std::filesystem::path& path);
+
+    inline constexpr int kAssetRegistryFormatVersion = 2;
 
     struct AssetRecord
     {
@@ -32,6 +35,8 @@ namespace horizon
         std::uint64_t contentHash = 0;
         std::uint64_t importGeneration = 1;
         bool missing = false;
+        std::string importSettings;             // Serialized key=value; metadata (v0.34+)
+        std::vector<std::string> dependencies;  // Referenced .bin / texture URIs (v0.34+)
     };
 
     struct AssetScanReport
@@ -97,6 +102,21 @@ namespace horizon
         ) const;
 
         bool markMissingIfDeleted(const std::filesystem::path& projectRoot);
+
+        // v0.34+: Stable GUID preservation across rename/move, dependencies, settings, duplicates.
+        bool moveOrRenameAsset(
+            const std::string& oldRelPath,
+            const std::string& newRelPath,
+            const std::filesystem::path& projectRoot
+        );
+        bool removeByGuid(const std::string& guid);
+        void setDependencies(const std::string& guidOrRelPath, std::vector<std::string> deps);
+        void setImportSettings(const std::string& guidOrRelPath, const std::string& settings);
+        std::vector<std::vector<AssetRecord>> findDuplicatesByHash() const;
+        std::vector<std::string> validateDependencies(
+            const std::filesystem::path& projectRoot,
+            const AssetRecord& record
+        ) const;
 
         const AssetRecord* findByGuid(const std::string& guid) const;
         const AssetRecord* findByRelativePath(const std::string& relPath) const;

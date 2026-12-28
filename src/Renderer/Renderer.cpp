@@ -169,6 +169,8 @@ namespace horizon
             uniform mat4 uViewProjection;
             uniform mat3 uNormalMatrix;
             uniform mat4 uLightSpaceMatrix;
+            uniform vec2 uUVScale;
+            uniform vec2 uUVOffset;
 
             out vec3 vWorldPos;
             out vec3 vNormal;
@@ -180,7 +182,7 @@ namespace horizon
                 vec4 worldPos = uModel * vec4(aPosition, 1.0);
                 vWorldPos = worldPos.xyz;
                 vNormal = normalize(uNormalMatrix * aNormal);
-                vUV = aTexCoord;
+                vUV = aTexCoord * uUVScale + uUVOffset;
                 vLightSpacePos = uLightSpaceMatrix * worldPos;
                 gl_Position = uViewProjection * worldPos;
             }
@@ -504,6 +506,10 @@ namespace horizon
         createSkyboxResources();
         createGizmoResources();
 
+        if (const unsigned char* glr = glGetString(GL_RENDERER))
+            gpuRendererName = reinterpret_cast<const char*>(glr);
+        gpuTimers.create();
+
         glEnable(GL_DEPTH_TEST);
         glEnable(GL_CULL_FACE);
         glCullFace(GL_BACK);
@@ -537,6 +543,7 @@ namespace horizon
         glBindVertexArray(0);
 
         gpuMesh.vertexCount = static_cast<int>(verts.size());
+        gpuMesh.estimatedBytes = static_cast<std::uint64_t>(verts.size() * sizeof(Vertex));
         return meshCache.emplace(key, gpuMesh).first->second;
     }
 
@@ -564,7 +571,16 @@ namespace horizon
         }
 
         const auto data = assets->getTexture(name);
-        if (!data || !data->isValid()) return fallback;
+        if (!data || !data->isValid())
+        {
+            if (warnedMissingTextures.insert(name).second)
+            {
+                std::cerr << "[Horizon Renderer] Warning: Missing or invalid texture '" << name
+                          << "' (using fallback).\n";
+            }
+            return fallback;
+        }
+        warnedMissingTextures.erase(name);
 
         auto cached = textureCache.find(name);
         if (cached != textureCache.end() && cached->second)
@@ -593,6 +609,147 @@ namespace horizon
     void Renderer::clearTextureCache()
     {
         textureCache.clear();
+        warnedMissingTextures.clear();
+    }
+
+    unsigned int Renderer::getPreviewTextureId(const std::string& name, const AssetManager* assets)
+    {
+        if (name.empty() || !assets) return 0;
+        const auto data = assets->getTexture(name);
+        if (!data || !data->isValid()) return 0;
+        return resolveTextureId(name, assets, false);
+    }
+
+    void Renderer::renderMaterialPreview(
+        const Material& material,
+        MeshType shape,
+        float yawDegrees,
+        float pitchDegrees,
+        Framebuffer& target,
+        const AssetManager* assets
+    )
+    {
+        if (!initialized || !pbrShader || !target.isValid()) return;
+
+        // Ensure valid primitive mesh for preview (Sphere, Cube, or Plane).
+        if (shape != MeshType::Sphere && shape != MeshType::Cube && shape != MeshType::Plane)
+            shape = MeshType::Sphere;
+        const int key = static_cast<int>(shape);
+        auto meshIt = previewMeshes.find(key);
+        if (meshIt == previewMeshes.end() || !meshIt->second)
+        {
+            auto created = Mesh::createPrimitive(shape);
+            if (!created) return;
+            meshIt = previewMeshes.emplace(key, std::move(created)).first;
+        }
+        const MeshGPU& gpu = getOrUploadMesh(meshIt->second);
+
+        const int w = target.getWidth();
+        const int h = target.getHeight();
+        if (w <= 0 || h <= 0) return;
+
+        target.bind();
+        glViewport(0, 0, w, h);
+        // Subtle dark graphite studio backdrop matching Horizon visual identity.
+        glClearColor(0.095f, 0.10f, 0.115f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
+        const float yawRad = toRadians(yawDegrees);
+        const float pitchRad = toRadians(std::clamp(pitchDegrees, -75.0f, 75.0f));
+        const float dist = (shape == MeshType::Plane) ? 2.45f : 2.35f;
+        const Vec3 camPos(
+            std::cos(pitchRad) * std::sin(yawRad) * dist,
+            std::sin(pitchRad) * dist,
+            std::cos(pitchRad) * std::cos(yawRad) * dist
+        );
+        const Mat4 view = Mat4::lookAt(camPos, Vec3(0.0f, 0.0f, 0.0f), Vec3(0.0f, 1.0f, 0.0f));
+        const float aspect = static_cast<float>(w) / static_cast<float>(h);
+        const Mat4 proj = Mat4::perspective(toRadians(42.0f), aspect, 0.1f, 50.0f);
+        const Mat4 vp = Mat4::multiply(proj, view);
+        const Mat4 model = (shape == MeshType::Plane)
+            ? Mat4::rotationX(toRadians(90.0f))
+            : Mat4::identity();
+        const Mat4 lightSpace = Mat4::identity();
+        const auto normalMat = model.normalMatrix3x3();
+
+        pbrShader->use();
+        pbrShader->setMat4("uViewProjection", vp.data());
+        pbrShader->setMat4("uLightSpaceMatrix", lightSpace.data());
+        pbrShader->setMat4("uModel", model.data());
+        pbrShader->setMat3("uNormalMatrix", normalMat.data());
+        pbrShader->setVec3("uViewPos", camPos.x, camPos.y, camPos.z);
+        pbrShader->setVec2("uUVScale", material.uvScaleX, material.uvScaleY);
+        pbrShader->setVec2("uUVOffset", material.uvOffsetX, material.uvOffsetY);
+
+        pbrShader->setBool("uEnableLighting", true);
+        pbrShader->setBool("uEnablePBR", true);
+        pbrShader->setBool("uEnableShadows", false);
+        pbrShader->setBool("uEnableBloom", settings.enableBloom);
+        pbrShader->setFloat("uBloomStrength", settings.bloomStrength);
+        pbrShader->setFloat("uExposure", settings.exposure);
+
+        // Warm neutral studio environment lighting (no harsh blue cast).
+        pbrShader->setVec3("uSceneAmbientColor", 0.24f, 0.23f, 0.21f);
+        pbrShader->setFloat("uSceneAmbientIntensity", 0.65f);
+        pbrShader->setVec3("uSkyZenith", 0.42f, 0.41f, 0.39f);
+        pbrShader->setVec3("uSkyGround", 0.14f, 0.13f, 0.12f);
+
+        pbrShader->setBool("uHasDirLight", true);
+        pbrShader->setVec3("uDirLightDirection", -0.55f, -0.72f, -0.45f);
+        pbrShader->setVec3("uDirLightColor", 1.0f, 0.96f, 0.88f);
+        pbrShader->setFloat("uDirLightIntensity", 1.65f);
+
+        pbrShader->setInt("uPointLightCount", 1);
+        pbrShader->setVec3("uPointLights[0].position", -2.2f, -0.8f, 2.0f);
+        pbrShader->setVec3("uPointLights[0].color", 0.82f, 0.84f, 0.88f);
+        pbrShader->setFloat("uPointLights[0].intensity", 1.35f);
+        pbrShader->setFloat("uPointLights[0].range", 12.0f);
+
+        pbrShader->setVec3("uBaseColor", material.color.x, material.color.y, material.color.z);
+        pbrShader->setFloat("uMetallic", material.metallic);
+        pbrShader->setFloat("uRoughness", material.roughness);
+        pbrShader->setFloat("uAO", material.ao);
+        pbrShader->setVec3("uEmissiveColor", material.emissiveColor.x, material.emissiveColor.y, material.emissiveColor.z);
+        pbrShader->setFloat("uEmissiveIntensity", material.emissionEnabled ? material.emissiveIntensity : 0.0f);
+        pbrShader->setFloat("uAlpha", material.alpha);
+        pbrShader->setBool("uUnlit", material.unlit);
+        pbrShader->setBool("uHasNormalMap", !material.normalMap.empty());
+
+        pbrShader->setInt("uAlbedoMap", 0);
+        pbrShader->setInt("uNormalMap", 1);
+        pbrShader->setInt("uMetallicMap", 2);
+        pbrShader->setInt("uRoughnessMap", 3);
+        pbrShader->setInt("uShadowMap", 4);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, resolveTextureId(material.albedoMap, assets, false));
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, resolveTextureId(material.normalMap, assets, true));
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, resolveTextureId(material.metallicMap, assets, false));
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, resolveTextureId(material.roughnessMap, assets, false));
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, defaultWhiteTex->id());
+
+        const bool useBlend = material.transparent || material.alpha < 0.99f;
+        if (useBlend)
+        {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        }
+        if (shape == MeshType::Plane) glDisable(GL_CULL_FACE);
+        else glEnable(GL_CULL_FACE);
+
+        glBindVertexArray(gpu.VAO);
+        glDrawArrays(GL_TRIANGLES, 0, gpu.vertexCount);
+        glBindVertexArray(0);
+
+        if (shape == MeshType::Plane) glEnable(GL_CULL_FACE);
+        if (useBlend) glDisable(GL_BLEND);
+        target.unbind();
     }
 
     void Renderer::renderShadowPass(const Camera& camera, const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix)
@@ -628,9 +785,11 @@ namespace horizon
         glClear(GL_DEPTH_BUFFER_BIT);
         glCullFace(GL_FRONT);
 
+        gpuTimers.beginPass(GpuPass::Shadow);
         shadowShader->use();
         shadowShader->setMat4("uLightSpaceMatrix", outLightSpaceMatrix.data());
 
+        unsigned int lastShadowVao = 0;
         for (const auto& obj : world.getObjects())
         {
             if (!obj || !obj->isVisible() || obj->getMaterial().transparent) continue;
@@ -639,9 +798,14 @@ namespace horizon
             const MeshGPU& gpu = getOrUploadMesh(mesh);
             const Mat4 model = world.getWorldModelMatrix(*obj);
             shadowShader->setMat4("uModel", model.data());
-            glBindVertexArray(gpu.VAO);
+            if (gpu.VAO != lastShadowVao)
+            {
+                glBindVertexArray(gpu.VAO);
+                lastShadowVao = gpu.VAO;
+            }
             glDrawArrays(GL_TRIANGLES, 0, gpu.vertexCount);
         }
+        gpuTimers.endPass(GpuPass::Shadow);
 
         glCullFace(GL_BACK);
         shadowFbo.unbind();
@@ -858,15 +1022,21 @@ namespace horizon
             dirLight.direction = Vec3(-0.45f, -1.0f, -0.35f);
         }
 
+        // Poll any completed async GPU timer queries BEFORE starting this frame's passes.
+        gpuTimers.pollResults();
+        shadowPassActiveThisFrame = false;
+
         Mat4 lightSpace = Mat4::identity();
         if (settings.enableLighting && settings.enableShadows && hasDirLight)
         {
+            shadowPassActiveThisFrame = true;
             renderShadowPass(camera, world, dirLight, lightSpace);
         }
 
         target.bind();
         render(camera, world, target.getWidth(), target.getHeight(), assets, gizmo);
         target.unbind();
+        shadowPassActiveThisFrame = false;
     }
 
     void Renderer::render(
@@ -881,6 +1051,11 @@ namespace horizon
         lastStats = RenderStats{};
         lastStats.objectCount = world.getObjectCount();
         if (!initialized || !pbrShader || width <= 0 || height <= 0) return;
+
+        // Only poll here if not already polled by renderToFramebuffer().
+        if (!shadowPassActiveThisFrame) gpuTimers.pollResults();
+
+        gpuTimers.beginPass(GpuPass::Main);
 
         glViewport(0, 0, width, height);
         glClearColor(settings.clearColor[0], settings.clearColor[1], settings.clearColor[2], 1.0f);
@@ -1054,7 +1229,12 @@ namespace horizon
         pbrShader->setInt("uShadowMap", 4);
 
         glActiveTexture(GL_TEXTURE4);
-        glBindTexture(GL_TEXTURE_2D, shadowFbo.isValid() ? shadowFbo.getDepthTexture() : defaultWhiteTex->id());
+        const unsigned int shadowTexId = shadowFbo.isValid() ? shadowFbo.getDepthTexture() : defaultWhiteTex->id();
+        glBindTexture(GL_TEXTURE_2D, shadowTexId);
+
+        // Per-frame GL state caches to skip redundant texture & VAO binds.
+        unsigned int lastBoundTex[5] = { 0, 0, 0, 0, shadowTexId };
+        unsigned int lastBoundVao = 0;
 
         const auto& sl = world.getLightingSettings();
         pbrShader->setVec3("uSceneAmbientColor", sl.ambientColor.x, sl.ambientColor.y, sl.ambientColor.z);
@@ -1070,14 +1250,29 @@ namespace horizon
             pbrShader->setFloat("uDirLightIntensity", dirLight.intensity);
         }
 
+        static const std::string kPointLightPos[kMaxPointLights] = {
+            "uPointLights[0].position", "uPointLights[1].position", "uPointLights[2].position", "uPointLights[3].position",
+            "uPointLights[4].position", "uPointLights[5].position", "uPointLights[6].position", "uPointLights[7].position"
+        };
+        static const std::string kPointLightCol[kMaxPointLights] = {
+            "uPointLights[0].color", "uPointLights[1].color", "uPointLights[2].color", "uPointLights[3].color",
+            "uPointLights[4].color", "uPointLights[5].color", "uPointLights[6].color", "uPointLights[7].color"
+        };
+        static const std::string kPointLightInt[kMaxPointLights] = {
+            "uPointLights[0].intensity", "uPointLights[1].intensity", "uPointLights[2].intensity", "uPointLights[3].intensity",
+            "uPointLights[4].intensity", "uPointLights[5].intensity", "uPointLights[6].intensity", "uPointLights[7].intensity"
+        };
+        static const std::string kPointLightRng[kMaxPointLights] = {
+            "uPointLights[0].range", "uPointLights[1].range", "uPointLights[2].range", "uPointLights[3].range",
+            "uPointLights[4].range", "uPointLights[5].range", "uPointLights[6].range", "uPointLights[7].range"
+        };
         pbrShader->setInt("uPointLightCount", static_cast<int>(pointLights.size()));
         for (std::size_t i = 0; i < pointLights.size(); ++i)
         {
-            const std::string prefix = "uPointLights[" + std::to_string(i) + "].";
-            pbrShader->setVec3(prefix + "position", pointLights[i].position.x, pointLights[i].position.y, pointLights[i].position.z);
-            pbrShader->setVec3(prefix + "color", pointLights[i].color.x, pointLights[i].color.y, pointLights[i].color.z);
-            pbrShader->setFloat(prefix + "intensity", pointLights[i].intensity);
-            pbrShader->setFloat(prefix + "range", pointLights[i].range);
+            pbrShader->setVec3(kPointLightPos[i], pointLights[i].position.x, pointLights[i].position.y, pointLights[i].position.z);
+            pbrShader->setVec3(kPointLightCol[i], pointLights[i].color.x, pointLights[i].color.y, pointLights[i].color.z);
+            pbrShader->setFloat(kPointLightInt[i], pointLights[i].intensity);
+            pbrShader->setFloat(kPointLightRng[i], pointLights[i].range);
         }
 
         auto drawObject = [&](const GameObject* obj)
@@ -1099,19 +1294,40 @@ namespace horizon
             pbrShader->setFloat("uAlpha", m.alpha);
             pbrShader->setBool("uUnlit", m.unlit);
             pbrShader->setBool("uHasNormalMap", !m.normalMap.empty());
+            pbrShader->setVec2("uUVScale", m.uvScaleX, m.uvScaleY);
+            pbrShader->setVec2("uUVOffset", m.uvOffsetX, m.uvOffsetY);
 
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.albedoMap, assets, false));
-            glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.normalMap, assets, true));
-            glActiveTexture(GL_TEXTURE2);
-            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.metallicMap, assets, false));
-            glActiveTexture(GL_TEXTURE3);
-            glBindTexture(GL_TEXTURE_2D, resolveTextureId(m.roughnessMap, assets, false));
+            const unsigned int texIds[4] = {
+                resolveTextureId(m.albedoMap, assets, false),
+                resolveTextureId(m.normalMap, assets, true),
+                resolveTextureId(m.metallicMap, assets, false),
+                resolveTextureId(m.roughnessMap, assets, false)
+            };
+            for (int unit = 0; unit < 4; ++unit)
+            {
+                if (lastBoundTex[unit] != texIds[unit])
+                {
+                    glActiveTexture(GL_TEXTURE0 + unit);
+                    glBindTexture(GL_TEXTURE_2D, texIds[unit]);
+                    lastBoundTex[unit] = texIds[unit];
+                }
+                else
+                {
+                    ++lastStats.redundantTexBindsSkipped;
+                }
+            }
 
             const bool isPlane = (mesh->getType() == MeshType::Plane);
             if (isPlane && settings.enableBackfaceCulling && !settings.wireframeMode) glDisable(GL_CULL_FACE);
-            glBindVertexArray(gpu.VAO);
+            if (gpu.VAO != lastBoundVao)
+            {
+                glBindVertexArray(gpu.VAO);
+                lastBoundVao = gpu.VAO;
+            }
+            else
+            {
+                ++lastStats.redundantVaoBindsSkipped;
+            }
             glDrawArrays(GL_TRIANGLES, 0, gpu.vertexCount);
             if (isPlane && settings.enableBackfaceCulling && !settings.wireframeMode) glEnable(GL_CULL_FACE);
 
@@ -1140,17 +1356,46 @@ namespace horizon
             renderGizmoOverlay(world, viewProjection, *gizmo);
         }
 
+        gpuTimers.endPass(GpuPass::Main);
+
+        // Populate exact cache counts, estimated GPU memory bytes, and honest async GPU timings.
         lastStats.meshCacheCount = meshCache.size();
+        std::uint64_t estMeshBytes = 0;
+        for (const auto& entry : meshCache) estMeshBytes += entry.second.estimatedBytes;
+        lastStats.estimatedMeshBytes = estMeshBytes;
+
+        lastStats.textureCacheCount = textureCache.size();
+        std::uint64_t estTexBytes = 0;
+        for (const auto& entry : textureCache)
+        {
+            if (entry.second && entry.second->isValid())
+            {
+                const std::uint64_t w = static_cast<std::uint64_t>(entry.second->getWidth());
+                const std::uint64_t h = static_cast<std::uint64_t>(entry.second->getHeight());
+                // RGBA8 + ~1/3 mipmap pyramid estimate.
+                estTexBytes += (w * h * 4ull * 4ull) / 3ull;
+            }
+        }
+        lastStats.estimatedTextureBytes = estTexBytes;
+
+        lastStats.gpuTimerSupported = gpuTimers.isSupported();
+        lastStats.gpuSampleValid = gpuTimers.hasValidSample(GpuPass::Main);
+        lastStats.gpuShadowMs = gpuTimers.hasValidSample(GpuPass::Shadow) ? gpuTimers.getPassMs(GpuPass::Shadow) : 0.0;
+        lastStats.gpuMainMs = gpuTimers.hasValidSample(GpuPass::Main) ? gpuTimers.getPassMs(GpuPass::Main) : 0.0;
+        lastStats.gpuFrameMs = (settings.enableShadows && gpuTimers.hasValidSample(GpuPass::Shadow) ? lastStats.gpuShadowMs : 0.0)
+                             + lastStats.gpuMainMs;
     }
 
     void Renderer::destroy()
     {
+        gpuTimers.destroy();
         for (auto& entry : meshCache)
         {
             if (entry.second.VBO) glDeleteBuffers(1, &entry.second.VBO);
             if (entry.second.VAO) glDeleteVertexArrays(1, &entry.second.VAO);
         }
         meshCache.clear();
+        previewMeshes.clear();
         textureCache.clear();
         defaultWhiteTex.reset();
         defaultNormalTex.reset();
@@ -1167,4 +1412,6 @@ namespace horizon
     const GraphicsSettings& Renderer::getGraphicsSettings() const noexcept { return settings; }
     const RenderStats& Renderer::getLastRenderStats() const noexcept { return lastStats; }
     unsigned int Renderer::getShadowMapTexture() const noexcept { return shadowFbo.getDepthTexture(); }
+    bool Renderer::isGpuTimerSupported() const noexcept { return gpuTimers.isSupported(); }
+    const std::string& Renderer::getGpuRendererName() const noexcept { return gpuRendererName; }
 }

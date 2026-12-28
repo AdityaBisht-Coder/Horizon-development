@@ -53,9 +53,10 @@ export function DownloadPage() {
                 Official Handbook {SITE.versionTag}
               </h2>
               <p style={{ marginBottom: '1rem', fontSize: '0.92rem' }}>
-                35 chapters across 8 parts—updated for v0.32.0 with the complete viewport camera,
+                35 chapters across 8 parts—updated for v0.37.0 with the complete viewport camera,
                 ray-based object picking, Move/Rotate/Scale gizmos, Local/Global, snapping, undo/redo,
-                PBR rendering, spatial-grid physics, C++20, C# scripting, tutorial, and API reference.
+                Material Editor (.hmat), async GPU Profiler & Benchmarks, Asset Browser, PBR rendering,
+                spatial-grid physics, C++20, C# scripting, tutorial, and API reference.
               </p>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.77rem', color: 'var(--silver-muted)', marginBottom: '1.1rem', wordBreak: 'break-all' }}>
                 <div>File: {SITE.handbookName}</div>

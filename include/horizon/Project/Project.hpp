@@ -1,5 +1,6 @@
 #pragma once
 
+#include "horizon/Core/Version.hpp"
 #include "horizon/Renderer/GraphicsSettings.hpp"
 
 #include <filesystem>
@@ -18,7 +19,7 @@ namespace horizon
     {
         std::string name = "UntitledProject";
         std::string version = "0.1.0";
-        std::string engineVersion = "0.32.0";
+        std::string engineVersion = kVersionString;
         // Project-relative asset registry path (v0.31+).
         std::string assetRegistryFile = "asset_registry.hreg";
         std::string startupScene = "scenes/main.hscene";

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "horizon/Assets/AssetRegistry.hpp"
+#include "horizon/Assets/GltfLoader.hpp"
 #include "horizon/Renderer/Texture.hpp"
+#include "horizon/Scene/MaterialAsset.hpp"
 #include "horizon/Scene/Mesh.hpp"
 
 #include <cstddef>
@@ -13,6 +15,8 @@
 
 namespace horizon
 {
+    class World;
+
     struct AssetLoadDiagnostic
     {
         std::string key;
@@ -38,6 +42,14 @@ namespace horizon
         bool reimportAsset(const std::string& guidOrRelPath, std::string* errorMessage = nullptr);
         std::size_t reimportAllChanged();
 
+        // v0.34+: Rename/move preserving stable GUID & safe delete inside project root.
+        bool renameOrMoveAsset(
+            const std::string& oldRelPath,
+            const std::string& newRelPath,
+            std::string* errorMessage = nullptr
+        );
+        bool deleteAsset(const std::string& relPath, std::string* errorMessage = nullptr);
+
         // Missing / failed asset diagnostics.
         const std::vector<AssetLoadDiagnostic>& getDiagnostics() const noexcept;
         void clearDiagnostics();
@@ -46,6 +58,15 @@ namespace horizon
         std::shared_ptr<Mesh> getOrCreatePrimitive(MeshType type);
         std::shared_ptr<Mesh> loadObjMesh(
             const std::string& filepath,
+            std::string* errorMessage = nullptr
+        );
+        std::shared_ptr<Mesh> loadModel(
+            const std::string& filepath,
+            std::string* errorMessage = nullptr
+        );
+        bool loadGltfScene(
+            const std::string& filepath,
+            GltfImportData& outData,
             std::string* errorMessage = nullptr
         );
         std::shared_ptr<Mesh> getMesh(const std::string& key) const;
@@ -70,6 +91,31 @@ namespace horizon
         std::size_t getLoadedTextureCount() const noexcept;
         std::uint64_t getTextureCacheVersion() const noexcept;
 
+        // Reusable project-local .hmat material assets (v0.35+)
+        std::shared_ptr<MaterialAsset> loadMaterialAsset(
+            const std::string& relOrAbsPath,
+            std::string* errorMessage = nullptr
+        );
+        std::shared_ptr<MaterialAsset> getMaterialAsset(const std::string& relPathOrId) const;
+        bool saveMaterialAsset(
+            const std::string& relPath,
+            const MaterialAsset& mat,
+            std::string* errorMessage = nullptr
+        );
+        std::shared_ptr<MaterialAsset> createMaterialAsset(
+            const std::string& relPath,
+            const MaterialAsset& initial,
+            std::string* errorMessage = nullptr
+        );
+        std::shared_ptr<MaterialAsset> duplicateMaterialAsset(
+            const std::string& sourceRelPath,
+            const std::string& destRelPath,
+            std::string* errorMessage = nullptr
+        );
+        std::vector<std::string> listMaterialPaths() const;
+        std::size_t getLoadedMaterialCount() const noexcept;
+        std::size_t applyMaterialToWorld(const std::string& relPath, World& world) const;
+
         void clear();
 
     private:
@@ -77,6 +123,7 @@ namespace horizon
         AssetRegistry registry;
         std::unordered_map<std::string, std::shared_ptr<Mesh>> meshes;
         std::unordered_map<std::string, std::shared_ptr<TextureData>> textures;
+        std::unordered_map<std::string, std::shared_ptr<MaterialAsset>> materials;
         std::unordered_map<std::string, std::string> keyByGuid;
         std::vector<AssetLoadDiagnostic> diagnostics;
         std::uint64_t textureCacheVersion = 1;

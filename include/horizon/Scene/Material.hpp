@@ -36,6 +36,7 @@ namespace horizon
 
         Vec3 emissiveColor = Vec3(0.0f, 0.0f, 0.0f);
         float emissiveIntensity = 0.0f;
+        bool emissionEnabled = false;
 
         float alpha = 1.0f;
         bool transparent = false;
@@ -45,5 +46,13 @@ namespace horizon
         std::string normalMap;
         std::string metallicMap;
         std::string roughnessMap;
+
+        // Reusable .hmat asset reference (v0.35+). Empty = inline/local material.
+        std::string materialAssetPath;
+        std::string materialId;
+        float uvScaleX = 1.0f;
+        float uvScaleY = 1.0f;
+        float uvOffsetX = 0.0f;
+        float uvOffsetY = 0.0f;
     };
 }

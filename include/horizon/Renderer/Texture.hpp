@@ -32,10 +32,20 @@ namespace horizon
     class TextureLoader
     {
     public:
-        // Zero-dependency image decoding supporting BMP (24/32-bit),
-        // TGA (24/32-bit uncompressed & RLE), and PPM (P6 binary).
+        // Image decoding supporting BMP (24/32-bit), TGA (24/32-bit uncompressed & RLE),
+        // PPM (P6 binary), PNG, and JPEG (via stb_image).
         static std::shared_ptr<TextureData> loadFromFile(
             const std::string& filepath,
+            std::string* errorMessage = nullptr
+        );
+
+        // Decodes an image already in memory (e.g. embedded GLB bufferView or data: URI).
+        // formatHint may be a MIME type ("image/png", "image/jpeg"), extension (".png"), or empty (magic-byte sniff).
+        static std::shared_ptr<TextureData> loadFromMemory(
+            const std::uint8_t* data,
+            std::size_t size,
+            const std::string& name,
+            const std::string& formatHint = {},
             std::string* errorMessage = nullptr
         );
 
@@ -85,10 +95,14 @@ namespace horizon
 
         unsigned int id() const noexcept { return textureId; }
         std::uint64_t getUploadedGeneration() const noexcept { return uploadedGeneration; }
+        int getWidth() const noexcept { return uploadedWidth; }
+        int getHeight() const noexcept { return uploadedHeight; }
         bool isValid() const noexcept { return textureId != 0; }
 
     private:
         unsigned int textureId = 0;
         std::uint64_t uploadedGeneration = 0;
+        int uploadedWidth = 0;
+        int uploadedHeight = 0;
     };
 }

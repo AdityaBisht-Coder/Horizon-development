@@ -1,5 +1,5 @@
 ; ============================================================================
-; Horizon Engine v0.32.0 — Windows Installer (Inno Setup 6)
+; Horizon Engine v0.37.0 — Windows Installer (Inno Setup 6)
 ; ============================================================================
 ; Official Branding Palette:
 ;   Graphite:      #16171A
@@ -12,7 +12,7 @@
 ; ============================================================================
 
 #ifndef SourceDir
-  #define SourceDir "..\dist\HorizonEngine-v0.32.0"
+  #define SourceDir "..\dist\HorizonEngine-v0.37.0"
 #endif
 
 #ifndef OutputDir
@@ -25,7 +25,7 @@
 
 #define AppName "Horizon Engine"
 #define AppStudioName "Horizon Studio"
-#define AppVersion "0.32.0"
+#define AppVersion "0.37.0"
 #define AppPublisher "Horizon Engine"
 #define AppURL "https://github.com/AdityaBisht-Coder/Horizon-development"
 #define AppExeName "Horizon.exe"

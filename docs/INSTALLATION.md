@@ -1,4 +1,4 @@
-# Horizon Engine v0.32.0 — Windows Installation Guide
+# Horizon Engine v0.34.0 — Windows Installation Guide
 
 ## System Requirements
 
@@ -13,7 +13,7 @@
 
 ## Installing Horizon Engine
 
-1. Run `HorizonEngine-0.32.0-Setup.exe`.
+1. Run `HorizonEngine-0.34.0-Setup.exe`.
 2. Review the Welcome page and accept the **MIT License** (`LICENSE`).
 3. Choose an installation directory (default: `C:\Program Files\Horizon Engine`).
    - Paths containing spaces are supported.
@@ -76,7 +76,7 @@ Developer build artifacts (`.obj`, CMake caches, test executables, and `editor_l
 ## Updating & Repairing
 
 - Running the installer when an earlier Horizon Engine installation is detected prompts to **upgrade** while preserving user projects.
-- Running the same version (`0.32.0`) prompts to **repair / reinstall**.
+- Running the same version (`0.34.0`) prompts to **repair / reinstall**.
 - Running an older installer over a newer version asks for explicit downgrade confirmation.
 - Running instances of `Horizon.exe` are detected via Inno Setup's `CloseApplications` mechanism.
 - Full transactional rollback is not guaranteed if the process is forcefully killed mid-copy; Inno Setup logs install steps automatically (`SetupLogging=yes`) in `%TEMP%`.

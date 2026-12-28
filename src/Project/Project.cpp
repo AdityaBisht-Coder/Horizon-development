@@ -1,16 +1,27 @@
 #include "horizon/Project/Project.hpp"
 
 #include "horizon/Assets/AssetManager.hpp"
+#include "horizon/Assets/AssetRegistry.hpp"
 #include "horizon/Core/Version.hpp"
 #include "horizon/Game/PlayableGame.hpp"
 #include "horizon/Scene/SceneSerializer.hpp"
 #include "horizon/Scripting/ScriptCompiler.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <chrono>
+#include <cstdio>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace horizon
 {
@@ -20,18 +31,79 @@ namespace horizon
         {
             switch (p)
             {
+            case QualityPreset::VeryLow: return "very_low";
             case QualityPreset::Low: return "low";
             case QualityPreset::Medium: return "medium";
             case QualityPreset::High: return "high";
+            case QualityPreset::Custom: return "custom";
             }
             return "medium";
         }
 
         QualityPreset stringToQuality(const std::string& s)
         {
+            if (s == "very_low") return QualityPreset::VeryLow;
             if (s == "low") return QualityPreset::Low;
             if (s == "high") return QualityPreset::High;
+            if (s == "custom") return QualityPreset::Custom;
             return QualityPreset::Medium;
+        }
+
+        bool isValidProjectName(const std::string& name, std::string& err)
+        {
+            if (name.empty()) { err = "Project name cannot be empty."; return false; }
+            if (name == "." || name == "..") { err = "Project name cannot be '.' or '..'."; return false; }
+            if (name.back() == '.' || name.back() == ' ')
+            {
+                err = "Project name cannot end with a space or period.";
+                return false;
+            }
+            const std::string invalid = "/\\:*?\"<>|";
+            for (unsigned char ch : name)
+            {
+                if (ch < 32 || invalid.find(static_cast<char>(ch)) != std::string::npos)
+                {
+                    err = "Project name contains an invalid filename character.";
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool isSafeRelativeSubpath(const std::string& rel)
+        {
+            if (rel.empty()) return false;
+            const std::filesystem::path p(rel);
+            if (p.is_absolute()) return false;
+            for (const auto& part : p)
+            {
+                if (part == "..") return false;
+            }
+            return true;
+        }
+
+        std::filesystem::path makeTempProjectPath(const std::filesystem::path& dest)
+        {
+            static std::atomic<std::uint64_t> counter{ 0 };
+            const auto ts = std::chrono::steady_clock::now().time_since_epoch().count();
+            std::filesystem::path tmp = dest;
+            tmp += ".tmp-" + std::to_string(ts) + "-" + std::to_string(counter.fetch_add(1, std::memory_order_relaxed));
+            return tmp;
+        }
+
+        bool replaceFileAtomic(const std::filesystem::path& tmp, const std::filesystem::path& dest, std::string& err)
+        {
+#ifdef _WIN32
+            if (MoveFileExW(tmp.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                return true;
+            err = "Could not finalize project file (Windows error " + std::to_string(GetLastError()) + ").";
+            return false;
+#else
+            if (std::rename(tmp.string().c_str(), dest.string().c_str()) == 0)
+                return true;
+            err = "Could not finalize project file: " + dest.string();
+            return false;
+#endif
         }
     }
 
@@ -47,34 +119,57 @@ namespace horizon
         if (config.projectFile.has_parent_path())
         {
             std::filesystem::create_directories(config.projectFile.parent_path(), ec);
+            if (ec)
+            {
+                if (errorMessage) *errorMessage = "Could not create project directory: " + ec.message();
+                return false;
+            }
         }
 
-        std::ofstream file(config.projectFile, std::ios::out | std::ios::trunc);
-        if (!file.is_open())
+        const std::filesystem::path tempPath = makeTempProjectPath(config.projectFile);
         {
-            if (errorMessage) *errorMessage = "Could not open project file for writing.";
+            std::ofstream file(tempPath, std::ios::out | std::ios::trunc);
+            if (!file.is_open())
+            {
+                if (errorMessage) *errorMessage = "Could not open temporary project file for writing.";
+                return false;
+            }
+
+            const int safeW = std::clamp(config.windowWidth, 320, 7680);
+            const int safeH = std::clamp(config.windowHeight, 240, 4320);
+
+            file << "HORIZON_PROJECT 1\n";
+            file << "NAME " << std::quoted(config.name) << "\n";
+            file << "VERSION " << std::quoted(config.version) << "\n";
+            file << "ENGINE_VERSION " << std::quoted(kVersionString) << "\n";
+            file << "STARTUP_SCENE " << std::quoted(config.startupScene) << "\n";
+            file << "ASSETS_DIR " << std::quoted(config.assetsDir) << "\n";
+            file << "SCENES_DIR " << std::quoted(config.scenesDir) << "\n";
+            file << "SCRIPTS_DIR " << std::quoted(config.scriptsDir) << "\n";
+            file << "ASSET_REGISTRY " << std::quoted(config.assetRegistryFile) << "\n";
+            file << "SCRIPT_ASSEMBLY " << std::quoted(config.scriptAssembly) << "\n";
+            file << "WINDOW " << safeW << " " << safeH << "\n";
+            file << "QUALITY " << qualityToString(config.defaultQuality) << "\n";
+            file << "END_PROJECT\n";
+            file.flush();
+
+            if (!file.good())
+            {
+                file.close();
+                std::filesystem::remove(tempPath, ec);
+                if (errorMessage) *errorMessage = "Failed writing project file (disk full or I/O error).";
+                return false;
+            }
+        }
+
+        std::string repErr;
+        if (!replaceFileAtomic(tempPath, config.projectFile, repErr))
+        {
+            std::filesystem::remove(tempPath, ec);
+            if (errorMessage) *errorMessage = repErr;
             return false;
         }
 
-        file << "HORIZON_PROJECT 1\n";
-        file << "NAME " << std::quoted(config.name) << "\n";
-        file << "VERSION " << std::quoted(config.version) << "\n";
-        file << "ENGINE_VERSION " << std::quoted(kVersionString) << "\n";
-        file << "STARTUP_SCENE " << std::quoted(config.startupScene) << "\n";
-        file << "ASSETS_DIR " << std::quoted(config.assetsDir) << "\n";
-        file << "SCENES_DIR " << std::quoted(config.scenesDir) << "\n";
-        file << "SCRIPTS_DIR " << std::quoted(config.scriptsDir) << "\n";
-        file << "ASSET_REGISTRY " << std::quoted(config.assetRegistryFile) << "\n";
-        file << "SCRIPT_ASSEMBLY " << std::quoted(config.scriptAssembly) << "\n";
-        file << "WINDOW " << config.windowWidth << " " << config.windowHeight << "\n";
-        file << "QUALITY " << qualityToString(config.defaultQuality) << "\n";
-        file << "END_PROJECT\n";
-
-        if (!file.good())
-        {
-            if (errorMessage) *errorMessage = "Failed writing project file.";
-            return false;
-        }
         if (errorMessage) errorMessage->clear();
         return true;
     }
@@ -85,6 +180,19 @@ namespace horizon
         std::string* errorMessage
     )
     {
+        if (hprojPath.empty())
+        {
+            if (errorMessage) *errorMessage = "Project file path is empty.";
+            return false;
+        }
+
+        std::error_code ec;
+        if (!std::filesystem::exists(hprojPath, ec) || !std::filesystem::is_regular_file(hprojPath, ec))
+        {
+            if (errorMessage) *errorMessage = "Project file does not exist: " + hprojPath.string();
+            return false;
+        }
+
         std::ifstream file(hprojPath);
         if (!file.is_open())
         {
@@ -109,20 +217,53 @@ namespace horizon
         while (file >> token)
         {
             if (token == "END_PROJECT") { ended = true; break; }
-            else if (token == "NAME") file >> std::quoted(cfg.name);
-            else if (token == "VERSION") file >> std::quoted(cfg.version);
-            else if (token == "ENGINE_VERSION") file >> std::quoted(cfg.engineVersion);
-            else if (token == "STARTUP_SCENE") file >> std::quoted(cfg.startupScene);
-            else if (token == "ASSETS_DIR") file >> std::quoted(cfg.assetsDir);
-            else if (token == "SCENES_DIR") file >> std::quoted(cfg.scenesDir);
-            else if (token == "SCRIPTS_DIR") file >> std::quoted(cfg.scriptsDir);
-            else if (token == "ASSET_REGISTRY") file >> std::quoted(cfg.assetRegistryFile);
-            else if (token == "SCRIPT_ASSEMBLY") file >> std::quoted(cfg.scriptAssembly);
-            else if (token == "WINDOW") file >> cfg.windowWidth >> cfg.windowHeight;
+            else if (token == "NAME")
+            {
+                if (!(file >> std::quoted(cfg.name))) { if (errorMessage) *errorMessage = "Malformed NAME field."; return false; }
+            }
+            else if (token == "VERSION")
+            {
+                if (!(file >> std::quoted(cfg.version))) { if (errorMessage) *errorMessage = "Malformed VERSION field."; return false; }
+            }
+            else if (token == "ENGINE_VERSION")
+            {
+                if (!(file >> std::quoted(cfg.engineVersion))) { if (errorMessage) *errorMessage = "Malformed ENGINE_VERSION field."; return false; }
+            }
+            else if (token == "STARTUP_SCENE")
+            {
+                if (!(file >> std::quoted(cfg.startupScene))) { if (errorMessage) *errorMessage = "Malformed STARTUP_SCENE field."; return false; }
+            }
+            else if (token == "ASSETS_DIR")
+            {
+                if (!(file >> std::quoted(cfg.assetsDir))) { if (errorMessage) *errorMessage = "Malformed ASSETS_DIR field."; return false; }
+            }
+            else if (token == "SCENES_DIR")
+            {
+                if (!(file >> std::quoted(cfg.scenesDir))) { if (errorMessage) *errorMessage = "Malformed SCENES_DIR field."; return false; }
+            }
+            else if (token == "SCRIPTS_DIR")
+            {
+                if (!(file >> std::quoted(cfg.scriptsDir))) { if (errorMessage) *errorMessage = "Malformed SCRIPTS_DIR field."; return false; }
+            }
+            else if (token == "ASSET_REGISTRY")
+            {
+                if (!(file >> std::quoted(cfg.assetRegistryFile))) { if (errorMessage) *errorMessage = "Malformed ASSET_REGISTRY field."; return false; }
+            }
+            else if (token == "SCRIPT_ASSEMBLY")
+            {
+                if (!(file >> std::quoted(cfg.scriptAssembly))) { if (errorMessage) *errorMessage = "Malformed SCRIPT_ASSEMBLY field."; return false; }
+            }
+            else if (token == "WINDOW")
+            {
+                int ww = 0, wh = 0;
+                if (!(file >> ww >> wh)) { if (errorMessage) *errorMessage = "Malformed WINDOW field."; return false; }
+                cfg.windowWidth = std::clamp(ww, 320, 7680);
+                cfg.windowHeight = std::clamp(wh, 240, 4320);
+            }
             else if (token == "QUALITY")
             {
                 std::string q;
-                file >> q;
+                if (!(file >> q)) { if (errorMessage) *errorMessage = "Malformed QUALITY field."; return false; }
                 cfg.defaultQuality = stringToQuality(q);
             }
             else
@@ -134,7 +275,24 @@ namespace horizon
 
         if (!ended)
         {
-            if (errorMessage) *errorMessage = "Missing END_PROJECT marker.";
+            if (errorMessage) *errorMessage = "Missing END_PROJECT marker (file may be truncated or corrupted).";
+            return false;
+        }
+
+        // Validate project-relative subdirectories never escape projectRoot.
+        if (cfg.name.empty()) cfg.name = hprojPath.stem().string();
+        if (!isSafeRelativeSubpath(cfg.startupScene))
+        {
+            if (errorMessage) *errorMessage = "Invalid or escaping STARTUP_SCENE path: " + cfg.startupScene;
+            return false;
+        }
+        if (!isSafeRelativeSubpath(cfg.assetsDir)) cfg.assetsDir = "assets";
+        if (!isSafeRelativeSubpath(cfg.scenesDir)) cfg.scenesDir = "scenes";
+        if (!isSafeRelativeSubpath(cfg.scriptsDir)) cfg.scriptsDir = "scripts";
+        if (!isSafeRelativeSubpath(cfg.assetRegistryFile)) cfg.assetRegistryFile = "asset_registry.hreg";
+        if (!cfg.scriptAssembly.empty() && !isSafeRelativeSubpath(cfg.scriptAssembly))
+        {
+            if (errorMessage) *errorMessage = "Invalid or escaping SCRIPT_ASSEMBLY path: " + cfg.scriptAssembly;
             return false;
         }
 
@@ -151,14 +309,27 @@ namespace horizon
         std::string* errorMessage
     )
     {
-        if (projectName.empty())
+        std::string nameErr;
+        if (!isValidProjectName(projectName, nameErr))
         {
-            if (errorMessage) *errorMessage = "Project name cannot be empty.";
+            if (errorMessage) *errorMessage = nameErr;
+            return false;
+        }
+        if (parentDir.empty())
+        {
+            if (errorMessage) *errorMessage = "Parent directory cannot be empty.";
             return false;
         }
 
         const std::filesystem::path root = std::filesystem::absolute(parentDir / projectName);
+        const std::filesystem::path hprojPath = root / (projectName + ".hproj");
         std::error_code ec;
+        if (std::filesystem::exists(hprojPath, ec))
+        {
+            if (errorMessage) *errorMessage = "A project already exists at: " + hprojPath.string();
+            return false;
+        }
+
         std::filesystem::create_directories(root / "assets", ec);
         std::filesystem::create_directories(root / "scenes", ec);
         std::filesystem::create_directories(root / "scripts", ec);
@@ -174,7 +345,7 @@ namespace horizon
         cfg.version = "0.1.0";
         cfg.engineVersion = kVersionString;
         cfg.projectRoot = root;
-        cfg.projectFile = root / (projectName + ".hproj");
+        cfg.projectFile = hprojPath;
         cfg.startupScene = "scenes/main.hscene";
 
         World starterWorld;

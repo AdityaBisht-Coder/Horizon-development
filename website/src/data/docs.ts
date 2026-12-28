@@ -23,13 +23,13 @@ export const DOC_SECTIONS: DocSection[] = [
   {
     id: 'getting-started',
     title: 'Getting Started',
-    summary: 'Overview of Horizon Engine v0.32.0, design principles, and quick-launch commands.',
+    summary: 'Overview of Horizon Engine v0.37.0, design principles, and quick-launch commands.',
     sourceRef: 'README.md',
-    keywords: ['start', 'overview', 'quickstart', 'launch', 'version', '0.32.0'],
+    keywords: ['start', 'overview', 'quickstart', 'launch', 'version', '0.37.0'],
     blocks: [
       {
         type: 'p',
-        text: 'Horizon Engine v0.32.0 is a lightweight, open-source (MIT) 3D game engine built with C++20, OpenGL 3.3 Core, GLFW 3.4, Dear ImGui 1.91.9b, and dynamic .NET 8+ CoreCLR C# scripting (C-ABI v2).',
+        text: 'Horizon Engine v0.37.0 is a lightweight, open-source (MIT) 3D game engine built with C++20, OpenGL 3.3 Core, GLFW 3.4, Dear ImGui 1.91.9b, and dynamic .NET 8+ CoreCLR C# scripting (C-ABI v2).',
       },
       {
         type: 'h3',
@@ -38,9 +38,10 @@ export const DOC_SECTIONS: DocSection[] = [
       {
         type: 'ul',
         items: [
-          'Project format: HORIZON_PROJECT 1 (.hproj)',
+          'Project format: HORIZON_PROJECT 1 (.hproj, atomic saves)',
           'Scene format: HORIZON_SCENE 2 (backwards compatible with v1)',
-          'Asset registry: HORIZON_ASSET_REGISTRY 1 (asset_registry.hreg)',
+          'Material format: HORIZON_MATERIAL 1 (.hmat reusable PBR assets)',
+          'Asset registry: HORIZON_ASSET_REGISTRY 2 (v1 compatible, asset_registry.hreg)',
           'Prefabs: .hprefab reusable entity blueprints',
           'Scripting ABI: kScriptingAbiVersion = 2 (uint64_t entity IDs)',
         ],
@@ -49,12 +50,12 @@ export const DOC_SECTIONS: DocSection[] = [
         type: 'code',
         lang: 'powershell',
         label: 'Verified Horizon.exe CLI commands',
-        code: 'Horizon.exe\nHorizon.exe --version\nHorizon.exe --game "examples\\SkyCollectorCS\\SkyCollectorCS.hproj"\nHorizon.exe --scene "examples\\FirstPlayable\\sky_collector.hscene"',
+        code: 'Horizon.exe\nHorizon.exe --version\nHorizon.exe --project "examples\\SkyCollectorCS\\SkyCollectorCS.hproj"\nHorizon.exe --game "examples\\SkyCollectorCS\\SkyCollectorCS.hproj"\nHorizon.exe --scene "examples\\FirstPlayable\\sky_collector.hscene"\nHorizon.exe --run-benchmarks "out\\benchmarks\\v0.37.0"',
       },
       {
         type: 'callout',
         variant: 'info',
-        text: 'Horizon.exe requires the --game flag before a .hproj path; it does not accept a bare positional project filename.',
+        text: 'Horizon.exe accepts --project to open a project directly in Horizon Studio, --game to launch in standalone game mode, --scene for standalone scenes, and --run-benchmarks <dir> for automated 5-scenario GPU benchmarking.',
       },
     ],
   },
@@ -67,7 +68,7 @@ export const DOC_SECTIONS: DocSection[] = [
     blocks: [
       {
         type: 'p',
-        text: 'Run dist/HorizonEngine-0.32.0-Setup.exe (2.50 MB, Inno Setup 6.7.3) on Windows 10/11 (x64). An OpenGL 3.3 Core GPU and the .NET 8.0+ (x64) Runtime (Microsoft.NETCore.App + hostfxr.dll) are required.',
+        text: 'Run dist/HorizonEngine-0.37.0-Setup.exe (Inno Setup 6.7.3) on Windows 10/11 (x64). An OpenGL 3.3 Core GPU and the .NET 8.0+ (x64) Runtime (Microsoft.NETCore.App + hostfxr.dll) are required.',
       },
       {
         type: 'table',
@@ -125,7 +126,7 @@ export const DOC_SECTIONS: DocSection[] = [
         type: 'code',
         lang: 'hproj',
         label: 'examples/SkyCollectorCS/SkyCollectorCS.hproj',
-        code: 'HORIZON_PROJECT 1\nNAME "SkyCollectorCS"\nVERSION "0.32.0"\nENGINE_VERSION "0.32.0"\nASSET_REGISTRY "asset_registry.hreg"\nSTARTUP_SCENE "sky_collector_cs.hscene"\nASSETS_DIR "assets"\nSCENES_DIR "."\nSCRIPTS_DIR "."\nSCRIPT_ASSEMBLY "scripts/SkyCollectorCS.Scripts.dll"\nWINDOW 1280 720\nQUALITY medium\nEND_PROJECT',
+        code: 'HORIZON_PROJECT 1\nNAME "SkyCollectorCS"\nVERSION "0.37.0"\nENGINE_VERSION "0.37.0"\nASSET_REGISTRY "asset_registry.hreg"\nSTARTUP_SCENE "sky_collector_cs.hscene"\nASSETS_DIR "assets"\nSCENES_DIR "."\nSCRIPTS_DIR "."\nSCRIPT_ASSEMBLY "scripts/SkyCollectorCS.Scripts.dll"\nWINDOW 1280 720\nQUALITY medium\nEND_PROJECT',
       },
     ],
   },

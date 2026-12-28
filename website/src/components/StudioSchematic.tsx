@@ -8,7 +8,7 @@ export function StudioSchematic() {
             <i />
             <i />
           </div>
-          <span>Horizon Studio — Horizon Engine 0.32.0</span>
+          <span>Horizon Studio — Horizon Engine 0.37.0</span>
           <span>OpenGL 3.3</span>
         </div>
         <div className="studio-menubar" aria-hidden="true">

@@ -1,7 +1,7 @@
-# Horizon Engine — Official Documentation & Game Development Handbook (v0.32.0)
+# Horizon Engine — Official Documentation & Game Development Handbook (v0.37.0)
 
 **Subtitle:** From Your First Project to Your First Game  
-**Engine Version:** 0.32.0  
+**Engine Version:** 0.37.0  
 **Publisher:** Horizon Engine  
 **License:** MIT License (`LICENSE`)  
 
@@ -281,7 +281,7 @@ Horizon Studio is your creative workspace. Built with Dear ImGui and styled in H
 
 When you launch Horizon.exe without command-line flags, Horizon Studio opens directly into a clean split-pane IDE layout. Your preferred panel sizes, active bottom tab, visibility toggles, and snapping settings persist automatically in editor_layout.ini.
 
-> **NOTE:** Horizon v0.32.0 ships with Dear ImGui v1.91.9b (standard master branch), which does not include the optional docking branch. Panels are cleanly arranged in persistent split panes rather than drag-docked floating windows.
+> **NOTE:** Horizon v0.34.0 ships with Dear ImGui v1.91.9b (standard master branch), which does not include the optional docking branch. Instead, Horizon v0.33.0+ provides interactive 5 px resizable splitters with antique-brass hover highlights, minimum viewport protection, and versioned editor_layout.ini (HORIZON_LAYOUT 1) persistence.
 
 
 ### 7.1 Every Panel and Control
@@ -290,10 +290,10 @@ When you launch Horizon.exe without command-line flags, Horizon Studio opens dir
 | --- | --- | --- |
 | Main Menu Bar | File, Edit, Create, Play, Build, View, Help | Project/scene management, undo/redo, object creation, Play Mode, C# .csproj generation, panel toggles, About dialog. |
 | Top Toolbar | New, Save, Undo, Redo | Select/Move/Rotate/Scale | Global/Local | Snap, SnapCfg | Focus, Reset | Scene/Game | Persp/Ortho | PLAY (F5) | Export | Fast one-click access to transform tools, snapping increments, camera framing, live gameplay testing, and standalone exporting. |
-| Left Sidebar (Hierarchy) | + Cube, + Sphere, + Light, search box, visibility toggles, multi-select (Ctrl+Click), right-click menu, Saved Scenes list | Browse, search, organize, duplicate, delete, focus camera, and save objects as .hprefab prefabs. |
-| Central 3D Viewport | Offscreen OpenGL 3.3 FBO, ray-based object picking, antique brass selection boxes, 3D Move/Rotate/Scale gizmos | Navigate via RMB orbit / MMB pan / wheel zoom, click to select, drag gizmos, and drop assets directly into the workspace. |
-| Right Sidebar (Inspector) | Name, Tag, Visible, Transform, Mesh, PBR Material, Light, Physics, Audio Source, C# Scripts | Edit every property of the selected object with pre-edit undo transactions and dirty-state tracking. |
-| Bottom Drawer (6 Tabs) | Assets, Console, Profiler, C# Scripting, Build &amp; Export, Graphics &amp; Lighting | Import/reimport assets, inspect logs/warnings, profile FPS/physics broadphase, manage C# DLLs, export games, and tune graphics presets. |
+| Left Sidebar (Hierarchy) | + Cube, + Sphere, + Light, + Empty, search box (Ctrl+F), recursive tree nodes, drag-and-drop parenting, Scene Root bar, inline F2 rename, Shift+Click range select, Saved Scenes list | Organize parent–child scene hierarchies with cycle prevention, search breadcrumbs, multi-select, and prefab creation. |
+| Central 3D Viewport | Offscreen OpenGL 3.3 FBO, ray-based object picking, antique brass selection boxes, 3D Move/Rotate/Scale gizmos, Asset Browser drop target | Navigate via RMB orbit / MMB pan / wheel zoom, click to select, drag gizmos, and drop models, textures, or prefabs directly into the scene. |
+| Right Sidebar (Inspector) | Parent readout/Unparent, multi-object mixed-value Transform &amp; Material delta editing, Reset/Remove buttons, Light, Physics, Audio Source, C# Scripts | Edit single or multiple selected objects with pre-edit undo transactions and dirty-state tracking. |
+| Bottom Drawer (6 Tabs) | Assets (3-pane Asset Browser), Console, Profiler, C# Scripting, Build &amp; Export, Graphics &amp; Lighting | Browse folders, preview real OpenGL texture thumbnails and 3D wireframe models, drag assets to viewport, inspect logs, profile FPS/physics, manage C# DLLs, and export games. |
 | Status Bar | Version, scene name + * dirty flag, undo count, selected count, FPS, status message | At-a-glance health and unsaved-changes awareness. |
 
 
@@ -324,7 +324,7 @@ A Project bundles your configuration (.hproj), startup scene, assets, scripts, p
 MyFirstGame\
 ├── MyFirstGame.hproj         # Project manifest (HORIZON_PROJECT 1)
 ├── asset_registry.hreg       # Stable GUID asset registry (auto-managed)
-├── assets\                   # Models (.obj), textures (.bmp/.tga/.ppm), audio (.wav)
+├── assets\                   # Models (.obj/.gltf/.glb), textures (.png/.jpg/.bmp/.tga/.ppm), audio (.wav)
 ├── scenes\
 │   └── main.hscene           # Startup scene (HORIZON_SCENE 2)
 ├── scripts\                  # C# source files & compiled *.Scripts.dll
@@ -474,7 +474,7 @@ Every GameObject has a Transform component describing where it sits in 3D space 
 
 ## Chapter 13: Materials and Rendering
 
-Horizon Engine v0.32.0 uses an OpenGL 3.3 Core renderer featuring a Cook-Torrance GGX Physically Based Rendering (PBR) shader, procedural textures, depth-only shadows, a gradient skybox, ACES filmic tone mapping, and alpha-blended transparency.
+Horizon Engine v0.34.0 uses an OpenGL 3.3 Core renderer featuring a Cook-Torrance GGX Physically Based Rendering (PBR) shader, PNG/JPEG/BMP/TGA/PPM textures, depth-only shadows, a gradient skybox, ACES filmic tone mapping, and alpha-blended transparency.
 
 *[Vector Diagram: rendering_pipeline]*
 
@@ -502,7 +502,7 @@ Physically based materials describe how light reacts with a surface using intuit
 | Medium (Default) | Cook-Torrance PBR | 1024×1024 PCF | 4 | On / Off |
 | High | Cook-Torrance PBR | 2048×2048 PCF | 8 | On / On (Soft Glow) |
 
-> **LIMITATION:** Honest Bloom Note: In v0.32.0, the optional Soft Glow toggle applies a lightweight single-pass bright-threshold lift inside the PBR fragment shader. It is not a multi-pass HDR separable Gaussian blur bloom pipeline. This label was clarified in v0.31.0 to accurately reflect the implementation.
+> **LIMITATION:** Honest Bloom Note: In v0.34.0, the optional Soft Glow toggle applies a lightweight single-pass bright-threshold lift inside the PBR fragment shader. It is not a multi-pass HDR separable Gaussian blur bloom pipeline.
 
 
 ## Chapter 14: Lighting
@@ -618,34 +618,34 @@ Inside GameBehaviour.Update(float deltaTime), poll keyboard state using Input.Ge
 
 ## Chapter 18: Asset Management
 
-Horizon Engine v0.32.0 builds on the project-relative asset pipeline introduced in v0.31.0, centered around PathResolver, AssetRegistry (asset_registry.hreg), stable FNV-1a GUIDs, generation-based GPU cache invalidation, and safe decoder hardening.
+Horizon Engine v0.34.0 delivers the complete 3-pane Asset Browser, glTF 2.0 / GLB model importing, PNG / JPEG texture decoding, interactive previews, viewport drag-and-drop, and Asset Registry v2 (HORIZON_ASSET_REGISTRY 2, backwards compatible with v1).
 
 *[Vector Diagram: asset_pipeline]*
 
 
 ### 18.1 Verified Supported Formats
 
-| Type | Supported Extensions | Notes & Hardening (v0.31.0) |
+| Type | Supported Extensions | Notes & Hardening (v0.34.0) |
 | --- | --- | --- |
-| 3D Models | .obj | Loaded via ObjLoader (positions, normals, UVs, triangulated faces). |
-| Textures | .bmp (24/32-bit), .tga (uncompressed &amp; RLE), .ppm (P6 binary) | Hardened max dim 8192 px / 128 MB, overflow guards, BMP BI_BITFIELDS rejection, TGA horizontal-origin fix (desc &amp; 0x10), strict RLE bounds checks. |
-| Audio | .wav (PCM) | Loaded via AudioEngine::loadWavFile() or drag-and-drop. |
-| Horizon Files | .hproj, .hscene, .hprefab, .hreg, .dll | Project, scene, prefab, asset registry, and compiled C# script assemblies. |
+| 3D Models | .obj, .gltf, .glb | ObjLoader + GltfLoader (vendored MIT cgltf.h): positions, normals, UVs, PBR material factors, two-pass multi-mesh hierarchies, external .bin/texture dependency tracking. |
+| Textures | .png, .jpg/.jpeg, .bmp, .tga, .ppm | stb_image.h (MIT OR Unlicense) for PNG/JPEG plus hardened BMP/TGA/PPM decoders. Pre-decode max dim 8192 px / 128 MB, overflow guards, strict bounds validation. |
+| Audio | .wav (PCM) | Loaded via AudioEngine::loadWavFile() with Preview playback in the Asset Browser. |
+| Horizon Files | .hproj, .hscene, .hprefab, .hreg, .dll | Project, scene, prefab, asset registry v2, and compiled C# script assemblies. |
 
-> **LIMITATION:** Not supported: .png, .jpg/.jpeg, .fbx, .gltf/.glb, .mp3, and .ogg are not implemented. Convert textures to .bmp/.tga/.ppm, models to .obj, and audio to PCM .wav before importing.
-
-
-### 18.2 Stable GUIDs &amp; Duplicate Filename Protection
-
-Each discovered file under assets/ is registered in asset_registry.hreg with an FNV-1a GUID, normalized forward-slash relative path, asset type, file size, last-write timestamp, content hash, import generation, and missing flag. Two files sharing a stem in different folders—such as assets/terrain/stone.bmp and assets/buildings/stone.tga—receive distinct GUIDs and cache keys and never collide.
+> **LIMITATION:** Not yet supported: .fbx, skeletal glTF animations/rigs, .mp3, and .ogg are not implemented.
 
 
-### 18.3 Path Security, Reimport &amp; Missing Asset Diagnostics
+### 18.2 Asset Registry v2, Stable GUIDs &amp; Portability
 
-- Traversal protection: PathResolver::resolveInProject() rejects .. escapes and absolute paths outside the project root.
-- Legacy migration: Old v0.30 absolute paths located inside the project root automatically migrate to portable relative paths when loaded.
-- Reimport Changed: Click Assets → Reimport Changed in the bottom drawer to detect modified files, reload pixels, and bump TextureData::generation so Renderer refreshes the GPU texture without stale data.
-- Missing assets: Listed in red inside the Assets tab and logged cleanly—Horizon never crashes or substitutes an unrelated texture.
+Each discovered file under assets/ is registered in asset_registry.hreg (HORIZON_ASSET_REGISTRY 2, compatible with v1) with an FNV-1a GUID, normalized forward-slash relative path, asset type, file size, last-write timestamp, content hash, import generation, importSettings, external dependencies, and missing flag. Renaming or moving an asset via the Asset Browser or AssetManager::renameOrMoveAsset() preserves its exact GUID. Identical-content files across folders are flagged by findDuplicatesByHash().
+
+
+### 18.3 Dedicated Asset Browser, Previews &amp; Viewport Drag-and-Drop
+
+- 3-Pane Browser: Left folder tree (with + Create Folder), center Grid / List view (persisted in editor_layout.ini) with search, type filter, sorting, and right-click context menu, plus right Info &amp; Preview pane.
+- Real Previews: Cached OpenGL texture thumbnails (Renderer::getPreviewTextureId()), interactive 3D wireframe orbit model preview (drag orbit, wheel zoom, vertex/triangle/dep counts), and WAV playback preview.
+- Viewport Drag-and-Drop: Drag models (preserving multi-mesh glTF hierarchies), textures, prefabs, or scenes directly onto the Scene Viewport with full undo/redo and dirty-state tracking.
+- Project Portability: Verified by automated relocation testing—copying a complete project folder to a new location and deleting the original reopens all scenes, GUIDs, GLB meshes, and PNG textures with zero missing assets.
 
 
 ---
@@ -1100,8 +1100,9 @@ Below are all command-line arguments verified directly inside src/main.cpp. Argu
 | --- | --- | --- |
 | (none) | — | Launches Horizon Studio editor at 1280×720. |
 | --game | &lt;path.hproj&gt; | Launches directly into Standalone Game Mode (no editor chrome), loads project &amp; startup scene, exits with code 1 on failure. |
+| --project | &lt;path.hproj&gt; | Opens a project directly inside Horizon Studio Editor (loads registry, scans assets, opens startup scene). |
 | --scene | &lt;path.hscene&gt; | Opens a specific scene directly in Horizon Studio (reports error popup if load fails). |
-| --version | — | Prints Horizon Engine 0.32.0 and exits immediately with code 0. |
+| --version | — | Prints Horizon Engine 0.34.0 and exits immediately with code 0. |
 
 ```powershell
 Horizon.exe
@@ -1144,29 +1145,28 @@ Quick symptom → cause → verified solution guide for common installation, edi
 
 ## Chapter 29: Known Limitations and Roadmap
 
-Transparency builds trust. Below is the honest status of what Horizon Engine v0.32.0 does not include today, alongside the planned roadmap through v0.35.0 (see docs/ROADMAP.md; no promised release dates).
+Transparency builds trust. Below is the honest status of what Horizon Engine v0.34.0 does not include today, alongside planned future milestones (see docs/ROADMAP.md; no promised release dates).
 
 
-### 29.1 Current Known Limitations (v0.32.0)
+### 29.1 Current Known Limitations (v0.34.0)
 
 | Area | Current Limitation |
 | --- | --- |
 | Rendering | Soft Glow is a single-pass bright-threshold lift, not multi-pass HDR separable Gaussian blur bloom. Max 8 active point lights. |
 | Physics | Box colliders are axis-aligned AABBs (no OBB rotation). No angular velocity, torque, or joints. |
-| Editor UI | Dear ImGui v1.91.9b master branch (no docking branch). Hierarchy remains flat for parenting UX improvements. |
+| Editor UI | Dear ImGui v1.91.9b master branch (no floating docking branch); uses resizable split panes saved in editor_layout.ini. |
 | In-Game UI | No built-in 2D Canvas/HUD widget editor for player score overlays. |
 | C# Scripting | No built-in breakpoint debugger (use /debug:portable PDBs externally). Play-mode input forwards WASD/Arrows/Space only (no mouse/gamepad API in C# yet). |
-| Asset Formats | No .png, .jpg, .fbx, .gltf, .mp3, or .ogg decoders. Supported: .obj, .bmp, .tga, .ppm, PCM .wav. |
+| Asset Formats | No .fbx, skeletal glTF animations/rigs, .mp3, or .ogg decoders. Supported: .obj, .gltf, .glb, .png, .jpg/.jpeg, .bmp, .tga, .ppm, PCM .wav. |
 | Audio | 2D playback via Windows winmm; no 3D positional audio or DSP effects. |
 | Packaging | Unsigned local installer (no Authenticode certificate yet). Full transactional rollback on hard process kill not implemented. |
-| Verification | All 14 CTest suites pass in Release &amp; Debug and isolated silent installer/upgrade flows are verified; clean-VM no-.NET UI dialog remains manual. |
+| Verification | All 15 CTest suites pass in Release &amp; Debug (MSVC /W4); real GUI screenshots verified for v0.33.0 &amp; v0.34.0. |
 
 
-### 29.2 Planned Roadmap (v0.33.0 – v0.35.0)
+### 29.2 Future Roadmap
 
-- v0.33.0 — Asset Pipeline &amp; Content Creation: PNG/JPEG texture support, glTF 2.0 importing, asset thumbnails and previews, drag-and-drop viewport placement, dependency tracking, material editing improvements, and enhanced reimport/missing-asset diagnostics.
-- v0.34.0 — Physics, Gameplay &amp; Runtime: Improved rigid-body physics, oriented box (OBB) colliders, refined collision layers/masks, trigger events, better audio/gameplay integration, strict Play/Stop/Restart state isolation, and C# gameplay API improvements.
-- v0.35.0 — Professional Editor &amp; Developer Experience: Resizable/dockable panels, better hierarchy and grouping, multi-object Inspector improvements, C# debugging/error reporting, CPU/GPU profiling improvements, build/export presets, project templates, and automated project validation.
+- Completed: v0.32.0 (Viewport Interaction), v0.33.0 (Editor Refinement), v0.34.0 (Complete Asset Pipeline).
+- Planned: Physics/Gameplay &amp; OBB/trigger refinements, C# diagnostics/IDE integration, build presets, automated pre-export validation, and Linux/macOS packaging exploration.
 
 
 ---
@@ -1290,9 +1290,9 @@ No. Running Horizon Studio or playing exported games only requires the .NET 8.0 
 Yes. OpenGL 3.3 Core is specifically targeted for integrated hardware. Use the Low preset for fastest performance or Medium for PBR + 1K shadows.
 
 
-#### Why can't I import PNG or FBX files?
+#### Which asset formats are supported?
 
-Horizon avoids heavyweight external asset dependencies. Supported formats in v0.32.0 are .obj models, .bmp/.tga/.ppm textures, and PCM .wav audio.
+Supported formats in v0.34.0 are .obj, .gltf, and .glb models; .png, .jpg/.jpeg, .bmp, .tga, and .ppm textures; and PCM .wav audio. .fbx, skeletal glTF animation, .mp3, and .ogg are not yet implemented.
 
 
 #### Can I open old v0.30 projects?
@@ -1351,9 +1351,11 @@ ctest --test-dir build/development --output-on-failure
 | GLFW 3.4 | Cross-platform window creation, OpenGL context, keyboard/mouse/drop input |
 | GLAD | OpenGL 3.3 Core function loader (bundled in external/glad/) |
 | Dear ImGui v1.91.9b | Immediate-mode GUI powering Horizon Studio editor panels |
+| stb_image.h | Single-header PNG &amp; JPEG decoder (MIT OR Unlicense, Sean Barrett) |
+| cgltf.h | Single-header glTF 2.0 &amp; GLB loader (MIT License, Johannes Kuhlmann) |
 | .NET CoreCLR (hostfxr) | Dynamic managed runtime hosting C# gameplay scripts |
 | Roslyn C# Compiler | Compiles Horizon.Core.dll, Horizon.Runtime.dll, and user scripts |
-| Inno Setup 6 | Builds HorizonEngine-0.32.0-Setup.exe Windows installer |
+| Inno Setup 6 | Builds HorizonEngine-0.34.0-Setup.exe Windows installer |
 | ReportLab &amp; PyMuPDF | Generates and verifies this Official PDF Handbook |
 
 

@@ -9,6 +9,15 @@
 
 namespace horizon
 {
+    // Lightweight sidecar attached to an undo/redo entry when a reusable .hmat
+    // asset is edited, keeping World, AssetManager cache, and .hmat on disk in sync.
+    struct MaterialUndoPatch
+    {
+        std::string relativePath;
+        std::string beforeFileContents;
+        std::string afterFileContents;
+    };
+
     class EditorHistory
     {
     public:
@@ -17,20 +26,29 @@ namespace horizon
         // Immediate single-step snapshot (captured BEFORE mutating world).
         void pushSnapshot(const World& world, const std::string& label = {});
 
+        // Single-step snapshot paired with a .hmat before/after serialized payload.
+        void pushMaterialSnapshot(
+            const World& world,
+            const std::string& label,
+            const MaterialUndoPatch& patch
+        );
+
         // Multi-frame edit transaction API (used by sliders, text edits, gizmo drags).
-        // Captures pre-edit state once when editing begins; commits exactly ONE undo
-        // entry when editing ends so drags never spam full-world snapshots.
         void beginTransaction(const World& world, const std::string& label = {});
         bool commitTransaction(bool changed);
         void cancelTransaction();
         bool isTransactionActive() const noexcept;
         const std::string& getTransactionLabel() const noexcept;
 
+        // Updates the material patch's after-state on the most recent undo entry
+        // (used at the end of a material slider drag so 1 drag = 1 undo transaction).
+        bool updateLastMaterialPatchAfter(const std::string& afterFileContents);
+
         bool canUndo() const noexcept;
         bool canRedo() const noexcept;
 
-        bool undo(World& world);
-        bool redo(World& world);
+        bool undo(World& world, MaterialUndoPatch* outPatch = nullptr);
+        bool redo(World& world, MaterialUndoPatch* outPatch = nullptr);
 
         void clear();
 
@@ -44,6 +62,8 @@ namespace horizon
         {
             std::string label;
             std::unique_ptr<World> snapshot;
+            bool hasMaterialPatch = false;
+            MaterialUndoPatch materialPatch;
         };
 
         std::size_t limit;

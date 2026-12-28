@@ -1,8 +1,31 @@
 # Horizon Engine — Development Roadmap (v0.32.0 – v0.35.0)
 
-This roadmap defines Horizon Engine's completed **v0.32.0** baseline and the planned engineering targets through **v0.35.0**. Dates are intentionally omitted for future milestones—releases ship when acceptance criteria are genuinely met and verified.
+This roadmap defines Horizon Engine's completed **v0.32.0**, **v0.33.0**, and **v0.34.0** releases alongside planned targets for **v0.35.0+**. Dates are intentionally omitted for future milestones—releases ship when acceptance criteria are genuinely met and verified.
 
 All future items are **planned targets**, not completed features. Horizon Engine remains committed to **C++20**, **OpenGL 3.3 Core**, **GLFW**, **Dear ImGui**, **.NET 8+ CoreCLR C# scripting (ABI v2)**, lightweight performance on integrated GPUs, and free MIT-licensed open-source development.
+
+---
+
+## Completed: v0.34.0 — Complete Asset Pipeline
+
+**Status:** Completed & Verified (15/15 Release & Debug CTest suites, MSVC `/W4`, 0 warnings)
+
+- **Dedicated 3-Pane Asset Browser:** Folder tree (`+ Create Folder`), Grid/List views (persisted in `editor_layout.ini`), search, type filters, sorting, right-click context menus, duplicate content-hash & missing-asset badges, rename (GUID-preserving), delete confirmation, and **viewport drag-and-drop**.
+- **glTF 2.0 & GLB Model Importing:** Vendored MIT **`external/cgltf/cgltf.h`** via `GltfLoader` preserving geometry, normals, UVs, PBR metallic-roughness factors, two-pass multi-mesh node hierarchies, and external `.bin`/texture dependency tracking alongside `.obj`.
+- **PNG & JPEG Texture Importing:** Vendored MIT/Unlicense **`external/stb/stb_image.h`** with pre-decode dimension/memory bounds (`8192×8192`, `128 MB`), preserving hardened BMP/TGA/PPM decoders.
+- **Asset Previews:** Real OpenGL texture thumbnails (`Renderer::getPreviewTextureId()`), interactive 3D wireframe orbit model preview, and audio preview playback.
+- **Asset Registry v2 (`HORIZON_ASSET_REGISTRY 2`):** Backwards compatible with v1, storing `importSettings` and `dependencies`, stable GUID preservation on rename/move, duplicate hash detection, and verified full project directory relocation portability.
+
+---
+
+## Completed: v0.33.0 — Editor Refinement
+
+**Status:** Completed & Verified (15/15 Release & Debug CTest suites, MSVC `/W4`, 0 warnings, real GUI screenshot verified)
+
+- **Resizable Panels & Versioned Layout:** 5 px vertical/horizontal splitters with antique-brass highlights, minimum viewport clamp, versioned `editor_layout.ini` (`HORIZON_LAYOUT 1`), legacy `v0.32.0` compatibility, and `View → Reset Workspace Layout`.
+- **Tree Hierarchy & Scene Graph:** Recursive expandable/collapsible `ImGui::TreeNodeEx` nodes, drag-and-drop parenting + `Scene Root` drop bar, cycle prevention (`World::canReparent`), inline `F2` rename, `Shift+Click` range selection, and `Ctrl+F` search breadcrumbs.
+- **Multi-Object Inspector & Shortcuts:** Mixed-value Transform & PBR Material delta editing (single undo transaction per drag), Reset/Remove controls, plus guarded `Q/W/E/R`, `F2`, `Ctrl+F`, and `Ctrl+1/2/3` shortcuts.
+- **Automated Coverage:** Added `EditorRefinementTest` (15th CTest suite).
 
 ---
 
