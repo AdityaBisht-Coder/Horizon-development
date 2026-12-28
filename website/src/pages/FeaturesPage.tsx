@@ -14,10 +14,10 @@ export function FeaturesPage() {
     <>
       <section className="page-hero">
         <div className="container">
-          <div className="eyebrow">Verified Against v0.37.0 Source</div>
+          <div className="eyebrow">Verified Against v0.37.1 Source</div>
           <h1>Engine Features</h1>
           <p>
-            Every capability listed below is audited directly against the Horizon Engine v0.37.0
+            Every capability listed below is audited directly against the Horizon Engine v0.37.1
             codebase—clearly separating implemented systems, scoped partial features, and planned
             future work.
           </p>

@@ -129,7 +129,7 @@ PART = {
                 ("h3", "Will Horizon run on an integrated Intel GPU?"),
                 ("p", "Yes. OpenGL 3.3 Core is specifically targeted for integrated hardware. Use the <code>Low</code> preset for fastest performance or <code>Medium</code> for PBR + 1K shadows."),
                 ("h3", "Which asset formats are supported?"),
-                ("p", "Supported formats in v0.34.0 are <code>.obj</code>, <code>.gltf</code>, and <code>.glb</code> models; <code>.png</code>, <code>.jpg</code>/<code>.jpeg</code>, <code>.bmp</code>, <code>.tga</code>, and <code>.ppm</code> textures; and PCM <code>.wav</code> audio. <code>.fbx</code>, skeletal glTF animation, <code>.mp3</code>, and <code>.ogg</code> are not yet implemented."),
+                ("p", "Supported formats in v0.37.1 are <code>.obj</code>, <code>.gltf</code>, and <code>.glb</code> models; <code>.png</code>, <code>.jpg</code>/<code>.jpeg</code>, <code>.bmp</code>, <code>.tga</code>, and <code>.ppm</code> textures; <code>.hmat</code> reusable PBR materials; and PCM <code>.wav</code> audio. <code>.fbx</code>, skeletal glTF animation, <code>.mp3</code>, and <code>.ogg</code> are not yet implemented."),
                 ("h3", "Can I open old v0.30 projects?"),
                 ("p", "Yes. <code>HORIZON_PROJECT 1</code> and <code>HORIZON_SCENE 1/2</code> files stay compatible. Opening a v0.30 project automatically scans <code>assets/</code>, creates <code>asset_registry.hreg</code>, and migrates in-project absolute paths to relative paths."),
                 ("h3", "Where are my projects stored when I uninstall?"),
@@ -185,7 +185,7 @@ PART = {
                      ["<b>cgltf.h</b>", "Single-header glTF 2.0 &amp; GLB loader (MIT License, Johannes Kuhlmann)"],
                      ["<b>.NET CoreCLR (<code>hostfxr</code>)</b>", "Dynamic managed runtime hosting C# gameplay scripts"],
                      ["<b>Roslyn C# Compiler</b>", "Compiles <code>Horizon.Core.dll</code>, <code>Horizon.Runtime.dll</code>, and user scripts"],
-                     ["<b>Inno Setup 6</b>", "Builds <code>HorizonEngine-0.34.0-Setup.exe</code> Windows installer"],
+                     ["<b>Inno Setup 6</b>", "Builds <code>HorizonEngine-0.37.1-Setup.exe</code> Windows installer"],
                      ["<b>ReportLab &amp; PyMuPDF</b>", "Generates and verifies this Official PDF Handbook"],
                  ],
                  [0.30, 0.70]),
@@ -204,7 +204,7 @@ PART = {
                  "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
                  "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
                  "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.",
-                 "LICENSE — active license of Horizon Engine v0.34.0"),
+                 "LICENSE — active license of Horizon Engine v0.37.1"),
                 ("p", "<i>Thank you for building with Horizon Engine. Keep it lightweight, keep it open, and have fun shipping your game.</i>"),
             ],
         },

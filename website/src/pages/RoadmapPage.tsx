@@ -9,7 +9,7 @@ export function RoadmapPage() {
           <h1>Roadmap</h1>
           <p>
             Grounded in the actual Git history, CHANGELOG.md, and <code className="inline-code">docs/ROADMAP.md</code>
-            for Horizon Engine v0.37.0. Planned targets carry no promised release dates.
+            for Horizon Engine v0.37.1. Planned targets carry no promised release dates.
           </p>
         </div>
       </section>

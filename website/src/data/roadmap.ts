@@ -13,8 +13,14 @@ export const ROADMAP_GROUPS: RoadmapGroup[] = [
     title: 'Completed Milestones',
     badge: 'Shipped',
     tone: 'ok',
-    description: 'Verified directly in Git history, CHANGELOG.md, 18/18 CTest suites, and dist/ outputs.',
+    description: 'Verified directly in Git history, CHANGELOG.md, 19/19 CTest suites, and dist/ outputs.',
     items: [
+      {
+        version: 'v0.37.1',
+        title: 'Critical Reliability Hotfix, Website & Handbook Modernization',
+        detail:
+          'Transactional ProjectManager::openProjectTransactional() + AssetManager::swap() fix in Editor::openProjectByPath() preventing false-positive project opens, stale state mixing, or demo fallbacks when startup scenes fail to load; ProjectOpenHotfixTest (19/19 suites); modernized website and Official Handbook v0.37.1.',
+      },
       {
         version: 'v0.37.0',
         title: 'Stability, Reliability & Release Quality',

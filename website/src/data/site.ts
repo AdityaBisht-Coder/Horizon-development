@@ -1,8 +1,8 @@
 export const SITE = {
   name: 'Horizon Engine',
   editorName: 'Horizon Studio',
-  version: '0.37.0',
-  versionTag: 'v0.37.0',
+  version: '0.37.1',
+  versionTag: 'v0.37.1',
   license: 'MIT',
   platform: 'Windows 10/11 (x64)',
   graphicsApi: 'OpenGL 3.3 Core',
@@ -15,16 +15,16 @@ export const SITE = {
   releasesUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/releases',
   dotnetUrl: 'https://dotnet.microsoft.com/en-us/download/dotnet/8.0',
   innoUrl: 'https://www.innosetup.com',
-  installerFile: './downloads/HorizonEngine-0.37.0-Setup.exe',
-  installerName: 'HorizonEngine-0.37.0-Setup.exe',
-  installerSize: '2.64 MB (2,772,799 bytes)',
-  installerSha256: '9FCF46CCE81F9297384660C24FCD1E747D006EDEF22403E7F1414C00F531E56F',
-  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.37.0.pdf',
-  handbookName: 'HorizonEngine-Official-Documentation-v0.37.0.pdf',
+  installerFile: './downloads/HorizonEngine-0.37.1-Setup.exe',
+  installerName: 'HorizonEngine-0.37.1-Setup.exe',
+  installerSize: '2.65 MB (2,775,303 bytes)',
+  installerSha256: 'B9A5A02EF67A66044C0A03956B310978E1A07682E2AA976031BA1B8BC13374E0',
+  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.37.1.pdf',
+  handbookName: 'HorizonEngine-Official-Documentation-v0.37.1.pdf',
   handbookSize: '0.32 MB (58 pages)',
-  handbookSha256: '1F880031841BB04055CA6980F6F810A855702A5D58FE0809C936E0AF4DDEC32C',
+  handbookSha256: '17020E0A729AD68F9E2D74BE21D082048FD235CB9ABB634B45372ED568489476',
   logo: './assets/horizon-logo.png',
-  testSummary: '18/18 CTest suites passing in Release & Debug (MSVC /W4, 0 warnings)',
+  testSummary: '19/19 CTest suites passing in Release & Debug (MSVC /W4, 0 warnings)',
 } as const;
 
 export type PageRoute =
@@ -67,6 +67,25 @@ export interface ArchiveRelease {
 }
 
 export const PREVIOUS_RELEASES: ArchiveRelease[] = [
+  {
+    version: '0.37.0',
+    tag: 'v0.37.0',
+    title: 'Stability, Reliability & Release Quality',
+    notes:
+      'Atomic .hproj and editor_layout.ini writes, project name/path validation, clean state reset on project switch, synced MaterialUndoPatch undo/redo, duplicate GUID/path rejection in AssetRegistry, Profiler Min 0.00 ms fix, automated --run-benchmarks 5-scenario exports, and StabilityV37Test (18/18 suites).',
+    installer: {
+      name: 'HorizonEngine-0.37.0-Setup.exe',
+      href: './downloads/HorizonEngine-0.37.0-Setup.exe',
+      size: '2.64 MB (2,772,799 bytes)',
+      sha256: '9FCF46CCE81F9297384660C24FCD1E747D006EDEF22403E7F1414C00F531E56F',
+    },
+    handbook: {
+      name: 'HorizonEngine-Official-Documentation-v0.37.0.pdf',
+      href: './downloads/HorizonEngine-Official-Documentation-v0.37.0.pdf',
+      size: '0.32 MB (58 pages)',
+      sha256: '1F880031841BB04055CA6980F6F810A855702A5D58FE0809C936E0AF4DDEC32C',
+    },
+  },
   {
     version: '0.36.0',
     tag: 'v0.36.0',
@@ -208,10 +227,10 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Which asset formats are currently supported?',
-    a: 'Verified supported formats in v0.37.0 are .obj, .gltf, and .glb 3D models; .png, .jpg/.jpeg, .bmp, .tga, and .ppm textures; .hmat PBR material assets; and uncompressed PCM .wav audio. FBX, skeletal glTF animations, MP3, and OGG decoders are not yet implemented.',
+    a: 'Verified supported formats in v0.37.1 are .obj, .gltf, and .glb 3D models; .png, .jpg/.jpeg, .bmp, .tga, and .ppm textures; .hmat PBR material assets; and uncompressed PCM .wav audio. FBX, skeletal glTF animations, MP3, and OGG decoders are not yet implemented.',
   },
   {
-    q: 'Are v0.31–v0.36 projects compatible with v0.37.0?',
+    q: 'Are v0.31–v0.37.0 projects compatible with v0.37.1?',
     a: 'Yes. HORIZON_PROJECT 1, HORIZON_SCENE 1/2, and HORIZON_ASSET_REGISTRY 1/2 files remain compatible. Opening an older project automatically scans assets/, updates asset_registry.hreg, and migrates in-project absolute paths to portable relative paths.',
   },
   {

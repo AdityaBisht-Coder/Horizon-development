@@ -1101,4 +1101,16 @@ namespace horizon
         ++textureCacheVersion;
         registerBuiltInTextures();
     }
+
+    void AssetManager::swap(AssetManager& other) noexcept
+    {
+        std::swap(projectRoot, other.projectRoot);
+        std::swap(registry, other.registry);
+        meshes.swap(other.meshes);
+        textures.swap(other.textures);
+        materials.swap(other.materials);
+        keyByGuid.swap(other.keyByGuid);
+        diagnostics.swap(other.diagnostics);
+        std::swap(textureCacheVersion, other.textureCacheVersion);
+    }
 }

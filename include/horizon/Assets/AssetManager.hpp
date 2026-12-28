@@ -117,6 +117,7 @@ namespace horizon
         std::size_t applyMaterialToWorld(const std::string& relPath, World& world) const;
 
         void clear();
+        void swap(AssetManager& other) noexcept;
 
     private:
         std::filesystem::path projectRoot;

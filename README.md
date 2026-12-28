@@ -5,15 +5,21 @@
 <details open>
 <summary><strong>Project snapshot</strong></summary>
 
-- **Current version:** 0.37.0
+- **Current version:** 0.37.1
 - **Brand / Identity:** Horizon Studio · Graphite (`#16171A`) · Dark Charcoal (`#1F2126`) · Antique Brass (`#C59B4E`) · Warm Silver (`#C8C4BC`)
 - **Native Core:** C++20 · OpenGL 3.3 Core · GLFW 3.4 · Dear ImGui 1.91.9b
 - **Scripting:** C# (.NET 8+ CoreCLR via `hostfxr`, C-ABI v2)
 - **Scene / Project / Material / Registry Formats:** `HORIZON_SCENE 2` (v1 compatible) · `HORIZON_PROJECT 1` · `HORIZON_MATERIAL 1` · `HORIZON_ASSET_REGISTRY 2` (v1 compatible) · `.hprefab`
-- **Automated Tests:** 18 CTest suites (17 native + 1 optional managed `ScriptingTest`)
-- **Distribution:** `dist/HorizonEngine-v0.37.0/`
+- **Automated Tests:** 19 CTest suites (18 native + 1 optional managed `ScriptingTest`)
+- **Distribution:** `dist/HorizonEngine-v0.37.1/`
 
 </details>
+
+## What's New in v0.37.1 (Critical Reliability Hotfix)
+
+- **Transactional Project Opening & Rollback:** `ProjectManager::openProjectTransactional()` + `Editor::openProjectByPath()` now stage `.hproj`, assets, and startup scene before committing. Invalid configs, missing startup scenes, or corrupted startup scenes return `false`, preserve the exact error message, never fall back to the demo scene, never rewrite the asset registry, and leave any previously open project completely intact.
+- **Website & Official Handbook Modernization:** Refreshed `website/` (`package.json`, `index.html`, pages, data) and all 8 parts of `HorizonEngine-Official-Documentation-v0.37.1.pdf` against the actual v0.37.1 source code.
+- **Regression Suite:** Added `ProjectOpenHotfixTest` (19th CTest suite).
 
 ## What's New in v0.37.0 (Stability, Reliability & Release Quality)
 

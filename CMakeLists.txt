@@ -4,7 +4,7 @@ if(POLICY CMP0169)
     cmake_policy(SET CMP0169 OLD)
 endif()
 
-project(HorizonEngine VERSION 0.37.0 LANGUAGES C CXX)
+project(HorizonEngine VERSION 0.37.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -442,6 +442,13 @@ else()
     message(STATUS "ScriptingTest skipped: Roslyn csc or .NET 8+ shared runtime not found.")
 endif()
 
+add_executable(ProjectOpenHotfixTest tests/ProjectOpenHotfixTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
+target_include_directories(ProjectOpenHotfixTest PRIVATE include external/glad/include external/stb external/cgltf)
+target_link_libraries(ProjectOpenHotfixTest PRIVATE OpenGL::GL)
+if(WIN32)
+    target_link_libraries(ProjectOpenHotfixTest PRIVATE winmm psapi)
+endif()
+
 add_executable(StabilityV37Test tests/StabilityV37Test.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
 target_include_directories(StabilityV37Test PRIVATE include external/glad/include external/stb external/cgltf)
 target_link_libraries(StabilityV37Test PRIVATE OpenGL::GL)
@@ -464,7 +471,7 @@ target_compile_definitions(ProjectAndSystemsTest PRIVATE
 
 if(MSVC)
     foreach(t
-        CameraTest ProfilerTest ProfilerAdvancedTest StabilityV37Test SceneSerializerTest SceneStorageTest MathTest
+        CameraTest ProfilerTest ProfilerAdvancedTest StabilityV37Test ProjectOpenHotfixTest SceneSerializerTest SceneStorageTest MathTest
         AssetsTest PhysicsTest AudioTest WorldAndGameTest ProjectAndSystemsTest
         EditorStabilityTest AssetPipelineTest ViewportInteractionTest EditorRefinementTest MaterialAssetTest
     )
@@ -477,6 +484,7 @@ if(BUILD_TESTING)
     add_test(NAME ProfilerTest COMMAND ProfilerTest)
     add_test(NAME ProfilerAdvancedTest COMMAND ProfilerAdvancedTest)
     add_test(NAME StabilityV37Test COMMAND StabilityV37Test)
+    add_test(NAME ProjectOpenHotfixTest COMMAND ProjectOpenHotfixTest)
     add_test(NAME SceneSerializerTest COMMAND SceneSerializerTest)
     add_test(NAME SceneStorageTest COMMAND SceneStorageTest)
     add_test(NAME MathTest COMMAND MathTest)

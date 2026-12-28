@@ -9,6 +9,9 @@
 
 namespace horizon
 {
+    class AssetManager;
+    class World;
+
     enum class ProjectTemplate
     {
         Empty3D,
@@ -50,6 +53,18 @@ namespace horizon
             const std::string& projectName,
             ProjectTemplate tmpl,
             ProjectConfig& outConfig,
+            std::string* errorMessage = nullptr
+        );
+
+        // v0.37.1: Loads .hproj, scans assets, and parses the startup scene into isolated
+        // staged instances before committing. On any failure (invalid .hproj, missing
+        // startup scene, corrupted startup scene), returns false with a clear error message
+        // and leaves outConfig, outAssets, and outWorld completely unchanged.
+        static bool openProjectTransactional(
+            const std::filesystem::path& hprojPath,
+            ProjectConfig& outConfig,
+            AssetManager& outAssets,
+            World& outWorld,
             std::string* errorMessage = nullptr
         );
 

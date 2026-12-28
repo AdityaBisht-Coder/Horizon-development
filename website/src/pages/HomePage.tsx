@@ -85,7 +85,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             <div className="hero-facts">
               <span><Cpu size={14} /> C++20 Native Core</span>
               <span><FileCode2 size={14} /> C# CoreCLR Scripting</span>
-              <span><Gauge size={14} /> 2.50 MB Installer</span>
+              <span><Gauge size={14} /> 2.65 MB Installer</span>
             </div>
           </div>
 
@@ -132,8 +132,10 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <div className="card-icon"><Layers size={19} /></div>
               <h3>Portable Asset Pipeline</h3>
               <p>
-                Stable FNV-1a GUID registry (<code className="inline-code">.hreg</code>), normalized
-                project-relative paths, duplicate filename protection, reimport, and hardened BMP/TGA/PPM decoders.
+                Stable FNV-1a GUID registry v2 (<code className="inline-code">.hreg</code>), reusable{' '}
+                <code className="inline-code">.hmat</code> PBR materials with live FBO preview,{' '}
+                glTF 2.0/GLB (<code className="inline-code">cgltf</code>), PNG/JPEG (<code className="inline-code">stb_image</code>),
+                and hardened BMP/TGA/PPM decoders.
               </p>
             </article>
             <article className="card">
@@ -148,8 +150,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <div className="card-icon"><Gauge size={19} /></div>
               <h3>Built for Modest Hardware</h3>
               <p>
-                Lightweight Dear ImGui editor, zero bloated third-party frameworks, 2.50 MB installer,
-                and 14/14 CTest suites passing in Release and Debug at MSVC <code className="inline-code">/W4</code>.
+                Lightweight Dear ImGui editor, zero bloated third-party frameworks, 2.65 MB installer,
+                async GPU Profiler, and 19/19 CTest suites passing in Release and Debug at MSVC <code className="inline-code">/W4</code>.
               </p>
             </article>
           </div>
@@ -195,10 +197,11 @@ export function HomePage({ onNavigate }: HomePageProps) {
             <div className="card card-static">
               <h3>Latest Release — {SITE.versionTag}</h3>
               <p>
-                Version {SITE.version} delivers the complete viewport interaction system—pivot camera
-                orbit/pan/zoom/focus, exact Möller–Trumbore ray picking, 3D Move/Rotate (48-segment rings)/Scale
-                gizmos, Local/Global toggle, snapping, multi-object undo/redo, a 2.50 MB Windows installer, and
-                a 57-page PDF handbook.
+                Version {SITE.version} delivers transactional project opening with safe rollback on
+                missing or corrupted startup scenes, reusable <code className="inline-code">.hmat</code> PBR
+                materials with live OpenGL FBO previews and synced undo/redo, async{' '}
+                <code className="inline-code">GL_TIME_ELAPSED</code> GPU profiling, 5 reproducible benchmark
+                scenarios, atomic saves, and 19/19 passing automated test suites.
               </p>
             </div>
           </div>
@@ -236,7 +239,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             Ready to start your first project with Horizon Engine?
           </h2>
           <p className="section-lead" style={{ margin: '0 auto 1.75rem' }}>
-            Download the {SITE.versionTag} Windows installer, read the official 57-page handbook, or
+            Download the {SITE.versionTag} Windows installer, read the official PDF handbook, or
             inspect the full C++20 and C# source code on GitHub.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -244,7 +247,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <Download size={17} /> Download {SITE.versionTag}
             </a>
             <a href={SITE.handbookFile} download={SITE.handbookName} className="btn btn-secondary">
-              <BookOpen size={17} /> PDF Handbook (57 pp.)
+              <BookOpen size={17} /> PDF Handbook
             </a>
             <a href={SITE.repoUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">
               View on GitHub <ExternalLink size={14} />

@@ -3,10 +3,20 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
+#include <cstdio>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <system_error>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace horizon
 {
@@ -17,6 +27,36 @@ namespace horizon
             std::transform(s.begin(), s.end(), s.begin(),
                 [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
             return s;
+        }
+
+        std::filesystem::path makeTempRegistryPath(const std::filesystem::path& dest)
+        {
+            static std::atomic<std::uint64_t> counter{ 0 };
+            const auto ts = std::chrono::steady_clock::now().time_since_epoch().count();
+            std::filesystem::path tmp = dest;
+            tmp += ".tmp-" + std::to_string(ts) + "-" + std::to_string(counter.fetch_add(1, std::memory_order_relaxed));
+            return tmp;
+        }
+
+        bool replaceFileAtomic(const std::filesystem::path& tmp, const std::filesystem::path& dest, std::string& err)
+        {
+#ifdef _WIN32
+            if (MoveFileExW(tmp.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            {
+                return true;
+            }
+            const DWORD winErr = GetLastError();
+            err = "Could not finalize asset registry (Windows error " + std::to_string(winErr) + ").";
+            return false;
+#else
+            if (std::rename(tmp.c_str(), dest.c_str()) == 0)
+            {
+                return true;
+            }
+            const int renameErr = errno;
+            err = "Could not finalize asset registry: " + std::system_category().message(renameErr);
+            return false;
+#endif
         }
 
         std::uint64_t fnv1aUpdate(std::uint64_t hash, const unsigned char* data, std::size_t len)
@@ -238,13 +278,24 @@ namespace horizon
 
     bool AssetRegistry::save(const std::filesystem::path& registryPath, std::string* errorMessage) const
     {
+        if (registryPath.empty())
+        {
+            if (errorMessage) *errorMessage = "Asset registry path is empty.";
+            return false;
+        }
+
         std::error_code ec;
         if (registryPath.has_parent_path())
         {
             std::filesystem::create_directories(registryPath.parent_path(), ec);
+            if (ec)
+            {
+                if (errorMessage) *errorMessage = "Could not create asset registry directory: " + ec.message();
+                return false;
+            }
         }
 
-        const std::filesystem::path tempPath = registryPath.string() + ".tmp";
+        const std::filesystem::path tempPath = makeTempRegistryPath(registryPath);
         {
             std::ofstream f(tempPath, std::ios::out | std::ios::trunc);
             if (!f.is_open())
@@ -280,26 +331,24 @@ namespace horizon
             }
             f << "END_REGISTRY\n";
             f.flush();
-            if (!f.good())
+            const bool writeOk = f.good();
+            f.close();
+            if (!writeOk || f.fail())
             {
+                std::error_code removeEc;
+                std::filesystem::remove(tempPath, removeEc);
                 if (errorMessage) *errorMessage = "Failed writing asset registry.";
                 return false;
             }
         }
 
-        std::filesystem::rename(tempPath, registryPath, ec);
-        if (ec)
+        std::string replaceErr;
+        if (!replaceFileAtomic(tempPath, registryPath, replaceErr))
         {
-            // Windows rename may fail if target exists; replace explicitly.
-            std::filesystem::remove(registryPath, ec);
-            ec.clear();
-            std::filesystem::rename(tempPath, registryPath, ec);
-            if (ec)
-            {
-                std::filesystem::remove(tempPath, ec);
-                if (errorMessage) *errorMessage = "Could not finalize asset registry: " + ec.message();
-                return false;
-            }
+            std::error_code removeEc;
+            std::filesystem::remove(tempPath, removeEc);
+            if (errorMessage) *errorMessage = replaceErr;
+            return false;
         }
 
         if (errorMessage) errorMessage->clear();

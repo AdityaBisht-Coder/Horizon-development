@@ -278,16 +278,22 @@ namespace horizon
 
     bool Editor::openProjectByPath(const std::filesystem::path& hprojPath, EditorContext& ctx)
     {
-        std::string err;
+        // Stage project config, assets, and startup scene transactionally so any failure
+        // (invalid .hproj, missing startup scene, corrupted startup scene) rolls back
+        // completely without mixing old & new state, falling back to demo, or clearing errors.
         ProjectConfig loaded;
-        if (!ProjectManager::load(hprojPath, loaded, &err))
+        AssetManager stagedAssets;
+        World stagedWorld;
+        std::string err;
+        if (!ProjectManager::openProjectTransactional(hprojPath, loaded, stagedAssets, stagedWorld, &err))
         {
             welcomeStatusMessage = "Failed to open project: " + err;
+            sceneStatusMessage = welcomeStatusMessage;
             reportLoadFailure("Failed to open project: " + hprojPath.string(), err);
             return false;
         }
 
-        // Clear all stale editor, asset, cache, history, selection, and benchmark state before switching projects!
+        // Commit succeeded: clear all stale editor, cache, history, selection, material, and benchmark state.
         if (benchmark.isRunning()) benchmark.cancel();
         benchmarkSavedWorld.clear();
         hasBenchmarkSavedWorld = false;
@@ -304,29 +310,23 @@ namespace horizon
         materialEditorStatus.clear();
         materialPreviewNeedsRender = true;
 
-        ctx.assets.clear();
-        ctx.renderer.clearTextureCache();
-
         ctx.project = loaded;
-        ctx.assets.setProjectRoot(loaded.projectRoot);
-        const auto regPath = ProjectManager::getAssetRegistryPath(loaded);
-        ctx.assets.getRegistry().load(regPath);
-        ctx.assets.importProjectAssets(loaded.assetsDir);
-        ctx.assets.getRegistry().save(regPath);
+        ctx.assets.swap(stagedAssets);
+        ctx.world.swap(stagedWorld);
+        ctx.renderer.clearTextureCache();
         ctx.renderer.getGraphicsSettings().applyPreset(loaded.defaultQuality);
 
         const auto sceneFile = ProjectManager::resolvePath(loaded, loaded.startupScene);
-        if (!loadScene(sceneFile, ctx.world, &ctx.assets, &ctx.project))
-        {
-            welcomeStatusMessage = "Opened project, but startup scene failed to load.";
-            reportLoadFailure("Failed to load startup scene: " + sceneFile.string(), sceneStatusMessage);
-        }
+        setLoadedScenePath(sceneFile);
 
         if (!loaded.scriptAssembly.empty() && ctx.scripts.isInitialized())
         {
             const auto sdll = ProjectManager::resolvePath(loaded, loaded.scriptAssembly);
             std::string serr;
-            ctx.scripts.loadAssembly(sdll, &serr);
+            if (!ctx.scripts.loadAssembly(sdll, &serr))
+            {
+                Logger::instance().warn("Could not load project script assembly '" + sdll.string() + "': " + serr);
+            }
         }
 
         preferences.addOrTouchRecentProject(loaded.name, hprojPath);

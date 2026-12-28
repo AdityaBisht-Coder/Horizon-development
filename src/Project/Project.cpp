@@ -402,6 +402,58 @@ namespace horizon
         return true;
     }
 
+    bool ProjectManager::openProjectTransactional(
+        const std::filesystem::path& hprojPath,
+        ProjectConfig& outConfig,
+        AssetManager& outAssets,
+        World& outWorld,
+        std::string* errorMessage
+    )
+    {
+        ProjectConfig candidateCfg;
+        std::string err;
+        if (!load(hprojPath, candidateCfg, &err))
+        {
+            if (errorMessage) *errorMessage = err;
+            return false;
+        }
+
+        AssetManager candidateAssets;
+        candidateAssets.setProjectRoot(candidateCfg.projectRoot);
+        const auto regPath = getAssetRegistryPath(candidateCfg);
+        candidateAssets.getRegistry().load(regPath);
+        candidateAssets.importProjectAssets(candidateCfg.assetsDir);
+
+        const auto sceneFile = resolvePath(candidateCfg, candidateCfg.startupScene);
+        World candidateWorld;
+        std::string sceneErr;
+        if (!SceneSerializer::load(sceneFile.string(), candidateWorld, &sceneErr, candidateCfg.projectRoot, &candidateAssets))
+        {
+            if (errorMessage)
+            {
+                *errorMessage = "Failed to load startup scene '" + sceneFile.string() + "': " + sceneErr;
+            }
+            return false;
+        }
+
+        // Only persist the refreshed registry and commit state once config, startup scene, and registry save all succeeded!
+        std::string regSaveErr;
+        if (!candidateAssets.getRegistry().save(regPath, &regSaveErr))
+        {
+            if (errorMessage)
+            {
+                *errorMessage = "Failed to save asset registry '" + regPath.string() + "': " + regSaveErr;
+            }
+            return false;
+        }
+        outConfig = std::move(candidateCfg);
+        outAssets.swap(candidateAssets);
+        outWorld.swap(candidateWorld);
+
+        if (errorMessage) errorMessage->clear();
+        return true;
+    }
+
     std::vector<std::filesystem::path> ProjectManager::scanAssets(const ProjectConfig& config)
     {
         std::vector<std::filesystem::path> found;

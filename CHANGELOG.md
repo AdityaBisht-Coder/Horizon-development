@@ -2,6 +2,20 @@
 
 All notable changes to Horizon Engine are documented in this file.
 
+## [0.37.1] — Critical Reliability Hotfix, Website & Handbook Modernization
+
+### Critical Transactional Project-Opening Fix
+- Added **`ProjectManager::openProjectTransactional()`** (`include/horizon/Project/Project.hpp`, `src/Project/Project.cpp`) and **`AssetManager::swap()`** (`include/horizon/Assets/AssetManager.hpp`, `src/Assets/AssetManager.cpp`).
+- Fixed **`Editor::openProjectByPath()`** (`src/Editor/Editor.cpp`) which previously continued after a startup-scene load failure, cleared `welcomeStatusMessage`, added the broken project to recent projects, hid the Welcome Screen, and returned `true`.
+- Project config, assets, and startup scene are now staged into isolated instances first; on ANY failure (invalid `.hproj`, missing startup scene, corrupted startup scene), `openProjectByPath()` returns **`false`**, preserves the exact error message in `welcomeStatusMessage`, `sceneStatusMessage`, and the Load Error popup, does **not** fall back to the demo scene, does **not** overwrite the asset registry on disk, and leaves the previously open project/world/assets/history/selection **100% intact**.
+
+### Complete Website & Official Handbook Modernization
+- Updated **`website/package.json`**, **`website/index.html`** (description & `og:title`), **`website/src/data/site.ts`**, `docs.ts`, `roadmap.ts`, `features.ts`, and all pages to **`0.37.1`**, keeping historical archive entries (`v0.30.0`–`v0.37.0`) intact.
+- Completely refreshed **all 8 parts** of the Official Handbook (`documentation/content/part1_intro.py`–`part8_reference.py`) against the actual `v0.37.1` source tree, including Welcome Screen, Asset Browser (`stb_image.h` + `cgltf.h`), `.hmat` Material Editor & live FBO preview, async `GL_TIME_ELAPSED` GPU Profiler, 5 Benchmark scenarios, 5 Performance Presets, atomic saves, synced material undo/redo, and v0.37.1 transactional startup-scene failure handling.
+
+### Testing
+- Added **`ProjectOpenHotfixTest`** (19th CTest suite) covering valid open, missing startup scene, corrupted startup scene, invalid `.hproj`, fresh failed open (no demo fallback), failed switch rollback preserving Project A, clean Project A → Project B switch, and `v0.37.0` project compatibility.
+
 ## [0.37.0] — Stability, Reliability & Release Quality
 
 ### Data Integrity & Project Reliability

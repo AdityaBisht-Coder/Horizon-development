@@ -6,11 +6,11 @@ namespace horizon
 {
     inline constexpr int kVersionMajor = 0;
     inline constexpr int kVersionMinor = 37;
-    inline constexpr int kVersionPatch = 0;
+    inline constexpr int kVersionPatch = 1;
 
-    inline constexpr const char* kVersionString = "0.37.0";
+    inline constexpr const char* kVersionString = "0.37.1";
     inline constexpr const char* kEngineName = "Horizon Engine";
-    inline constexpr const char* kEngineTitle = "Horizon Engine 0.37.0";
+    inline constexpr const char* kEngineTitle = "Horizon Engine 0.37.1";
     inline constexpr const char* kEngineTagline = "Lightweight C++20 & C# 3D Game Engine";
 
     inline constexpr int kSceneFormatVersionLegacy = 1;
