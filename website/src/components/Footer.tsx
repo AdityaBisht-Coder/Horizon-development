@@ -73,7 +73,7 @@ export function Footer({ onNavigate }: FooterProps) {
         </div>
 
         <div className="footer-bottom">
-          <span>&copy; 2026 Horizon Engine contributors · Released under the MIT License</span>
+          <span>&copy; 2026 Horizon Engine contributors · MIT License · Horizon Drive is a separate proprietary game</span>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
             Current Release: {SITE.versionTag} · {SITE.graphicsApi} · {SITE.platform}
           </span>

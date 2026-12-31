@@ -23,13 +23,13 @@ export const DOC_SECTIONS: DocSection[] = [
   {
     id: 'getting-started',
     title: 'Getting Started',
-    summary: 'Overview of Horizon Engine v0.37.1, design principles, and quick-launch commands.',
+    summary: 'Overview of Horizon Engine v0.39.2, design principles, and quick-launch commands.',
     sourceRef: 'README.md',
-    keywords: ['start', 'overview', 'quickstart', 'launch', 'version', '0.37.1'],
+    keywords: ['start', 'overview', 'quickstart', 'launch', 'version', '0.39.2'],
     blocks: [
       {
         type: 'p',
-        text: 'Horizon Engine v0.37.1 is a lightweight, open-source (MIT) 3D game engine built with C++20, OpenGL 3.3 Core, GLFW 3.4, Dear ImGui 1.91.9b, and dynamic .NET 8+ CoreCLR C# scripting (C-ABI v2).',
+        text: 'Horizon Engine v0.39.2 is a lightweight, open-source (MIT) 3D game engine built with C++20, OpenGL 3.3 Core, GLFW 3.4, Dear ImGui 1.91.9b, and dynamic .NET 8+ CoreCLR C# scripting (C-ABI v4).',
       },
       {
         type: 'h3',
@@ -68,7 +68,7 @@ export const DOC_SECTIONS: DocSection[] = [
     blocks: [
       {
         type: 'p',
-        text: 'Run dist/HorizonEngine-0.37.1-Setup.exe (Inno Setup 6.7.3) on Windows 10/11 (x64). An OpenGL 3.3 Core GPU and the .NET 8.0+ (x64) Runtime (Microsoft.NETCore.App + hostfxr.dll) are required.',
+        text: 'Run dist/HorizonEngine-0.39.2-Setup.exe (Inno Setup 6.7.3) on Windows 10/11 (x64). An OpenGL 3.3 Core GPU and the .NET 8.0+ (x64) Runtime (Microsoft.NETCore.App + hostfxr.dll) are required.',
       },
       {
         type: 'table',
@@ -126,7 +126,7 @@ export const DOC_SECTIONS: DocSection[] = [
         type: 'code',
         lang: 'hproj',
         label: 'examples/SkyCollectorCS/SkyCollectorCS.hproj',
-        code: 'HORIZON_PROJECT 1\nNAME "SkyCollectorCS"\nVERSION "0.37.1"\nENGINE_VERSION "0.37.1"\nASSET_REGISTRY "asset_registry.hreg"\nSTARTUP_SCENE "sky_collector_cs.hscene"\nASSETS_DIR "assets"\nSCENES_DIR "."\nSCRIPTS_DIR "."\nSCRIPT_ASSEMBLY "scripts/SkyCollectorCS.Scripts.dll"\nWINDOW 1280 720\nQUALITY medium\nEND_PROJECT',
+        code: 'HORIZON_PROJECT 1\nNAME "SkyCollectorCS"\nVERSION "0.39.2"\nENGINE_VERSION "0.39.2"\nASSET_REGISTRY "asset_registry.hreg"\nSTARTUP_SCENE "sky_collector_cs.hscene"\nASSETS_DIR "assets"\nSCENES_DIR "."\nSCRIPTS_DIR "."\nSCRIPT_ASSEMBLY "scripts/SkyCollectorCS.Scripts.dll"\nWINDOW 1280 720\nQUALITY medium\nEND_PROJECT',
       },
     ],
   },
@@ -239,7 +239,7 @@ export const DOC_SECTIONS: DocSection[] = [
   {
     id: 'scripting-sdk',
     title: 'C# Scripting SDK',
-    summary: 'CoreCLR hostfxr integration, C-ABI v2, lifecycle callbacks, hot-reload, and compiler discovery.',
+    summary: 'CoreCLR hostfxr integration, C-ABI v4, lifecycle callbacks, hot-reload, and compiler discovery.',
     sourceRef: 'docs/SCRIPTING_SDK.md',
     keywords: ['csharp', 'c#', 'scripting', 'coreclr', 'hostfxr', 'abi', 'hot', 'reload', 'serializefield', 'csc'],
     blocks: [

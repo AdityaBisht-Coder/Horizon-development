@@ -4,11 +4,11 @@ PART = {
     "key": "part1",
     "part_num": "Part I",
     "title": "Introduction",
-    "subtitle": "Understanding Horizon Engine, game engine fundamentals, and the v0.37.1 architecture.",
+    "subtitle": "Understanding Horizon Engine, game engine fundamentals, and the v0.39.2 architecture.",
     "intro": (
         "This opening part introduces Horizon Engine's philosophy, explains how modern 3D game engines "
         "work from first principles, and gives you a complete architectural overview of Horizon Engine "
-        "v0.37.1 before you install or open the editor."
+        "v0.39.2 before you install or open the editor."
     ),
     "chapters": [
         {
@@ -21,17 +21,17 @@ PART = {
                 ("p", "Many commercial game engines have grown into multi-gigabyte platforms designed around high-end workstations, complex account licensing, and steep learning curves. Horizon Engine takes a deliberately different path: it gives students, indie developers, and C++/C# programmers a fast, transparent, approachable 3D engine whose entire architecture fits comfortably in your head—and runs smoothly on modest hardware, including integrated Intel graphics."),
                 ("h2", "1.2 Core Philosophy &amp; Design Goals"),
                 ("ul", [
-                    "<b>Lightweight native core:</b> Zero bloated runtimes or gigabyte editor installations. The packaged v0.37.1 Windows installer is only <b>2.65 MB</b> compressed.",
+                    "<b>Lightweight native core:</b> Zero bloated runtimes or gigabyte editor installations. The packaged v0.39.2 Windows installer is only <b>Windows x64</b> compressed.",
                     "<b>Low-end &amp; integrated GPU friendly:</b> OpenGL 3.3 Core compatibility and five performance presets (<code>Very Low</code> through <code>Custom</code> with viewport render scale) keep older laptops and integrated GPUs responsive.",
                     "<b>Free and open source:</b> Distributed under the permissive <b>MIT License</b> (<code>LICENSE</code>). There are no paid tiers, seat fees, or royalties.",
-                    "<b>Dual-language clarity:</b> Keep engine internals clean, deterministic, and fast in C++20 while letting game developers write gameplay safely in C# through a stable C-ABI v2 boundary.",
+                    "<b>Dual-language clarity:</b> Keep engine internals clean, deterministic, and fast in C++20 while letting game developers write gameplay safely in C# through a stable C-ABI v4 boundary.",
                     "<b>Honest engineering:</b> Horizon documents its real capabilities and real limitations openly—no fake features, no silent fallback behavior when loads fail.",
                 ]),
                 ("h2", "1.3 What Makes Horizon Different?"),
                 ("table",
-                 ["Aspect", "Horizon Engine v0.37.1", "Typical Heavyweight Engines"],
+                 ["Aspect", "Horizon Engine v0.39.2", "Typical Heavyweight Engines"],
                  [
-                     ["Download / Installer Size", "<b>2.65 MB</b> Inno Setup package (<code>dist/HorizonEngine-0.37.1-Setup.exe</code>)", "2 GB – 40+ GB"],
+                     ["Download / Installer Size", "<b>Windows x64</b> Inno Setup package (<code>dist/HorizonEngine-0.39.2-Setup.exe</code>)", "2 GB – 40+ GB"],
                      ["Graphics Baseline", "OpenGL 3.3 Core (integrated GPU friendly)", "Often Vulkan / DX12 / high-VRAM GPUs"],
                      ["Editor Stack", "Immediate-mode Dear ImGui v1.91.9b (fast launch)", "Large custom GUI frameworks"],
                      ["Gameplay Scripting", "Dynamic .NET 8+ CoreCLR hosting (collectible ALC hot-reload)", "Custom runtimes or proprietary toolchains"],
@@ -47,8 +47,8 @@ PART = {
                     "<b>Systems programmers</b> exploring OpenGL 3.3 Core PBR rendering, spatial-hash physics, and dynamic CoreCLR <code>hostfxr</code> embedding.",
                 ]),
                 ("h2", "1.5 What Kinds of Games Can You Create Today?"),
-                ("p", "Horizon Engine v0.37.1 excels at compact, stylized, or low-to-mid-poly 3D games: obstacle courses, platformers, collectible arena adventures (like the included <i>SkyCollectorCS</i>), simple physics sandboxes, architectural walkthroughs, and interactive prototypes using imported <code>.obj</code>/<code>.gltf</code>/<code>.glb</code> models, <code>.png</code>/<code>.jpg</code>/<code>.bmp</code>/<code>.tga</code>/<code>.ppm</code> textures, reusable <code>.hmat</code> PBR materials, <code>.wav</code> sound effects, and C# gameplay scripts."),
-                ("callout", "LIMITATION", "Horizon v0.37.1 is an evolving lightweight engine—not a replacement for AAA pipelines. It does not currently include skeletal animation, terrain sculpting, networked multiplayer, full multi-pass HDR bloom, oriented-box (OBB) physics, or a built-in UI canvas editor. See Chapter 29 for the full list."),
+                ("p", "Horizon Engine v0.39.2 excels at compact, stylized, or low-to-mid-poly 3D games: obstacle courses, platformers, collectible arena adventures (like the included <i>SkyCollectorCS</i>), simple physics sandboxes, architectural walkthroughs, and interactive prototypes using imported <code>.obj</code>/<code>.gltf</code>/<code>.glb</code> models, <code>.png</code>/<code>.jpg</code>/<code>.bmp</code>/<code>.tga</code>/<code>.ppm</code> textures, reusable <code>.hmat</code> PBR materials, <code>.wav</code> sound effects, and C# gameplay scripts."),
+                ("callout", "LIMITATION", "Horizon v0.39.2 is an evolving lightweight engine—not a replacement for AAA pipelines. It does not currently include skeletal animation, terrain sculpting, networked multiplayer, full multi-pass HDR bloom, oriented-box (OBB) physics, or a built-in UI canvas editor. See Chapter 29 for the full list."),
             ],
         },
         {
@@ -62,7 +62,7 @@ PART = {
                 ("diagram", "game_loop"),
                 ("h2", "2.2 Core Building Blocks Explained"),
                 ("table",
-                 ["Concept", "Plain-English Meaning", "In Horizon Engine v0.37.1"],
+                 ["Concept", "Plain-English Meaning", "In Horizon Engine v0.39.2"],
                  [
                      ["<b>Rendering</b>", "Turning 3D math, meshes, textures, and lights into pixels on your screen.", "OpenGL 3.3 Core <code>Renderer</code> with Cook-Torrance GGX PBR, shadows, skybox, and ACES tone mapping."],
                      ["<b>Scene &amp; Entities</b>", "A level or screen filled with named objects (players, floors, coins, lights).", "<code>World</code> owns <code>GameObject</code> entities identified by unique <code>uint64_t</code> IDs."],
@@ -84,7 +84,7 @@ PART = {
             "key": "ch03",
             "title": "Horizon Engine at a Glance",
             "blocks": [
-                ("lead", "Horizon Engine v0.37.1 combines a compact native C++20 core with a cleanly isolated managed .NET CoreCLR hosting layer. Understanding how these modules fit together will help you navigate both the editor and the source repository."),
+                ("lead", "Horizon Engine v0.39.2 combines a compact native C++20 core with a cleanly isolated managed .NET CoreCLR hosting layer. Understanding how these modules fit together will help you navigate both the editor and the source repository."),
                 ("diagram", "architecture"),
                 ("h2", "3.1 Technology Stack"),
                 ("table",
@@ -98,7 +98,7 @@ PART = {
                      ["Audio Backend", "Windows Multimedia (<code>winmm</code>)", "Headless mode available for automated tests"],
                      ["Scripting Runtime", ".NET 8+ CoreCLR (dynamic <code>hostfxr</code>)", "Targets <code>net8.0</code> with <code>rollForward: LatestMajor</code>"],
                      ["Scripting Compiler", "Roslyn <code>csc.exe</code> / .NET SDK", "4-tier discovery (explicit → env → VS → SDK)"],
-                     ["Installer", "Inno Setup 6", "v6.7.3 (<code>dist/HorizonEngine-0.37.1-Setup.exe</code>)"],
+                     ["Installer", "Inno Setup 6", "v6.7.3 (<code>dist/HorizonEngine-0.39.2-Setup.exe</code>)"],
                  ],
                  [0.22, 0.36, 0.42]),
                 ("h2", "3.2 Major Subsystems"),
@@ -110,11 +110,11 @@ PART = {
                     "<b>Physics (<code>src/Physics/</code>):</b> <code>PhysicsWorld</code> with spatial-hash grid broadphase, Box/Sphere/Capsule narrowphase, collision layers/masks, exact <code>raycast()</code> and <code>overlapSphere()</code>, and <code>PhysicsStats</code>.",
                     "<b>Audio (<code>src/Audio/</code>):</b> <code>AudioEngine</code> with WAV loader, built-in synthesized tones, and <code>SFX</code>/<code>Music</code>/<code>UI</code> channel volume &amp; mute.",
                     "<b>Assets (<code>src/Assets/</code>):</b> <code>ObjLoader</code>, <code>AssetRegistry</code> (<code>.hreg</code> GUID manifest), <code>PathResolver</code>, and <code>AssetManager</code> (generation-based texture invalidation &amp; reimport).",
-                    "<b>Scripting (<code>src/Scripting/</code> &amp; <code>managed/</code>):</b> <code>DotNetHost</code>, <code>ScriptCompiler</code>, <code>ScriptEngine</code>, <code>ScriptInterop.hpp</code> (C-ABI v2 with <code>static_assert</code> checks), <code>Horizon.Core.dll</code>, and <code>Horizon.Runtime.dll</code>.",
+                    "<b>Scripting (<code>src/Scripting/</code> &amp; <code>managed/</code>):</b> <code>DotNetHost</code>, <code>ScriptCompiler</code>, <code>ScriptEngine</code>, <code>ScriptInterop.hpp</code> (C-ABI v4 with <code>static_assert</code> checks), <code>Horizon.Core.dll</code>, and <code>Horizon.Runtime.dll</code>.",
                     "<b>Project &amp; Build (<code>src/Project/</code>):</b> <code>ProjectManager</code> (<code>.hproj</code> templates) and <code>BuildPipeline</code> (profile-aware atomic staged standalone export).",
                 ]),
-                ("h2", "3.3 Reliability &amp; Verification Baseline (v0.37.1)"),
-                ("p", "Version 0.37.1 delivers transactional project opening with rollback on missing/corrupted startup scenes, atomic <code>.hproj</code> and <code>editor_layout.ini</code> saves, synced <code>.hmat</code> material undo/redo, async OpenGL 3.3 <code>GL_TIME_ELAPSED</code> GPU profiling, 5 reproducible benchmark scenarios, 5 persisted performance presets, and the 3-pane Asset Browser. Every automated test suite (<b>19/19</b> CTest targets, including <code>MaterialAssetTest</code>, <code>ProfilerAdvancedTest</code>, <code>StabilityV37Test</code>, and <code>ProjectOpenHotfixTest</code>) passes in both Release and Debug builds at MSVC <code>/W4</code> with zero warnings."),
+                ("h2", "3.3 Reliability &amp; Verification Baseline (v0.39.2)"),
+                ("p", "Version 0.39.2 delivers transactional project opening with rollback on missing/corrupted startup scenes, atomic <code>.hproj</code> and <code>editor_layout.ini</code> saves, synced <code>.hmat</code> material undo/redo, async OpenGL 3.3 <code>GL_TIME_ELAPSED</code> GPU profiling, 5 reproducible benchmark scenarios, 5 persisted performance presets, and the 3-pane Asset Browser. Every automated test suite (<b>19/19</b> CTest targets, including <code>MaterialAssetTest</code>, <code>ProfilerAdvancedTest</code>, <code>StabilityV37Test</code>, and <code>ProjectOpenHotfixTest</code>) passes in both Release and Debug builds at MSVC <code>/W4</code> with zero warnings."),
             ],
         },
     ],

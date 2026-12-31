@@ -6,7 +6,7 @@ PART = {
     "title": "Installation and Setup",
     "subtitle": "System requirements, guided Windows installation, .NET runtime detection, and installed files.",
     "intro": (
-        "This part walks you through verifying your PC's compatibility, installing Horizon Engine v0.37.1 "
+        "This part walks you through verifying your PC's compatibility, installing Horizon Engine v0.39.2 "
         "using the official Windows Setup Wizard, understanding the required .NET Runtime versus optional "
         "C# compiler tooling, and navigating the installed folder layout."
     ),
@@ -24,7 +24,7 @@ PART = {
                      ["Operating System", "<b>Windows 10 or Windows 11 (64-bit / x64)</b>", "Enforced by installer (<code>MinVersion=10.0</code>, <code>x64compatible</code>)."],
                      ["Graphics API / GPU", "<b>OpenGL 3.3 Core</b> compatible GPU", "Works on integrated Intel UHD/HD Graphics and discrete GPUs. Use the <code>Low</code> preset for oldest hardware."],
                      ["C# Runtime Dependency", "<b>.NET 8.0 (x64) Runtime</b> or newer major (.NET 9 / 10)", "Must include <code>Microsoft.NETCore.App</code> and <code>hostfxr.dll</code>. Matches <code>Horizon.runtimeconfig.json</code> (<code>rollForward: LatestMajor</code>)."],
-                     ["Installer Disk Space", "~<b>10 MB</b> for engine files (2.65 MB installer)", "Extra space needed for your own projects, models, textures, and exported games."],
+                     ["Installer Disk Space", "~<b>10 MB</b> for engine files (Windows x64 installer)", "Extra space needed for your own projects, models, textures, and exported games."],
                  ],
                  [0.24, 0.36, 0.40]),
                 ("h2", "4.2 Recommended Specifications (General Guidance)"),
@@ -47,14 +47,14 @@ PART = {
             "key": "ch05",
             "title": "Installing Horizon Engine",
             "blocks": [
-                ("lead", "The recommended way to install Horizon Engine v0.37.1 on Windows is the official Inno Setup wizard: <b><code>HorizonEngine-0.37.1-Setup.exe</code></b> (2.65 MB, SHA-256 verified at build time)."),
+                ("lead", "The recommended way to install Horizon Engine v0.39.2 on Windows is the official Inno Setup wizard: <b><code>HorizonEngine-0.39.2-Setup.exe</code></b> (Windows x64, SHA-256 verified at build time)."),
                 ("h2", "5.1 Obtaining or Building the Installer"),
-                ("p", "If you received a compiled release build, run <code>HorizonEngine-0.37.1-Setup.exe</code> directly. If you are building from the development repository with Inno Setup 6 installed, run:"),
-                ("code", "powershell", "powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1", "Build HorizonEngine-0.37.1-Setup.exe"),
+                ("p", "If you received a compiled release build, run <code>HorizonEngine-0.39.2-Setup.exe</code> directly. If you are building from the development repository with Inno Setup 6 installed, run:"),
+                ("code", "powershell", "powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1", "Build HorizonEngine-0.39.2-Setup.exe"),
                 ("h2", "5.2 Step-by-Step Installation Wizard"),
                 ("ol", [
                     "<b>.NET Runtime Check (Automatic at Startup):</b> Before showing the wizard, Setup checks <code>HKLM64\\SOFTWARE\\dotnet\\Setup\\InstalledVersions\\x64\\sharedhost</code>, <code>%DOTNET_ROOT%</code>, and <code>C:\\Program Files\\dotnet</code> for a compatible <code>Microsoft.NETCore.App</code> (major version ≥ 8) plus <code>hostfxr.dll</code>. If missing, Setup explains the difference between Runtime and SDK, offers to open Microsoft's official .NET 8.0 download page (<code>https://dotnet.microsoft.com/en-us/download/dotnet/8.0</code>), and exits cleanly without modifying your system.",
-                    "<b>Welcome Page:</b> Displays Horizon Engine v0.37.1 branding and confirms that user projects (such as <code>Documents\\Horizon Projects</code>) are never deleted during upgrades or uninstalls.",
+                    "<b>Welcome Page:</b> Displays Horizon Engine v0.39.2 branding and confirms that user projects (such as <code>Documents\\Horizon Projects</code>) are never deleted during upgrades or uninstalls.",
                     "<b>License Agreement:</b> Displays the actual repository <b>MIT License</b> (<code>LICENSE</code>). You must accept the agreement to continue.",
                     "<b>Installation Directory:</b> Defaults to <code>C:\\Program Files\\Horizon Engine</code>. Paths containing spaces are fully supported. To protect your data, Setup <b>blocks</b> installation into an unrelated non-empty directory that does not already contain <code>Horizon.exe</code>.",
                     "<b>Component Selection:</b> Choose between <i>Full installation (recommended)</i>, <i>Minimal installation (Core only)</i>, or <i>Custom</i>: <b>Core</b> (required), <b>Example Projects</b> (optional, includes <code>SkyCollectorCS</code>), and <b>Documentation</b> (optional).",
@@ -67,7 +67,7 @@ PART = {
                 ("h2", "5.3 Upgrading, Repairing &amp; Uninstalling"),
                 ("ul", [
                     "<b>Upgrading:</b> Running a newer installer detects the previous version via Windows Uninstall metadata (<code>AppId</code> <code>{8E6F2B91-4C3A-4D17-9F52-7C8A1D3E5B40}</code>) and prompts to upgrade while preserving user projects.",
-                    "<b>Repairing / Reinstalling:</b> Running the same version (<code>0.37.1</code>) prompts to repair/reinstall cleanly. Running instances of <code>Horizon.exe</code> are detected automatically via <code>CloseApplications=yes</code>.",
+                    "<b>Repairing / Reinstalling:</b> Running the same version (<code>0.39.2</code>) prompts to repair/reinstall cleanly. Running instances of <code>Horizon.exe</code> are detected automatically via <code>CloseApplications=yes</code>.",
                     "<b>Uninstalling:</b> Use <b>Settings → Apps → Installed apps</b>, Control Panel, or the Start Menu <b>Uninstall Horizon Engine</b> shortcut. All installed engine files, shortcuts, registry keys, and optional <code>.hproj</code> associations are removed. User projects are preserved. If <code>editor_layout.ini</code> exists in the install folder during interactive uninstall, you are asked whether to remove it (default: keep).",
                 ]),
                 ("callout", "WARNING", "Full transactional rollback if Setup is forcefully killed mid-copy is not implemented beyond Inno Setup's default handling and setup logs. Always let Setup complete or cancel normally."),
@@ -86,7 +86,7 @@ PART = {
                  "├── RunSkyCollectorCS.bat           # (Optional) Launches SkyCollectorCS example game\n"
                  "├── LICENSE                         # MIT License text\n"
                  "├── README.md                       # (Optional) Project overview & quick start\n"
-                 "├── CHANGELOG.md                    # (Optional) Release history (v0.13.0 -> v0.37.1)\n"
+                 "├── CHANGELOG.md                    # (Optional) Release history (v0.13.0 -> v0.39.2)\n"
                  "├── BUILDING.md                     # (Optional) Building from C++20 source\n"
                  "├── unins000.exe / unins000.dat     # Inno Setup uninstaller & manifest\n"
                  "├── managed\\                        # Required .NET CoreCLR managed assemblies\n"

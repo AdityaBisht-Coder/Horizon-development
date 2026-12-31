@@ -9,11 +9,13 @@
 
 #include "horizon/Assets/GltfLoader.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace horizon
 {
@@ -78,24 +80,103 @@ namespace horizon
             }
         }
 
-        Vec3 quatToEulerDeg(const float q[4]) noexcept
+        float linearToSRGBChannel(float c) noexcept
         {
-            const float x = q[0], y = q[1], z = q[2], w = q[3];
-            // Pitch (X)
-            const float sinp = 2.0f * (w * x - y * z);
-            const float pitch = (std::fabs(sinp) >= 1.0f)
-                ? std::copysign(1.57079632679f, sinp)
-                : std::asin(sinp);
-            // Yaw (Y)
-            const float siny = 2.0f * (w * y + z * x);
-            const float cosy = 1.0f - 2.0f * (x * x + y * y);
-            const float yaw = std::atan2(siny, cosy);
-            // Roll (Z)
-            const float sinr = 2.0f * (w * z + x * y);
-            const float cosr = 1.0f - 2.0f * (z * z + x * x);
-            const float roll = std::atan2(sinr, cosr);
-            constexpr float kRadToDeg = 57.29577951308f;
-            return Vec3(pitch * kRadToDeg, yaw * kRadToDeg, roll * kRadToDeg);
+            const float clamped = std::clamp(c, 0.0f, 1.0f);
+            if (clamped <= 0.0031308f) return clamped * 12.92f;
+            return 1.055f * std::pow(clamped, 1.0f / 2.4f) - 0.055f;
+        }
+
+        Vec3 linearToSRGB(const Vec3& c) noexcept
+        {
+            return Vec3(linearToSRGBChannel(c.x), linearToSRGBChannel(c.y), linearToSRGBChannel(c.z));
+        }
+
+        // Exact decomposition matching Mat4::fromTRS = T * Rz * Ry * Rx * S.
+        void decomposeMatrixToHorizonTRS(
+            const float m[16],
+            Vec3& outPos,
+            Vec3& outRotDeg,
+            Vec3& outScale
+        ) noexcept
+        {
+            outPos = Vec3(m[12], m[13], m[14]);
+
+            Vec3 c0(m[0], m[1], m[2]);
+            Vec3 c1(m[4], m[5], m[6]);
+            Vec3 c2(m[8], m[9], m[10]);
+
+            float sx = c0.length();
+            float sy = c1.length();
+            float sz = c2.length();
+
+            const float det = c0.dot(c1.cross(c2));
+            if (det < 0.0f)
+            {
+                sx = -sx;
+            }
+
+            if (std::fabs(sx) > 1e-7f) { c0.x /= sx; c0.y /= sx; c0.z /= sx; }
+            else { c0 = Vec3(1.0f, 0.0f, 0.0f); sx = 1.0f; }
+            if (std::fabs(sy) > 1e-7f) { c1.x /= sy; c1.y /= sy; c1.z /= sy; }
+            else { c1 = Vec3(0.0f, 1.0f, 0.0f); sy = 1.0f; }
+            if (std::fabs(sz) > 1e-7f) { c2.x /= sz; c2.y /= sz; c2.z /= sz; }
+            else { c2 = Vec3(0.0f, 0.0f, 1.0f); sz = 1.0f; }
+
+            // Re-orthonormalize (Gram-Schmidt) to keep shear from distorting Euler extraction.
+            const float d01 = c0.dot(c1);
+            c1 = (c1 - c0 * d01);
+            if (c1.lengthSquared() > 1e-10f) c1 = c1.normalized();
+            else c1 = Vec3(0.0f, 1.0f, 0.0f);
+            c2 = c0.cross(c1);
+            if (c2.lengthSquared() > 1e-10f) c2 = c2.normalized();
+            else c2 = Vec3(0.0f, 0.0f, 1.0f);
+
+            // R = Rz(rz) * Ry(ry) * Rx(rx):
+            //   r20 = c0.z = -sin(ry)
+            //   r21 = c1.z = cos(ry) * sin(rx)
+            //   r22 = c2.z = cos(ry) * cos(rx)
+            //   r10 = c0.y = sin(rz) * cos(ry)
+            //   r00 = c0.x = cos(rz) * cos(ry)
+            const float sinY = std::clamp(-c0.z, -1.0f, 1.0f);
+            const float ry = std::asin(sinY);
+            const float cosY = std::cos(ry);
+            float rx = 0.0f;
+            float rz = 0.0f;
+            if (std::fabs(cosY) > 1e-5f)
+            {
+                rx = std::atan2(c1.z, c2.z);
+                rz = std::atan2(c0.y, c0.x);
+            }
+            else
+            {
+                // Gimbal lock: set rz = 0 and fold angle into rx using r11=c1.y, r12=c2.y.
+                rz = 0.0f;
+                rx = std::atan2(-c2.y, c1.y);
+            }
+
+            constexpr float kRadToDeg = 57.29577951308232f;
+            outRotDeg = Vec3(rx * kRadToDeg, ry * kRadToDeg, rz * kRadToDeg);
+            outScale = Vec3(sx, sy, sz);
+        }
+
+        void extractNodeLocalTRS(const cgltf_node* node, Vec3& outPos, Vec3& outRotDeg, Vec3& outScale) noexcept
+        {
+            float localMat[16];
+            cgltf_node_transform_local(node, localMat);
+            decomposeMatrixToHorizonTRS(localMat, outPos, outRotDeg, outScale);
+        }
+
+        // Spec-Gloss -> Metallic-Roughness factor conversion (Khronos reference heuristic).
+        float solveMetallicFromSpecGloss(float diffuseLum, float specularLum) noexcept
+        {
+            constexpr float kDielectricSpec = 0.04f;
+            if (specularLum < kDielectricSpec) return 0.0f;
+            const float a = kDielectricSpec;
+            const float b = diffuseLum * (1.0f - kDielectricSpec) / (1.0f - a) + specularLum - 2.0f * kDielectricSpec;
+            const float c = kDielectricSpec - specularLum;
+            const float d = std::max(b * b - 4.0f * a * c, 0.0f);
+            return std::clamp((-b + std::sqrt(d)) / (2.0f * a), 0.0f, 1.0f);
         }
 
         bool decodeBase64(const std::string& input, std::vector<std::uint8_t>& out)
@@ -146,18 +227,35 @@ namespace horizon
             return static_cast<int>(diff);
         }
 
-        GltfMaterialInfo extractMaterial(const cgltf_data* data, const cgltf_material* mat)
+        GltfMaterialInfo extractMaterial(const cgltf_data* data, const cgltf_material* mat, std::vector<std::string>& warnings)
         {
             GltfMaterialInfo info;
             if (!mat) return info;
             if (mat->name) info.name = mat->name;
+
+            info.doubleSided = (mat->double_sided != 0);
+            if (mat->alpha_mode == cgltf_alpha_mode_mask)
+            {
+                info.alphaMode = AlphaMode::Mask;
+                info.alphaCutoff = std::clamp(mat->alpha_cutoff, 0.0f, 1.0f);
+            }
+            else if (mat->alpha_mode == cgltf_alpha_mode_blend)
+            {
+                info.alphaMode = AlphaMode::Blend;
+            }
+            else
+            {
+                info.alphaMode = AlphaMode::Opaque;
+            }
+
             if (mat->has_pbr_metallic_roughness)
             {
                 const auto& mr = mat->pbr_metallic_roughness;
-                info.baseColor = Vec3(mr.base_color_factor[0], mr.base_color_factor[1], mr.base_color_factor[2]);
-                info.alpha = mr.base_color_factor[3];
-                info.metallic = mr.metallic_factor;
-                info.roughness = mr.roughness_factor;
+                // Convert linear glTF baseColorFactor to sRGB to match Horizon Material convention.
+                info.baseColor = linearToSRGB(Vec3(mr.base_color_factor[0], mr.base_color_factor[1], mr.base_color_factor[2]));
+                info.alpha = std::clamp(mr.base_color_factor[3], 0.0f, 1.0f);
+                info.metallic = std::clamp(mr.metallic_factor, 0.0f, 1.0f);
+                info.roughness = std::clamp(mr.roughness_factor, 0.05f, 1.0f);
                 if (mr.base_color_texture.texture && mr.base_color_texture.texture->image)
                 {
                     info.baseColorImageIndex = imageIndexOf(data, mr.base_color_texture.texture->image);
@@ -178,6 +276,44 @@ namespace horizon
                     }
                 }
             }
+            else if (mat->has_pbr_specular_glossiness)
+            {
+                const auto& sg = mat->pbr_specular_glossiness;
+                const Vec3 diffLin(sg.diffuse_factor[0], sg.diffuse_factor[1], sg.diffuse_factor[2]);
+                const float diffLum = 0.2126f * diffLin.x + 0.7152f * diffLin.y + 0.0722f * diffLin.z;
+                const float specLum = 0.2126f * sg.specular_factor[0] + 0.7152f * sg.specular_factor[1] + 0.0722f * sg.specular_factor[2];
+
+                info.baseColor = linearToSRGB(diffLin);
+                info.alpha = std::clamp(sg.diffuse_factor[3], 0.0f, 1.0f);
+                // Sketchfab SpecGloss exports specularFactor=[1,1,1] purely as a texture multiplier;
+                // without sampling RGB specular metalness, treat textured SpecGloss materials as dielectric
+                // so concrete walls/roofs do not turn into mirrors.
+                info.metallic = (sg.specular_glossiness_texture.texture != nullptr)
+                    ? 0.0f
+                    : solveMetallicFromSpecGloss(diffLum, specLum);
+                info.roughness = std::clamp(1.0f - sg.glossiness_factor, 0.05f, 1.0f);
+                info.convertedFromSpecGloss = true;
+
+                if (sg.diffuse_texture.texture && sg.diffuse_texture.texture->image)
+                {
+                    info.baseColorImageIndex = imageIndexOf(data, sg.diffuse_texture.texture->image);
+                    info.baseColorTexCoord = static_cast<int>(sg.diffuse_texture.texcoord);
+                    if (sg.diffuse_texture.texture->image->uri &&
+                        std::string(sg.diffuse_texture.texture->image->uri).rfind("data:", 0) != 0)
+                    {
+                        info.baseColorTextureUri = sg.diffuse_texture.texture->image->uri;
+                    }
+                }
+                if (sg.specular_glossiness_texture.texture && sg.specular_glossiness_texture.texture->image)
+                {
+                    info.specularGlossinessImageIndex = imageIndexOf(data, sg.specular_glossiness_texture.texture->image);
+                }
+                warnings.push_back(
+                    "Material '" + (info.name.empty() ? std::string("<unnamed>") : info.name) +
+                    "' uses KHR_materials_pbrSpecularGlossiness; converted diffuse/glossiness to metallic-roughness."
+                );
+            }
+
             if (mat->normal_texture.texture && mat->normal_texture.texture->image)
             {
                 info.normalImageIndex = imageIndexOf(data, mat->normal_texture.texture->image);
@@ -188,6 +324,39 @@ namespace horizon
                     info.normalTextureUri = mat->normal_texture.texture->image->uri;
                 }
             }
+
+            if (mat->occlusion_texture.texture && mat->occlusion_texture.texture->image)
+            {
+                info.occlusionImageIndex = imageIndexOf(data, mat->occlusion_texture.texture->image);
+                info.occlusionStrength = std::clamp(mat->occlusion_texture.scale, 0.0f, 1.0f);
+                if (mat->occlusion_texture.texture->image->uri &&
+                    std::string(mat->occlusion_texture.texture->image->uri).rfind("data:", 0) != 0)
+                {
+                    info.occlusionTextureUri = mat->occlusion_texture.texture->image->uri;
+                }
+            }
+
+            const Vec3 emLin(mat->emissive_factor[0], mat->emissive_factor[1], mat->emissive_factor[2]);
+            const float emMax = std::max({ emLin.x, emLin.y, emLin.z });
+            if (mat->emissive_texture.texture && mat->emissive_texture.texture->image)
+            {
+                info.emissiveImageIndex = imageIndexOf(data, mat->emissive_texture.texture->image);
+                info.emissionEnabled = true;
+                info.emissiveColor = (emMax > 1e-4f) ? linearToSRGB(emLin) : Vec3(1.0f, 1.0f, 1.0f);
+                info.emissiveIntensity = (emMax > 1e-4f) ? std::max(1.0f, emMax) : 1.0f;
+                if (mat->emissive_texture.texture->image->uri &&
+                    std::string(mat->emissive_texture.texture->image->uri).rfind("data:", 0) != 0)
+                {
+                    info.emissiveTextureUri = mat->emissive_texture.texture->image->uri;
+                }
+            }
+            else if (emMax > 1e-4f)
+            {
+                info.emissionEnabled = true;
+                info.emissiveColor = linearToSRGB(emLin);
+                info.emissiveIntensity = std::max(1.0f, emMax);
+            }
+
             return info;
         }
 
@@ -461,17 +630,114 @@ namespace horizon
         std::unordered_map<const cgltf_node*, int> nodeIndexMap;
         std::vector<const cgltf_node*> entryNodes;
 
+        // First pass: mark every glTF node that has a mesh OR is an ancestor of a mesh node
+        // so empty transform parent nodes (e.g., Sketchfab Z-up->Y-up / unit-scale roots) are preserved.
+        std::unordered_set<const cgltf_node*> requiredNodes;
         for (cgltf_size n = 0; n < data->nodes_count; ++n)
         {
             const cgltf_node* node = &data->nodes[n];
             if (!node->mesh) continue;
+            const cgltf_node* cur = node;
+            while (cur)
+            {
+                if (!requiredNodes.insert(cur).second) break;
+                cur = cur->parent;
+            }
+        }
+
+        // Report unsupported required extensions transparently.
+        for (cgltf_size e = 0; e < data->extensions_required_count; ++e)
+        {
+            const char* extName = data->extensions_required[e];
+            if (!extName) continue;
+            const std::string extStr(extName);
+            if (extStr != "KHR_materials_pbrSpecularGlossiness")
+            {
+                outData.warnings.push_back("glTF requires extension '" + extStr + "' which is not fully supported.");
+            }
+        }
+
+        std::size_t skippedNonTrianglePrims = 0;
+
+        for (cgltf_size n = 0; n < data->nodes_count; ++n)
+        {
+            const cgltf_node* node = &data->nodes[n];
+            if (requiredNodes.find(node) == requiredNodes.end()) continue;
+
+            Vec3 localPos(0.0f, 0.0f, 0.0f);
+            Vec3 localRotDeg(0.0f, 0.0f, 0.0f);
+            Vec3 localScale(1.0f, 1.0f, 1.0f);
+            extractNodeLocalTRS(node, localPos, localRotDeg, localScale);
+
+            const std::string nodeLabel = node->name
+                ? node->name
+                : (node->mesh && node->mesh->name ? node->mesh->name : ("Node_" + std::to_string(outData.nodes.size() + 1)));
+
+            // Case 1: Empty transform ancestor node (no mesh).
+            if (!node->mesh)
+            {
+                GltfNodeMesh groupEntry;
+                groupEntry.name = nodeLabel;
+                groupEntry.localPosition = localPos;
+                groupEntry.localRotationDeg = localRotDeg;
+                groupEntry.localScale = localScale;
+                const int groupIdx = static_cast<int>(outData.nodes.size());
+                nodeIndexMap[node] = groupIdx;
+                entryNodes.push_back(node);
+                outData.nodes.push_back(std::move(groupEntry));
+                continue;
+            }
 
             float worldMat[16];
             cgltf_node_transform_world(node, worldMat);
 
+            // Count valid triangle primitives on this node first.
+            std::vector<cgltf_size> triPrims;
+            triPrims.reserve(static_cast<std::size_t>(node->mesh->primitives_count));
             for (cgltf_size p = 0; p < node->mesh->primitives_count; ++p)
             {
-                const GltfMaterialInfo matInfo = extractMaterial(data, node->mesh->primitives[p].material);
+                if (node->mesh->primitives[p].type != cgltf_primitive_type_triangles)
+                {
+                    ++skippedNonTrianglePrims;
+                    continue;
+                }
+                triPrims.push_back(p);
+            }
+            if (triPrims.empty())
+            {
+                // Keep transform node empty if it has children depending on it.
+                GltfNodeMesh groupEntry;
+                groupEntry.name = nodeLabel;
+                groupEntry.localPosition = localPos;
+                groupEntry.localRotationDeg = localRotDeg;
+                groupEntry.localScale = localScale;
+                const int groupIdx = static_cast<int>(outData.nodes.size());
+                nodeIndexMap[node] = groupIdx;
+                entryNodes.push_back(node);
+                outData.nodes.push_back(std::move(groupEntry));
+                continue;
+            }
+
+            // If a node has multiple triangle primitives, emit ONE transform group node carrying the node's
+            // TRS and attach each primitive as a child with identity local TRS (so transforms apply exactly once!).
+            int multiPrimParentIdx = -1;
+            if (triPrims.size() > 1)
+            {
+                GltfNodeMesh groupEntry;
+                groupEntry.name = nodeLabel;
+                groupEntry.localPosition = localPos;
+                groupEntry.localRotationDeg = localRotDeg;
+                groupEntry.localScale = localScale;
+                multiPrimParentIdx = static_cast<int>(outData.nodes.size());
+                nodeIndexMap[node] = multiPrimParentIdx;
+                entryNodes.push_back(node);
+                outData.nodes.push_back(std::move(groupEntry));
+            }
+
+            for (std::size_t ti = 0; ti < triPrims.size(); ++ti)
+            {
+                const cgltf_size p = triPrims[ti];
+                const GltfMaterialInfo matInfo = extractMaterial(data, node->mesh->primitives[p].material, outData.warnings);
                 std::vector<Vertex> primVerts;
                 std::string pErr;
                 if (!extractPrimitiveVertices(node->mesh->primitives[p], primVerts, &pErr, matInfo.baseColorTexCoord))
@@ -482,16 +748,32 @@ namespace horizon
                 if (primVerts.empty()) continue;
 
                 GltfNodeMesh entry;
-                entry.name = node->name ? node->name : (node->mesh->name ? node->mesh->name : ("Mesh_" + std::to_string(outData.nodes.size() + 1)));
+                entry.name = (triPrims.size() > 1)
+                    ? (nodeLabel + "_prim" + std::to_string(ti))
+                    : nodeLabel;
                 entry.material = matInfo;
-                if (node->has_translation) entry.localPosition = Vec3(node->translation[0], node->translation[1], node->translation[2]);
-                if (node->has_rotation) entry.localRotationDeg = quatToEulerDeg(node->rotation);
-                if (node->has_scale) entry.localScale = Vec3(node->scale[0], node->scale[1], node->scale[2]);
+                if (multiPrimParentIdx >= 0)
+                {
+                    entry.parentNodeIndex = multiPrimParentIdx;
+                }
+                else
+                {
+                    entry.localPosition = localPos;
+                    entry.localRotationDeg = localRotDeg;
+                    entry.localScale = localScale;
+                }
                 const int idx = static_cast<int>(outData.nodes.size());
                 entry.mesh = std::make_shared<Mesh>(primVerts, MeshType::CustomObj, storedPath + "#node:" + std::to_string(idx));
 
-                if (nodeIndexMap.find(node) == nodeIndexMap.end()) nodeIndexMap[node] = idx;
-                entryNodes.push_back(node);
+                if (multiPrimParentIdx < 0)
+                {
+                    nodeIndexMap[node] = idx;
+                    entryNodes.push_back(node);
+                }
+                else
+                {
+                    entryNodes.push_back(nullptr); // parentNodeIndex already set to multiPrimParentIdx
+                }
 
                 // Bake world-transformed vertices into combinedMesh for single-object placement & previews.
                 for (const Vertex& v : primVerts)
@@ -509,10 +791,18 @@ namespace horizon
             }
         }
 
+        if (skippedNonTrianglePrims > 0)
+        {
+            outData.warnings.push_back(
+                "Skipped " + std::to_string(skippedNonTrianglePrims) + " non-triangle primitive(s)."
+            );
+        }
+
         // Second pass resolves parent links even when children appear before parents in glTF nodes[].
         for (std::size_t i = 0; i < entryNodes.size(); ++i)
         {
-            const cgltf_node* anc = entryNodes[i] ? entryNodes[i]->parent : nullptr;
+            if (!entryNodes[i]) continue;
+            const cgltf_node* anc = entryNodes[i]->parent;
             while (anc)
             {
                 const auto pit = nodeIndexMap.find(anc);
@@ -542,7 +832,7 @@ namespace horizon
                     if (primVerts.empty()) continue;
 
                     GltfNodeMesh entry;
-                    const GltfMaterialInfo matInfo = extractMaterial(data, data->meshes[m].primitives[p].material);
+                    const GltfMaterialInfo matInfo = extractMaterial(data, data->meshes[m].primitives[p].material, outData.warnings);
                     entry.name = data->meshes[m].name ? data->meshes[m].name : ("Mesh_" + std::to_string(outData.nodes.size() + 1));
                     entry.material = matInfo;
                     const int idx = static_cast<int>(outData.nodes.size());

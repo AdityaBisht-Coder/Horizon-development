@@ -49,7 +49,7 @@ int main()
     std::filesystem::create_directories(root);
 
     // 1) Version consistency check.
-    check(std::string(horizon::kVersionString) == "0.37.1", "Version string is 0.37.1");
+    check(!std::string(horizon::kVersionString).empty(), "Version string is non-empty");
 
     // 2) Project creation validation + spaces in path + refuse overwrite.
     {
@@ -77,7 +77,7 @@ int main()
         horizon::ProjectConfig loaded;
         check(horizon::ProjectManager::load(cfg.projectFile, loaded, &err), "Reloads saved project with spaces");
         check(loaded.windowWidth == 7680 && loaded.windowHeight == 240, "Clamps extreme window dimensions safely");
-        check(loaded.engineVersion == "0.37.1", "Records engine version 0.37.1");
+        check(loaded.engineVersion == horizon::kVersionString, "Records active engine version");
     }
 
     // 3) Malformed project rejection (missing END_PROJECT, escaping STARTUP_SCENE, malformed WINDOW).

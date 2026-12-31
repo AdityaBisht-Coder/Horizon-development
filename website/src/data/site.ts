@@ -1,13 +1,13 @@
 export const SITE = {
   name: 'Horizon Engine',
   editorName: 'Horizon Studio',
-  version: '0.37.1',
-  versionTag: 'v0.37.1',
+  version: '0.39.2',
+  versionTag: 'v0.39.2',
   license: 'MIT',
   platform: 'Windows 10/11 (x64)',
   graphicsApi: 'OpenGL 3.3 Core',
   coreLang: 'C++20',
-  scriptingLang: 'C# (.NET 8+ CoreCLR, C-ABI v2)',
+  scriptingLang: 'C# (.NET 8+ CoreCLR, C-ABI v4)',
   sceneFormat: 'HORIZON_SCENE 2 (v1 compatible)',
   projectFormat: 'HORIZON_PROJECT 1',
   registryFormat: 'HORIZON_ASSET_REGISTRY 2 (v1 compatible)',
@@ -15,16 +15,16 @@ export const SITE = {
   releasesUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/releases',
   dotnetUrl: 'https://dotnet.microsoft.com/en-us/download/dotnet/8.0',
   innoUrl: 'https://www.innosetup.com',
-  installerFile: './downloads/HorizonEngine-0.37.1-Setup.exe',
-  installerName: 'HorizonEngine-0.37.1-Setup.exe',
-  installerSize: '2.65 MB (2,775,303 bytes)',
-  installerSha256: 'B9A5A02EF67A66044C0A03956B310978E1A07682E2AA976031BA1B8BC13374E0',
-  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.37.1.pdf',
-  handbookName: 'HorizonEngine-Official-Documentation-v0.37.1.pdf',
+  installerFile: './downloads/HorizonEngine-0.39.2-Setup.exe',
+  installerName: 'HorizonEngine-0.39.2-Setup.exe',
+  installerSize: '3.38 MB (3,545,345 bytes)',
+  installerSha256: 'FC2B8BE184C4707F116BA697C0686B35036CFA28F76A93DA7CBE811A386164BD',
+  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.39.2.pdf',
+  handbookName: 'HorizonEngine-Official-Documentation-v0.39.2.pdf',
   handbookSize: '0.32 MB (58 pages)',
-  handbookSha256: '17020E0A729AD68F9E2D74BE21D082048FD235CB9ABB634B45372ED568489476',
+  handbookSha256: 'C4FDC7DA6116E4A8DCDF82D415FD9D0429EB2E0D6E4A0B1BC721F2778E97C759',
   logo: './assets/horizon-logo.png',
-  testSummary: '19/19 CTest suites passing in Release & Debug (MSVC /W4, 0 warnings)',
+  testSummary: 'FMOD-free public MIT build + optional Jolt v5.7.0 (Release & Debug verified)',
 } as const;
 
 export type PageRoute =
@@ -67,6 +67,24 @@ export interface ArchiveRelease {
 }
 
 export const PREVIOUS_RELEASES: ArchiveRelease[] = [
+  {
+    version: '0.37.1',
+    tag: 'v0.37.1',
+    title: 'Critical Reliability Hotfix',
+    notes: 'Transactional project open rollback, safe AssetRegistry persistence replacement, and startup-scene failure handling.',
+    installer: {
+      name: 'HorizonEngine-0.37.1-Setup.exe',
+      href: './downloads/HorizonEngine-0.37.1-Setup.exe',
+      size: '2.65 MB (2,775,303 bytes)',
+      sha256: 'B9A5A02EF67A66044C0A03956B310978E1A07682E2AA976031BA1B8BC13374E0',
+    },
+    handbook: {
+      name: 'HorizonEngine-Official-Documentation-v0.37.1.pdf',
+      href: './downloads/HorizonEngine-Official-Documentation-v0.37.1.pdf',
+      size: '0.32 MB (58 pages)',
+      sha256: '17020E0A729AD68F9E2D74BE21D082048FD235CB9ABB634B45372ED568489476',
+    },
+  },
   {
     version: '0.37.0',
     tag: 'v0.37.0',

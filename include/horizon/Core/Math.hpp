@@ -480,6 +480,18 @@ namespace horizon
                    point.y >= min.y && point.y <= max.y &&
                    point.z >= min.z && point.z <= max.z;
         }
+
+        [[nodiscard]] bool isValid() const noexcept
+        {
+            return min.isFinite() && max.isFinite() &&
+                   min.x <= max.x && min.y <= max.y && min.z <= max.z;
+        }
+
+        void expand(const Vec3& point) noexcept
+        {
+            min = Vec3::min(min, point);
+            max = Vec3::max(max, point);
+        }
     };
 
     struct Ray

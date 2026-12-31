@@ -6,6 +6,55 @@ namespace Horizon.Core
     public delegate GameBehaviour ComponentQueryDelegate(ulong entityId, Type componentType);
     public delegate GameBehaviour[] ComponentsQueryDelegate(ulong entityId, Type componentType);
     public delegate bool RaycastQueryDelegate(Vec3 origin, Vec3 direction, float maxDist, ulong ignoreId, uint layerMask, out HitResult hit);
+    public delegate bool VehicleTelemetryQueryDelegate(ulong entityId, out VehicleTelemetryData telemetry);
+
+    public struct WheelTelemetryData
+    {
+        public float Compression;
+        public float SuspensionLength;
+        public float SuspensionForce;
+        public float NormalLoad;
+        public float SteerAngleDeg;
+        public float AngularVelocity;
+        public float SpinAngleDeg;
+        public float SlipRatio;
+        public float SlipAngleDeg;
+        public float LongForce;
+        public float LatForce;
+        public bool Grounded;
+        public bool IsLocked;
+        public bool AbsActive;
+        public Vec3 WorldHubPosition;
+        public Vec3 ContactPoint;
+        public Vec3 ContactNormal;
+    }
+
+    public struct VehicleTelemetryData
+    {
+        public Vec3 Position;
+        public Vec3 EulerDeg;
+        public Vec3 LinearVelocity;
+        public Vec3 AngularVelocity;
+        public float SpeedMs;
+        public float ForwardSpeedMs;
+        public float SpeedKmh;
+        public float EngineRpm;
+        public int CurrentGear;
+        public float Throttle;
+        public float Brake;
+        public float SteerAngleDeg;
+        public float FixedTimeStep;
+        public float SimulationTime;
+        public float LastStepCpuMs;
+        public int GroundedWheelCount;
+        public bool Handbrake;
+        public bool CollisionOccurred;
+        public bool AutoTransmission;
+        public WheelTelemetryData WheelFL;
+        public WheelTelemetryData WheelFR;
+        public WheelTelemetryData WheelRL;
+        public WheelTelemetryData WheelRR;
+    }
 
     public struct HitResult
     {
@@ -79,6 +128,45 @@ namespace Horizon.Core
 
         public RaycastQueryDelegate Raycast;
 
+        // Camera API (ABI v3)
+        public Func<Vec3> GetCameraPosition;
+        public Action<Vec3> SetCameraPosition;
+        public Func<Vec3> GetCameraRotation;
+        public Action<Vec3> SetCameraRotation;
+        public Action<Vec3> CameraLookAt;
+        public Func<float> GetCameraFov;
+        public Action<float> SetCameraFov;
+        public Func<Vec3> GetCameraForward;
+        public Func<Vec3> GetCameraRight;
+        public Func<int> GetCameraProjectionMode;
+        public Action<int> SetCameraProjectionMode;
+        public Func<float> GetCameraOrthoSize;
+        public Action<float> SetCameraOrthoSize;
+
+        // Extended Input API (ABI v3)
+        public Func<int, bool> GetMouseButton;
+        public Func<Vec3> GetMousePosition;
+        public Func<Vec3> GetMouseDelta;
+        public Func<float> GetMouseScroll;
+        public Func<string, float> GetAxis;
+
+        // Extended Transform & Hierarchy API (ABI v3)
+        public Func<ulong, Vec3> GetWorldPosition;
+        public Func<ulong, ulong> GetParent;
+        public Func<ulong, ulong, bool> SetParent;
+        public Func<ulong, string, ulong> FindChildByName;
+
+        // Vehicle Physics API (ABI v4)
+        public Func<ulong, string, bool> VehicleCreate;
+        public Func<ulong, bool> VehicleDestroy;
+        public Func<ulong, float, float, float, bool, bool> VehicleSetInputs;
+        public Func<ulong, Vec3, Vec3, bool> VehicleReset;
+        public VehicleTelemetryQueryDelegate VehicleGetTelemetry;
+        public Func<ulong, bool, bool> VehicleSetAutoTransmission;
+        public Func<ulong, int, bool> VehicleSetGear;
+        public Func<ulong, bool> VehicleSyncToTransform;
+        public Func<ulong, float, bool> VehicleStep;
+
         public ComponentQueryDelegate GetComponent;
         public ComponentsQueryDelegate GetComponents;
     }
@@ -116,6 +204,8 @@ namespace Horizon.Core
         {
             Rotation = Rotation + eulerDelta;
         }
+
+        public Vec3 WorldPosition => EngineBridge.Current?.GetWorldPosition?.Invoke(entityId) ?? Position;
     }
 
     public sealed class Material
@@ -188,6 +278,18 @@ namespace Horizon.Core
         public Material Material => new Material(Id);
         public PhysicsBody Physics => new PhysicsBody(Id);
 
+        public Entity Parent
+        {
+            get => new Entity(EngineBridge.Current?.GetParent?.Invoke(Id) ?? 0);
+            set => EngineBridge.Current?.SetParent?.Invoke(Id, value.Id);
+        }
+
+        public Entity FindChildByName(string childName)
+        {
+            ulong cid = EngineBridge.Current?.FindChildByName?.Invoke(Id, childName ?? string.Empty) ?? 0;
+            return new Entity(cid);
+        }
+
         public T GetComponent<T>() where T : GameBehaviour
         {
             return EngineBridge.Current?.GetComponent?.Invoke(Id, typeof(T)) as T;
@@ -247,6 +349,93 @@ namespace Horizon.Core
         public static bool GetKey(KeyCode key) => EngineBridge.Current?.GetKey?.Invoke((int)key) ?? false;
         public static bool GetKeyDown(KeyCode key) => EngineBridge.Current?.GetKeyDown?.Invoke((int)key) ?? false;
         public static bool GetKeyUp(KeyCode key) => EngineBridge.Current?.GetKeyUp?.Invoke((int)key) ?? false;
+        public static bool GetMouseButton(int button) => EngineBridge.Current?.GetMouseButton?.Invoke(button) ?? false;
+        public static Vec3 MousePosition => EngineBridge.Current?.GetMousePosition?.Invoke() ?? Vec3.Zero;
+        public static Vec3 MouseDelta => EngineBridge.Current?.GetMouseDelta?.Invoke() ?? Vec3.Zero;
+        public static float MouseScroll => EngineBridge.Current?.GetMouseScroll?.Invoke() ?? 0f;
+        public static float GetAxis(string axisName) => EngineBridge.Current?.GetAxis?.Invoke(axisName ?? string.Empty) ?? 0f;
+    }
+
+    public enum CameraProjectionMode
+    {
+        Perspective = 0,
+        Orthographic = 1
+    }
+
+    public static class Camera
+    {
+        public static Vec3 Position
+        {
+            get => EngineBridge.Current?.GetCameraPosition?.Invoke() ?? Vec3.Zero;
+            set => EngineBridge.Current?.SetCameraPosition?.Invoke(value);
+        }
+
+        // (pitch, yaw, 0) in degrees.
+        public static Vec3 Rotation
+        {
+            get => EngineBridge.Current?.GetCameraRotation?.Invoke() ?? Vec3.Zero;
+            set => EngineBridge.Current?.SetCameraRotation?.Invoke(value);
+        }
+
+        public static float FieldOfView
+        {
+            get => EngineBridge.Current?.GetCameraFov?.Invoke() ?? 45f;
+            set => EngineBridge.Current?.SetCameraFov?.Invoke(value);
+        }
+
+        public static Vec3 Forward => EngineBridge.Current?.GetCameraForward?.Invoke() ?? new Vec3(0f, 0f, -1f);
+        public static Vec3 Right => EngineBridge.Current?.GetCameraRight?.Invoke() ?? new Vec3(1f, 0f, 0f);
+
+        public static CameraProjectionMode ProjectionMode
+        {
+            get => (CameraProjectionMode)(EngineBridge.Current?.GetCameraProjectionMode?.Invoke() ?? 0);
+            set => EngineBridge.Current?.SetCameraProjectionMode?.Invoke((int)value);
+        }
+
+        public static float OrthoSize
+        {
+            get => EngineBridge.Current?.GetCameraOrthoSize?.Invoke() ?? 10f;
+            set => EngineBridge.Current?.SetCameraOrthoSize?.Invoke(value);
+        }
+
+        public static void LookAt(Vec3 target) => EngineBridge.Current?.CameraLookAt?.Invoke(target);
+
+        public static void FollowTarget(Vec3 targetPos, Vec3 desiredWorldOffset, float lookHeight, float smoothFactor, float deltaTime)
+        {
+            float t = 1f - (float)Math.Exp(-Math.Max(0.01f, smoothFactor) * Math.Max(0f, deltaTime));
+            Vec3 cur = Position;
+            Vec3 desired = targetPos + desiredWorldOffset;
+            Position = new Vec3(
+                cur.X + (desired.X - cur.X) * t,
+                cur.Y + (desired.Y - cur.Y) * t,
+                cur.Z + (desired.Z - cur.Z) * t
+            );
+            LookAt(new Vec3(targetPos.X, targetPos.Y + lookHeight, targetPos.Z));
+        }
+    }
+
+    public static class ProceduralAnim
+    {
+        public static float Lerp(float a, float b, float t) => a + (b - a) * Math.Clamp(t, 0f, 1f);
+
+        public static float MoveTowards(float current, float target, float maxDelta)
+        {
+            float diff = target - current;
+            if (Math.Abs(diff) <= maxDelta) return target;
+            return current + (diff >= 0f ? maxDelta : -maxDelta);
+        }
+
+        public static float LerpAngle(float aDeg, float bDeg, float t)
+        {
+            float delta = ((bDeg - aDeg + 540f) % 360f) - 180f;
+            return aDeg + delta * Math.Clamp(t, 0f, 1f);
+        }
+
+        public static void SpinLocal(Entity entity, Vec3 degreesPerSec, float deltaTime)
+        {
+            if (!entity.IsValid) return;
+            entity.Transform.Rotate(degreesPerSec * deltaTime);
+        }
     }
 
     public static class Time
@@ -322,5 +511,42 @@ namespace Horizon.Core
         }
 
         public static bool DestroyObject(Entity entity) => entity.Destroy();
+    }
+
+    /// <summary>
+    /// High-level safe C# wrapper around Horizon Engine's 120 Hz VehiclePhysics module (ABI v4).
+    /// </summary>
+    public static class Vehicle
+    {
+        public static bool Create(Entity entity, string configPath = "") =>
+            entity.IsValid && (EngineBridge.Current?.VehicleCreate?.Invoke(entity.Id, configPath ?? string.Empty) ?? false);
+
+        public static bool Destroy(Entity entity) =>
+            entity.IsValid && (EngineBridge.Current?.VehicleDestroy?.Invoke(entity.Id) ?? false);
+
+        public static bool SetInputs(Entity entity, float throttle, float brake, float steer, bool handbrake) =>
+            entity.IsValid && (EngineBridge.Current?.VehicleSetInputs?.Invoke(entity.Id, throttle, brake, steer, handbrake) ?? false);
+
+        public static bool Reset(Entity entity, Vec3 worldPosition, Vec3 eulerDeg) =>
+            entity.IsValid && (EngineBridge.Current?.VehicleReset?.Invoke(entity.Id, worldPosition, eulerDeg) ?? false);
+
+        public static bool GetTelemetry(Entity entity, out VehicleTelemetryData telemetry)
+        {
+            telemetry = default;
+            if (!entity.IsValid || EngineBridge.Current?.VehicleGetTelemetry == null) return false;
+            return EngineBridge.Current.VehicleGetTelemetry(entity.Id, out telemetry);
+        }
+
+        public static bool SetAutomaticTransmission(Entity entity, bool automatic) =>
+            entity.IsValid && (EngineBridge.Current?.VehicleSetAutoTransmission?.Invoke(entity.Id, automatic) ?? false);
+
+        public static bool SetGear(Entity entity, int gearIndex) =>
+            entity.IsValid && (EngineBridge.Current?.VehicleSetGear?.Invoke(entity.Id, gearIndex) ?? false);
+
+        public static bool SyncToTransform(Entity entity) =>
+            entity.IsValid && (EngineBridge.Current?.VehicleSyncToTransform?.Invoke(entity.Id) ?? false);
+
+        public static bool Step(Entity entity, float deltaTime) =>
+            entity.IsValid && (EngineBridge.Current?.VehicleStep?.Invoke(entity.Id, deltaTime) ?? false);
     }
 }

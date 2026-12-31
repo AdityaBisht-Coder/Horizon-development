@@ -56,10 +56,24 @@ export function AboutPage() {
               <a href={`${SITE.repoUrl}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
                 View MIT License <ExternalLink size={13} />
               </a>
+              <a href={`${SITE.repoUrl}/blob/main/THIRD_PARTY_NOTICES.md`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+                Third-Party Notices <ExternalLink size={13} />
+              </a>
               <a href={`${SITE.repoUrl}/blob/main/BUILDING.md`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
                 Build &amp; Contribute Guide <ExternalLink size={13} />
               </a>
             </div>
+          </div>
+
+          <div className="card card-static" style={{ marginBottom: '2rem', borderColor: 'rgba(197, 155, 78, 0.35)' }}>
+            <h3 style={{ margin: '0 0 0.5rem' }}>Horizon Engine vs. Horizon Drive</h3>
+            <p style={{ margin: 0 }}>
+              <strong>Horizon Engine</strong> (and the <strong>Horizon Studio</strong> editor) are free,
+              open-source software licensed under the MIT License. <strong>Horizon Drive</strong> is a
+              separate, proprietary commercial game project built using Horizon Engine. No proprietary
+              Horizon Drive source assets, vehicle models, audio recordings, FMOD banks, or commercial
+              game maps are distributed in the public engine repository or installers.
+            </p>
           </div>
 
           <h2 style={{ margin: '0 0 0.85rem', color: 'var(--silver-bright)' }}>Brand &amp; Visual Identity</h2>

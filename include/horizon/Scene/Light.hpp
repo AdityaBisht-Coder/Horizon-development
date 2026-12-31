@@ -7,7 +7,8 @@ namespace horizon
     enum class LightType
     {
         Directional,
-        Point
+        Point,
+        Spot
     };
 
     struct Light
@@ -18,5 +19,7 @@ namespace horizon
         float intensity = 1.0f;
         float range = 14.0f;
         Vec3 direction = Vec3(-0.4f, -1.0f, -0.3f);
+        float spotInnerAngleDeg = 18.0f;
+        float spotOuterAngleDeg = 32.0f;
     };
 }

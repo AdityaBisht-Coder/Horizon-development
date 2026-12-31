@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -57,6 +58,13 @@ namespace horizon
         bool drawGizmo = false;
     };
 
+    struct DebugLine
+    {
+        Vec3 start;
+        Vec3 end;
+        Vec3 color;
+    };
+
     class Renderer
     {
     public:
@@ -86,6 +94,8 @@ namespace horizon
         );
 
         void destroy();
+        void setDebugLines(const std::vector<DebugLine>& lines);
+        void clearDebugLines();
         void invalidateTexture(const std::string& name);
         void clearTextureCache();
         unsigned int getPreviewTextureId(const std::string& name, const AssetManager* assets);
@@ -125,16 +135,36 @@ namespace horizon
         MeshGPU& getOrUploadMesh(const std::shared_ptr<Mesh>& mesh);
         unsigned int resolveTextureId(const std::string& name, const AssetManager* assets, bool isNormalMap);
 
-        void renderShadowPass(const Camera& camera, const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix);
-        void renderSkybox(const Mat4& view, const Mat4& projection, const Vec3& dirLightDir, bool hasDirLight);
+        void renderShadowPass(const Camera& camera, const World& world, const Light& dirLight, Mat4& outLightSpaceMatrix, const AssetManager* assets = nullptr);
+        void renderSkybox(const Mat4& view, const Mat4& projection, const Vec3& dirLightDir, bool hasDirLight, const AssetManager* assets = nullptr);
         void renderGizmoOverlay(const World& world, const Mat4& viewProjection, const GizmoRenderState& gizmo);
+        void uploadFogAndEnvUniforms(Shader& shader, const World& world, const Light& dirLight, bool hasDirLight, const AssetManager* assets, bool hasEquirectEnv);
 
         bool initialized;
 
         std::unique_ptr<Shader> pbrShader;
+        std::unique_ptr<Shader> pbrInstancedShader;
         std::unique_ptr<Shader> shadowShader;
+        std::unique_ptr<Shader> shadowInstancedShader;
         std::unique_ptr<Shader> skyboxShader;
         std::unique_ptr<Shader> lineShader;
+
+        struct InstanceBufferGPU
+        {
+            unsigned int VBO = 0;
+            std::size_t capacity = 0;
+            std::uint64_t uploadedVersion = 0;
+            std::size_t uploadedCount = 0;
+        };
+
+        // Per-(groupId, lodIndex) instance VBO + scratch packet buffer.
+        std::unordered_map<std::uint64_t, InstanceBufferGPU> instanceBuffers;
+        std::vector<InstanceGpuPacket> instanceScratch[kMaxLodLevels];
+        Mat4 lastLightSpaceMatrix = Mat4::identity();
+
+        void bindInstanceAttributes(unsigned int meshVao, unsigned int instanceVbo);
+        void ensureInstanceBuffer(InstanceBufferGPU& buf, const std::vector<InstanceGpuPacket>& packets);
+        void destroyInstanceBuffers();
 
         Framebuffer shadowFbo;
         std::unique_ptr<GpuTexture> defaultWhiteTex;
@@ -159,6 +189,7 @@ namespace horizon
         std::string gpuRendererName;
         bool shadowPassActiveThisFrame = false;
 
+        std::vector<DebugLine> debugLines;
         std::map<
             std::weak_ptr<Mesh>,
             MeshGPU,

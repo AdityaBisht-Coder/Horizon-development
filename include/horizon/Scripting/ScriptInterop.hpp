@@ -32,6 +32,52 @@ namespace horizon
         std::int32_t type = 0;
     };
 
+    // Vehicle Physics telemetry (ABI v4 — tightly packed 4-byte aligned PODs)
+    struct ScriptVehicleWheelTelemetry
+    {
+        float compression = 0.0f;
+        float suspensionLength = 0.32f;
+        float suspensionForce = 0.0f;
+        float normalLoad = 0.0f;
+        float steerAngleDeg = 0.0f;
+        float angularVelocity = 0.0f;
+        float spinAngleDeg = 0.0f;
+        float slipRatio = 0.0f;
+        float slipAngleDeg = 0.0f;
+        float longForce = 0.0f;
+        float latForce = 0.0f;
+        std::int32_t grounded = 0;
+        std::int32_t isLocked = 0;
+        std::int32_t absActive = 0;
+        ScriptVec3 worldHubPosition{};
+        ScriptVec3 contactPoint{};
+        ScriptVec3 contactNormal{};
+    };
+
+    struct ScriptVehicleTelemetry
+    {
+        ScriptVec3 position{};
+        ScriptVec3 eulerDeg{};
+        ScriptVec3 linearVelocity{};
+        ScriptVec3 angularVelocity{};
+        float speedMs = 0.0f;
+        float forwardSpeedMs = 0.0f;
+        float speedKmh = 0.0f;
+        float engineRpm = 900.0f;
+        std::int32_t currentGear = 1;
+        float throttle = 0.0f;
+        float brake = 0.0f;
+        float steerAngleDeg = 0.0f;
+        float fixedTimeStep = 1.0f / 120.0f;
+        float simulationTime = 0.0f;
+        float lastStepCpuMs = 0.0f;
+        std::int32_t groundedWheelCount = 0;
+        std::int32_t handbrake = 0;
+        std::int32_t collisionOccurred = 0;
+        std::int32_t autoTransmission = 1;
+        ScriptVehicleWheelTelemetry wheels[4]{};
+    };
+
     // Stable C-ABI native callback table passed from C++20 to Horizon.Runtime.dll.
     // All entity references use stable uint64_t GameObject IDs (never raw pointers).
     struct HorizonNativeApi
@@ -149,6 +195,59 @@ namespace horizon
             std::uint64_t ignoreId, std::uint32_t layerMask,
             std::uint64_t* outEntityId, float* outDist, ScriptVec3* outPoint
         );
+
+        // Camera API (ABI v3)
+        std::uint8_t (HORIZON_SCRIPT_CALL* getCameraPosition)(ScriptVec3* outPos);
+        std::uint8_t (HORIZON_SCRIPT_CALL* setCameraPosition)(ScriptVec3 pos);
+        std::uint8_t (HORIZON_SCRIPT_CALL* getCameraRotation)(ScriptVec3* outPitchYawRoll);
+        std::uint8_t (HORIZON_SCRIPT_CALL* setCameraRotation)(ScriptVec3 pitchYawRoll);
+        std::uint8_t (HORIZON_SCRIPT_CALL* cameraLookAt)(ScriptVec3 target);
+        float (HORIZON_SCRIPT_CALL* getCameraFov)();
+        std::uint8_t (HORIZON_SCRIPT_CALL* setCameraFov)(float fovDegrees);
+        std::uint8_t (HORIZON_SCRIPT_CALL* getCameraForward)(ScriptVec3* outForward);
+        std::uint8_t (HORIZON_SCRIPT_CALL* getCameraRight)(ScriptVec3* outRight);
+        std::int32_t (HORIZON_SCRIPT_CALL* getCameraProjectionMode)();
+        std::uint8_t (HORIZON_SCRIPT_CALL* setCameraProjectionMode)(std::int32_t mode);
+        float (HORIZON_SCRIPT_CALL* getCameraOrthoSize)();
+        std::uint8_t (HORIZON_SCRIPT_CALL* setCameraOrthoSize)(float size);
+
+        // Extended Input API (ABI v3)
+        std::uint8_t (HORIZON_SCRIPT_CALL* getMouseButton)(std::int32_t button);
+        void (HORIZON_SCRIPT_CALL* getMousePosition)(ScriptVec3* outPos);
+        void (HORIZON_SCRIPT_CALL* getMouseDelta)(ScriptVec3* outDelta);
+        float (HORIZON_SCRIPT_CALL* getMouseScroll)();
+        float (HORIZON_SCRIPT_CALL* getAxis)(const char* utf8AxisName);
+
+        // Extended Transform & Hierarchy API (ABI v3)
+        std::uint8_t (HORIZON_SCRIPT_CALL* getWorldPosition)(std::uint64_t entityId, ScriptVec3* outPos);
+        std::uint64_t (HORIZON_SCRIPT_CALL* getParent)(std::uint64_t entityId);
+        std::uint8_t (HORIZON_SCRIPT_CALL* setParent)(std::uint64_t entityId, std::uint64_t parentId);
+        std::uint64_t (HORIZON_SCRIPT_CALL* findChildByName)(std::uint64_t entityId, const char* utf8Name);
+
+        // Vehicle Physics API (ABI v4 — append-only, preserves v1–v3 offsets)
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleCreate)(std::uint64_t entityId, const char* utf8ConfigPath);
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleDestroy)(std::uint64_t entityId);
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleSetInputs)(
+            std::uint64_t entityId, float throttle, float brake, float steer, std::uint8_t handbrake
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleReset)(
+            std::uint64_t entityId, ScriptVec3 worldPos, ScriptVec3 eulerDeg
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleGetTelemetry)(
+            std::uint64_t entityId, ScriptVehicleTelemetry* outTelemetry
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleSetAutoTransmission)(
+            std::uint64_t entityId, std::uint8_t automaticMode
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleSetGear)(
+            std::uint64_t entityId, std::int32_t gearIndex
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleSyncToTransform)(
+            std::uint64_t entityId
+        );
+        std::uint8_t (HORIZON_SCRIPT_CALL* vehicleStep)(
+            std::uint64_t entityId, float frameDt
+        );
     };
 
     // Managed host entry points exported via [UnmanagedCallersOnly] in Horizon.Runtime.dll.
@@ -231,4 +330,6 @@ namespace horizon
     static_assert(sizeof(std::uint64_t) == 8, "Entity handles must be 64-bit.");
     static_assert(sizeof(std::uint8_t) == 1, "ABI booleans must be 1 byte.");
     static_assert(sizeof(HorizonNativeApi::abiVersion) == 4, "ABI version must be uint32.");
+    static_assert(sizeof(ScriptVehicleWheelTelemetry) == 92, "ScriptVehicleWheelTelemetry must be 92 tightly packed bytes.");
+    static_assert(sizeof(ScriptVehicleTelemetry) == 476, "ScriptVehicleTelemetry must be 476 tightly packed bytes.");
 }

@@ -582,6 +582,98 @@ namespace horizon
         return hitFound;
     }
 
+    namespace
+    {
+        bool rayTriangleMT(
+            const Ray& ray,
+            const Vec3& v0,
+            const Vec3& v1,
+            const Vec3& v2,
+            float& outT,
+            Vec3& outNormal
+        ) noexcept
+        {
+            const Vec3 e1 = v1 - v0;
+            const Vec3 e2 = v2 - v0;
+            const Vec3 h = ray.direction.cross(e2);
+            const float a = e1.dot(h);
+            if (std::fabs(a) < 1e-7f) return false;
+            const float f = 1.0f / a;
+            const Vec3 s = ray.origin - v0;
+            const float u = f * s.dot(h);
+            if (u < -1e-5f || u > 1.00001f) return false;
+            const Vec3 q = s.cross(e1);
+            const float v = f * ray.direction.dot(q);
+            if (v < -1e-5f || u + v > 1.00001f) return false;
+            const float t = f * e2.dot(q);
+            if (t < 0.0f) return false;
+            outT = t;
+            Vec3 n = e1.cross(e2).normalized();
+            if (n.dot(ray.direction) > 0.0f) n = -n;
+            outNormal = n;
+            return true;
+        }
+    }
+
+    bool PhysicsWorld::raycastMeshes(
+        const World& world,
+        const Ray& ray,
+        RaycastHit& outHit,
+        std::uint64_t ignoreObjectId,
+        float maxDistance,
+        std::uint32_t layerMask
+    ) const
+    {
+        bool hitFound = false;
+        float closestDist = maxDistance;
+        const Ray normRay(ray.origin, ray.direction.normalized());
+
+        for (const auto& obj : world.getObjects())
+        {
+            if (!obj || !obj->isVisible()) continue;
+            if (ignoreObjectId != 0 && (obj->getId() == ignoreObjectId || world.isDescendantOf(obj->getId(), ignoreObjectId)))
+                continue;
+            const auto mesh = obj->getMesh();
+            if (!mesh || mesh->getVertexCount() < 3) continue;
+            if (obj->getPhysics().enabled && (obj->getPhysics().layer & layerMask) == 0u) continue;
+
+            const Mat4 model = world.getWorldModelMatrix(*obj);
+            const AABB localBox = mesh->getLocalBounds();
+            if (localBox.isValid())
+            {
+                const Vec3 lc = localBox.center();
+                const Vec3 lh = localBox.halfExtents();
+                const Vec3 wc = model.transformPoint(lc);
+                const float ex = std::fabs(model.m[0]) * lh.x + std::fabs(model.m[4]) * lh.y + std::fabs(model.m[8]) * lh.z;
+                const float ey = std::fabs(model.m[1]) * lh.x + std::fabs(model.m[5]) * lh.y + std::fabs(model.m[9]) * lh.z;
+                const float ez = std::fabs(model.m[2]) * lh.x + std::fabs(model.m[6]) * lh.y + std::fabs(model.m[10]) * lh.z;
+                const AABB worldBox = AABB::fromCenterHalfExtents(wc, Vec3(ex, ey, ez));
+                float boxT = 0.0f;
+                if (!normRay.intersectAABB(worldBox, boxT) || boxT > closestDist) continue;
+            }
+
+            const auto& vd = mesh->getVertexData();
+            for (std::size_t i = 0; i + 2 < vd.size(); i += 3)
+            {
+                const Vec3 p0 = model.transformPoint(Vec3(vd[i].px, vd[i].py, vd[i].pz));
+                const Vec3 p1 = model.transformPoint(Vec3(vd[i + 1].px, vd[i + 1].py, vd[i + 1].pz));
+                const Vec3 p2 = model.transformPoint(Vec3(vd[i + 2].px, vd[i + 2].py, vd[i + 2].pz));
+                float t = 0.0f;
+                Vec3 n;
+                if (rayTriangleMT(normRay, p0, p1, p2, t, n) && t < closestDist)
+                {
+                    closestDist = t;
+                    hitFound = true;
+                    outHit.objectId = obj->getId();
+                    outHit.distance = t;
+                    outHit.point = normRay.pointAt(t);
+                    outHit.normal = n;
+                }
+            }
+        }
+        return hitFound;
+    }
+
     std::vector<std::uint64_t> PhysicsWorld::overlapSphere(
         const World& world,
         const Vec3& center,

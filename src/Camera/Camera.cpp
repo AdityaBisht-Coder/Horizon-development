@@ -296,6 +296,31 @@ namespace horizon
         updateViewMatrix();
     }
 
+    void Camera::setBasis(const Vec3& pos, const Vec3& forward, const Vec3& upDir) noexcept
+    {
+        if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z)) return;
+        const float flsq = forward.lengthSquared();
+        if (!std::isfinite(flsq) || flsq < 1e-8f) return;
+        const Vec3 f = forward / std::sqrt(flsq);
+        Vec3 r = f.cross(upDir);
+        if (!std::isfinite(r.x) || !std::isfinite(r.y) || !std::isfinite(r.z) || r.lengthSquared() < 1e-8f)
+        {
+            const Vec3 alt = (std::fabs(f.y) < 0.9f) ? Vec3(0.0f, 1.0f, 0.0f) : Vec3(0.0f, 0.0f, 1.0f);
+            r = f.cross(alt);
+        }
+        r = r.normalized();
+        const Vec3 u = r.cross(f).normalized();
+
+        position[0] = pos.x; position[1] = pos.y; position[2] = pos.z;
+        front[0] = f.x; front[1] = f.y; front[2] = f.z;
+        right[0] = r.x; right[1] = r.y; right[2] = r.z;
+        up[0] = u.x;    up[1] = u.y;    up[2] = u.z;
+        pitch = std::clamp(toDegrees(std::asin(std::clamp(f.y, -1.0f, 1.0f))), -89.0f, 89.0f);
+        yaw = toDegrees(std::atan2(f.z, f.x));
+        syncPivotFromPosition();
+        updateViewMatrix();
+    }
+
     void Camera::setMovementSpeed(float speed)
     {
         movementSpeed = std::clamp(speed, 0.5f, 50.0f);

@@ -67,6 +67,8 @@ namespace horizon
         void setYawPitch(float newYaw, float newPitch);
         void setZoom(float newZoom);
         void lookAt(float targetX, float targetY, float targetZ);
+        // Directly applies an explicit orthonormal camera basis (supports vehicle pitch/yaw/roll in Interior mode).
+        void setBasis(const Vec3& pos, const Vec3& forward, const Vec3& upDir) noexcept;
         void setMovementSpeed(float speed);
         void setProjectionMode(ProjectionMode mode) noexcept;
         ProjectionMode getProjectionMode() const noexcept;

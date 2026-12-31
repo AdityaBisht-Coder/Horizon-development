@@ -6,6 +6,13 @@
 
 namespace horizon
 {
+    enum class AlphaMode
+    {
+        Opaque = 0,
+        Mask = 1,
+        Blend = 2
+    };
+
     class Material
     {
     public:
@@ -41,11 +48,19 @@ namespace horizon
         float alpha = 1.0f;
         bool transparent = false;
 
+        // Alpha mode & culling (v0.37.2+).
+        AlphaMode alphaMode = AlphaMode::Opaque;
+        float alphaCutoff = 0.5f;
+        bool doubleSided = false;
+
         // Optional texture map names (resolved via AssetManager / built-ins).
         std::string albedoMap;
         std::string normalMap;
         std::string metallicMap;
         std::string roughnessMap;
+        std::string emissiveMap;
+        std::string occlusionMap;
+        float occlusionStrength = 1.0f;
 
         // Reusable .hmat asset reference (v0.35+). Empty = inline/local material.
         std::string materialAssetPath;

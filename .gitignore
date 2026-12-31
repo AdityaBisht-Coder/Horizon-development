@@ -1,31 +1,122 @@
-# Build outputs
+# ==============================================================================
+# Horizon Engine — Public Repository .gitignore
+# ==============================================================================
+# Horizon Engine is a FREE, OPEN-SOURCE (MIT) game engine.
+# Horizon Drive and all proprietary commercial game assets MUST NEVER be
+# committed to this public engine repository.
+# ==============================================================================
+
+# --- Build Outputs & CMake ---
+/build/
 build/development/
 build/release/
+build/release_fmod/
+build/release_nofmod/
+build/development_fmod/
 out/
 dist/
 cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
 
-# Visual Studio / IDE
+# --- Compiled Binaries, Objects & Libraries ---
+*.exe
+*.obj
+*.o
+*.lib
+*.a
+*.dll
+*.so
+*.dylib
+*.pdb
+*.ilk
+*.exp
+*.rsp
+
+# --- Proprietary Game Content (Horizon Drive — EXCLUDED from Public Repo) ---
+/Game/
+/Game assets/
+/GameAssets/
+/GameFiles/
+/Audio/
+/prototypes/
+/HorizonAssetImportTest/
+/procedural world v2.0/
+/procedural world v2.0.zip
+/config/maps/
+/config/vehicles/
+/apps/
+/video/HorizonDriveShowcase60/
+/documentation/assets/city_world/
+/documentation/assets/horizon_drive_audit/
+/documentation/assets/phase5_vfx/
+/documentation/assets/phase6_camera_v05/
+/documentation/assets/phase7_hud/
+/documentation/assets/phase8_world/
+/documentation/assets/phase9_world/
+/documentation/assets/phase10_world/
+/documentation/assets/valiant_gt_v06/
+/documentation/assets/v0380_validation/
+/documentation/assets/v0390_validation/
+/documentation/assets/v0391_jolt/
+/documentation/assets/v0392_jolt_runtime/
+/video/YouTubeThumbnails/
+*.glb
+*.gltf
+*.fbx
+*.blend
+*.blend1
+*.exr
+*.hdr
+*.bank
+*.fspro
+*.hzc
+*.hvaudio
+*.hveh
+*.hvanim
+*.hmap
+*.hmat
+# Proprietary/private audio assets (keep example/doc references only if licensed)
+/Game/**/*.wav
+/Game/**/*.mp3
+/Audio/**/*.wav
+
+# --- Private / Internal Development Reports & Hand-offs ---
+ELEVENLABS_*.md
+HORIZON_DRIVE_*.md
+PHASE_8_*.md
+PHASE_8_*.txt
+PHASE_10_*.md
+PHASE_11_*.md
+
+# --- Website Dependencies & Build Outputs ---
+website/node_modules/
+website/dist/
+website/.vite/
+
+# --- Python Caches ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+
+# --- Visual Studio / IDE / Local State ---
 .vs/
+.vscode/
+.idea/
 *.sln
 *.vcxproj*
 *.user
+*.suo
 editor_layout.ini
+test_scene_backup.hscene
 
-# Compiled binaries & objects
-*.exe
-*.obj
-*.lib
-*.dll
-*.pdb
-*.rsp
-
-# Logs
+# --- Logs & Temporary Files ---
 *.log
-
-# Operating system
+*.tmp
+*.bak
+*.swp
 Thumbs.db
 .DS_Store
-
-# Local build directories
-/build/
+Desktop.ini

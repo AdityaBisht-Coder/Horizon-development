@@ -120,13 +120,6 @@ namespace horizon
           meshType(type),
           sourceAssetPath(std::move(assetPath))
     {
-        vertices.reserve(vertexData.size() * 3);
-        for (const auto& v : vertexData)
-        {
-            vertices.push_back(v.px);
-            vertices.push_back(v.py);
-            vertices.push_back(v.pz);
-        }
         computeBounds();
     }
 
@@ -153,7 +146,22 @@ namespace horizon
 
     const std::vector<float>& Mesh::getVertices() const
     {
+        if (vertices.empty() && !vertexData.empty())
+        {
+            vertices.reserve(vertexData.size() * 3);
+            for (const auto& v : vertexData)
+            {
+                vertices.push_back(v.px);
+                vertices.push_back(v.py);
+                vertices.push_back(v.pz);
+            }
+        }
         return vertices;
+    }
+
+    std::size_t Mesh::estimatedCpuBytes() const noexcept
+    {
+        return vertexData.size() * sizeof(Vertex) + vertices.size() * sizeof(float);
     }
 
     const std::vector<Vertex>& Mesh::getVertexData() const

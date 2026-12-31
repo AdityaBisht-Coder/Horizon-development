@@ -38,7 +38,7 @@ PART = {
             "key": "ch13",
             "title": "Materials and Rendering",
             "blocks": [
-                ("lead", "Horizon Engine v0.37.1 uses an <b>OpenGL 3.3 Core</b> renderer featuring a <b>Cook-Torrance GGX Physically Based Rendering (PBR)</b> shader, reusable <code>.hmat</code> material assets with live isolated FBO preview, PNG/JPEG/BMP/TGA/PPM textures, depth-only shadows, a gradient skybox, ACES filmic tone mapping, async <code>GL_TIME_ELAPSED</code> GPU timing, GL state caching, and alpha-blended transparency."),
+                ("lead", "Horizon Engine v0.39.2 uses an <b>OpenGL 3.3 Core</b> renderer featuring a <b>Cook-Torrance GGX Physically Based Rendering (PBR)</b> shader, reusable <code>.hmat</code> material assets with live isolated FBO preview, PNG/JPEG/BMP/TGA/PPM textures, depth-only shadows, a gradient skybox, ACES filmic tone mapping, async <code>GL_TIME_ELAPSED</code> GPU timing, GL state caching, and alpha-blended transparency."),
                 ("diagram", "rendering_pipeline"),
                 ("h2", "13.1 PBR Material Workflow"),
                 ("p", "Physically based materials describe how light reacts with a surface using intuitive real-world properties instead of guesswork:"),
@@ -65,7 +65,7 @@ PART = {
                      ["<b>Custom</b>", "User-configured", "User-configured", "0–8", "0.50×–1.00× (persisted)"],
                  ],
                  [0.24, 0.21, 0.17, 0.13, 0.25]),
-                ("callout", "LIMITATION", "<b>Honest Bloom Note:</b> In v0.37.1, the optional <b>Soft Glow</b> toggle applies a lightweight <i>single-pass bright-threshold lift</i> inside the PBR fragment shader. It is <b>not</b> a multi-pass HDR separable Gaussian blur bloom pipeline."),
+                ("callout", "LIMITATION", "<b>Honest Bloom Note:</b> In v0.39.2, the optional <b>Soft Glow</b> toggle applies a lightweight <i>single-pass bright-threshold lift</i> inside the PBR fragment shader. It is <b>not</b> a multi-pass HDR separable Gaussian blur bloom pipeline."),
             ],
         },
         {
@@ -164,7 +164,7 @@ PART = {
                  [0.24, 0.24, 0.52]),
                 ("h2", "17.2 C# Script Input Polling"),
                 ("p", "Inside <code>GameBehaviour.Update(float deltaTime)</code>, poll keyboard state using <code>Input.GetKey</code> (held), <code>Input.GetKeyDown</code> (pressed this frame), or <code>Input.GetKeyUp</code> (released this frame) with the <code>KeyCode</code> enum (<code>A–Z</code>, <code>Space</code>, <code>Up</code>/<code>Down</code>/<code>Left</code>/<code>Right</code>, <code>Escape</code>, <code>Enter</code>, <code>Tab</code>, <code>F5</code>, <code>LeftShift</code>, <code>LeftControl</code>)."),
-                ("callout", "LIMITATION", "Note which keys <code>Engine.cpp</code> currently forwards into <code>scriptInput</code> during Play/Standalone mode: <code>W, A, S, D, Up, Down, Left, Right, Space</code>. Gamepad/joystick input and mouse polling inside C# scripts are not exposed yet in ABI v2."),
+                ("callout", "LIMITATION", "Note which keys <code>Engine.cpp</code> currently forwards into <code>scriptInput</code> during Play/Standalone mode: <code>W, A, S, D, Up, Down, Left, Right, Space</code>. Gamepad/joystick input and mouse polling inside C# scripts are not exposed yet in ABI v4."),
             ],
         },
         {
@@ -172,11 +172,11 @@ PART = {
             "key": "ch18",
             "title": "Asset Management",
             "blocks": [
-                ("lead", "Horizon Engine v0.37.1 delivers the complete <b>3-pane Asset Browser</b>, <b>glTF 2.0 / GLB</b> model importing (with embedded PNG/JPEG extraction), reusable <b><code>.hmat</code> PBR materials</b>, interactive previews, viewport drag-and-drop, and <b>Asset Registry v2</b> (<code>HORIZON_ASSET_REGISTRY 2</code>, duplicate GUID/path rejection, backwards compatible with v1)."),
+                ("lead", "Horizon Engine v0.39.2 delivers the complete <b>3-pane Asset Browser</b>, <b>glTF 2.0 / GLB</b> model importing (with embedded PNG/JPEG extraction), reusable <b><code>.hmat</code> PBR materials</b>, interactive previews, viewport drag-and-drop, and <b>Asset Registry v2</b> (<code>HORIZON_ASSET_REGISTRY 2</code>, duplicate GUID/path rejection, backwards compatible with v1)."),
                 ("diagram", "asset_pipeline"),
                 ("h2", "18.1 Verified Supported Formats"),
                 ("table",
-                 ["Type", "Supported Extensions", "Notes & Hardening (v0.37.1)"],
+                 ["Type", "Supported Extensions", "Notes & Hardening (v0.39.2)"],
                  [
                      ["3D Models", "<b><code>.obj</code></b>, <b><code>.gltf</code></b>, <b><code>.glb</code></b>", "<code>ObjLoader</code> + <code>GltfLoader</code> (vendored MIT <code>cgltf.h</code>): positions, normals, UVs, PBR factors, embedded PNG/JPEG/BMP/TGA extraction to <code>assets/imported/</code>, split metallic-roughness G/B channels, deterministic <code>#node:&lt;idx&gt;</code> sub-mesh keys, external dependency tracking."],
                      ["Textures", "<b><code>.png</code></b>, <b><code>.jpg</code></b>/<b><code>.jpeg</code></b>, <b><code>.bmp</code></b>, <b><code>.tga</code></b>, <b><code>.ppm</code></b>", "<code>stb_image.h</code> (MIT OR Unlicense) for PNG/JPEG plus hardened BMP/TGA/PPM decoders. Pre-decode max dim 8192 px / 128 MB, overflow guards, strict bounds validation."],

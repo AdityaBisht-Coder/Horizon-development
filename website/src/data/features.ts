@@ -224,7 +224,7 @@ export const FEATURE_CATEGORIES: FeatureCategory[] = [
   {
     id: 'csharp',
     title: '9. C# Scripting',
-    description: 'Genuine .NET 8+ CoreCLR hosting separated cleanly by C-ABI v2.',
+    description: 'Genuine .NET 8+ CoreCLR hosting separated cleanly by C-ABI v4.',
     items: [
       {
         name: 'Safe Horizon.Core.dll SDK',

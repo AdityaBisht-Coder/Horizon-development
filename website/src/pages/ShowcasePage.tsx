@@ -17,6 +17,32 @@ export function ShowcasePage() {
 
       <section className="section-tight">
         <div className="container">
+          <div className="eyebrow">Real Editor Captures</div>
+          <h2 style={{ margin: '0 0 1rem', color: 'var(--silver-bright)' }}>Horizon Studio in Action</h2>
+          <div className="grid grid-2" style={{ marginBottom: '2.5rem' }}>
+            {[
+              { src: './screenshots/editor_v034_populated.png', title: 'Populated Scene & Split-Pane Editor', cap: 'Real capture of Horizon Studio running OpenGL 3.3 Core PBR rendering, Hierarchy, Inspector, and Asset Browser.' },
+              { src: './screenshots/material_editor_v0350.png', title: 'PBR Material Editor (.hmat)', cap: 'Isolated FBO live material preview with Sphere/Cube/Plane modes and texture slot validation.' },
+              { src: './screenshots/profiler_v0370.png', title: 'Async GPU Profiler & Benchmarks', cap: 'Real-time FPS, CPU ms, async GL_TIME_ELAPSED GPU ms, and Win32 Working Set monitoring.' },
+              { src: './screenshots/welcome_screen_v0341.png', title: 'Welcome Screen & Project Manager', cap: 'Transactional project creation and opening with Graphite & Antique Brass branding.' },
+            ].map((s) => (
+              <figure key={s.src} className="card card-static" style={{ margin: 0, padding: '0.85rem' }}>
+                <img
+                  src={s.src}
+                  alt={s.title}
+                  loading="lazy"
+                  style={{ width: '100%', height: 240, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border-strong)', marginBottom: '0.75rem' }}
+                />
+                <figcaption>
+                  <div style={{ fontWeight: 700, color: 'var(--silver-bright)', marginBottom: '0.2rem' }}>{s.title}</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--silver-muted)' }}>{s.cap}</div>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+
+          <div className="eyebrow">Public Open-Source Examples</div>
+          <h2 style={{ margin: '0 0 1rem', color: 'var(--silver-bright)' }}>Included Repository Projects</h2>
           <div className="grid grid-2">
             {SHOWCASE_EXAMPLES.map((ex) => (
               <article key={ex.id} className="card card-static" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

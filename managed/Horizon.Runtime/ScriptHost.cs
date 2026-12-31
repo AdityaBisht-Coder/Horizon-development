@@ -30,6 +30,56 @@ namespace Horizon.Runtime
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct NativeVehicleWheelTelemetry
+    {
+        public float Compression;
+        public float SuspensionLength;
+        public float SuspensionForce;
+        public float NormalLoad;
+        public float SteerAngleDeg;
+        public float AngularVelocity;
+        public float SpinAngleDeg;
+        public float SlipRatio;
+        public float SlipAngleDeg;
+        public float LongForce;
+        public float LatForce;
+        public int Grounded;
+        public int IsLocked;
+        public int AbsActive;
+        public NativeVec3 WorldHubPosition;
+        public NativeVec3 ContactPoint;
+        public NativeVec3 ContactNormal;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativeVehicleTelemetry
+    {
+        public NativeVec3 Position;
+        public NativeVec3 EulerDeg;
+        public NativeVec3 LinearVelocity;
+        public NativeVec3 AngularVelocity;
+        public float SpeedMs;
+        public float ForwardSpeedMs;
+        public float SpeedKmh;
+        public float EngineRpm;
+        public int CurrentGear;
+        public float Throttle;
+        public float Brake;
+        public float SteerAngleDeg;
+        public float FixedTimeStep;
+        public float SimulationTime;
+        public float LastStepCpuMs;
+        public int GroundedWheelCount;
+        public int Handbrake;
+        public int CollisionOccurred;
+        public int AutoTransmission;
+        public NativeVehicleWheelTelemetry WheelFL;
+        public NativeVehicleWheelTelemetry WheelFR;
+        public NativeVehicleWheelTelemetry WheelRL;
+        public NativeVehicleWheelTelemetry WheelRR;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public unsafe struct HorizonNativeApi
     {
         public uint AbiVersion;
@@ -85,6 +135,45 @@ namespace Horizon.Runtime
         public delegate* unmanaged[Cdecl]<ulong, float, byte> SetMaterialRoughness;
 
         public delegate* unmanaged[Cdecl]<NativeVec3, NativeVec3, float, ulong, uint, ulong*, float*, NativeVec3*, byte> Raycast;
+
+        // Camera API (ABI v3)
+        public delegate* unmanaged[Cdecl]<NativeVec3*, byte> GetCameraPosition;
+        public delegate* unmanaged[Cdecl]<NativeVec3, byte> SetCameraPosition;
+        public delegate* unmanaged[Cdecl]<NativeVec3*, byte> GetCameraRotation;
+        public delegate* unmanaged[Cdecl]<NativeVec3, byte> SetCameraRotation;
+        public delegate* unmanaged[Cdecl]<NativeVec3, byte> CameraLookAt;
+        public delegate* unmanaged[Cdecl]<float> GetCameraFov;
+        public delegate* unmanaged[Cdecl]<float, byte> SetCameraFov;
+        public delegate* unmanaged[Cdecl]<NativeVec3*, byte> GetCameraForward;
+        public delegate* unmanaged[Cdecl]<NativeVec3*, byte> GetCameraRight;
+        public delegate* unmanaged[Cdecl]<int> GetCameraProjectionMode;
+        public delegate* unmanaged[Cdecl]<int, byte> SetCameraProjectionMode;
+        public delegate* unmanaged[Cdecl]<float> GetCameraOrthoSize;
+        public delegate* unmanaged[Cdecl]<float, byte> SetCameraOrthoSize;
+
+        // Extended Input API (ABI v3)
+        public delegate* unmanaged[Cdecl]<int, byte> GetMouseButton;
+        public delegate* unmanaged[Cdecl]<NativeVec3*, void> GetMousePosition;
+        public delegate* unmanaged[Cdecl]<NativeVec3*, void> GetMouseDelta;
+        public delegate* unmanaged[Cdecl]<float> GetMouseScroll;
+        public delegate* unmanaged[Cdecl]<byte*, float> GetAxis;
+
+        // Extended Transform & Hierarchy API (ABI v3)
+        public delegate* unmanaged[Cdecl]<ulong, NativeVec3*, byte> GetWorldPosition;
+        public delegate* unmanaged[Cdecl]<ulong, ulong> GetParent;
+        public delegate* unmanaged[Cdecl]<ulong, ulong, byte> SetParent;
+        public delegate* unmanaged[Cdecl]<ulong, byte*, ulong> FindChildByName;
+
+        // Vehicle Physics API (ABI v4)
+        public delegate* unmanaged[Cdecl]<ulong, byte*, byte> VehicleCreate;
+        public delegate* unmanaged[Cdecl]<ulong, byte> VehicleDestroy;
+        public delegate* unmanaged[Cdecl]<ulong, float, float, float, byte, byte> VehicleSetInputs;
+        public delegate* unmanaged[Cdecl]<ulong, NativeVec3, NativeVec3, byte> VehicleReset;
+        public delegate* unmanaged[Cdecl]<ulong, NativeVehicleTelemetry*, byte> VehicleGetTelemetry;
+        public delegate* unmanaged[Cdecl]<ulong, byte, byte> VehicleSetAutoTransmission;
+        public delegate* unmanaged[Cdecl]<ulong, int, byte> VehicleSetGear;
+        public delegate* unmanaged[Cdecl]<ulong, byte> VehicleSyncToTransform;
+        public delegate* unmanaged[Cdecl]<ulong, float, byte> VehicleStep;
     }
 
     internal sealed class CollectibleScriptLoadContext : AssemblyLoadContext
@@ -326,6 +415,148 @@ namespace Horizon.Runtime
                     return ok;
                 },
 
+                GetCameraPosition = () =>
+                {
+                    NativeVec3 v = default;
+                    return (nativeApi.GetCameraPosition != null && nativeApi.GetCameraPosition(&v) != 0) ? v.ToVec3() : Vec3.Zero;
+                },
+                SetCameraPosition = v => { if (nativeApi.SetCameraPosition != null) nativeApi.SetCameraPosition(NativeVec3.FromVec3(v)); },
+                GetCameraRotation = () =>
+                {
+                    NativeVec3 v = default;
+                    return (nativeApi.GetCameraRotation != null && nativeApi.GetCameraRotation(&v) != 0) ? v.ToVec3() : Vec3.Zero;
+                },
+                SetCameraRotation = v => { if (nativeApi.SetCameraRotation != null) nativeApi.SetCameraRotation(NativeVec3.FromVec3(v)); },
+                CameraLookAt = t => { if (nativeApi.CameraLookAt != null) nativeApi.CameraLookAt(NativeVec3.FromVec3(t)); },
+                GetCameraFov = () => nativeApi.GetCameraFov != null ? nativeApi.GetCameraFov() : 45f,
+                SetCameraFov = f => { if (nativeApi.SetCameraFov != null) nativeApi.SetCameraFov(f); },
+                GetCameraForward = () =>
+                {
+                    NativeVec3 v = default;
+                    return (nativeApi.GetCameraForward != null && nativeApi.GetCameraForward(&v) != 0) ? v.ToVec3() : new Vec3(0f, 0f, -1f);
+                },
+                GetCameraRight = () =>
+                {
+                    NativeVec3 v = default;
+                    return (nativeApi.GetCameraRight != null && nativeApi.GetCameraRight(&v) != 0) ? v.ToVec3() : new Vec3(1f, 0f, 0f);
+                },
+                GetCameraProjectionMode = () => nativeApi.GetCameraProjectionMode != null ? nativeApi.GetCameraProjectionMode() : 0,
+                SetCameraProjectionMode = m => { if (nativeApi.SetCameraProjectionMode != null) nativeApi.SetCameraProjectionMode(m); },
+                GetCameraOrthoSize = () => nativeApi.GetCameraOrthoSize != null ? nativeApi.GetCameraOrthoSize() : 10f,
+                SetCameraOrthoSize = s => { if (nativeApi.SetCameraOrthoSize != null) nativeApi.SetCameraOrthoSize(s); },
+
+                GetMouseButton = b => nativeApi.GetMouseButton != null && nativeApi.GetMouseButton(b) != 0,
+                GetMousePosition = () =>
+                {
+                    NativeVec3 v = default;
+                    if (nativeApi.GetMousePosition != null) nativeApi.GetMousePosition(&v);
+                    return v.ToVec3();
+                },
+                GetMouseDelta = () =>
+                {
+                    NativeVec3 v = default;
+                    if (nativeApi.GetMouseDelta != null) nativeApi.GetMouseDelta(&v);
+                    return v.ToVec3();
+                },
+                GetMouseScroll = () => nativeApi.GetMouseScroll != null ? nativeApi.GetMouseScroll() : 0f,
+                GetAxis = axis =>
+                {
+                    float val = 0f;
+                    if (nativeApi.GetAxis != null)
+                        CallWithUtf8(axis, p => val = nativeApi.GetAxis((byte*)p));
+                    return val;
+                },
+
+                GetWorldPosition = id =>
+                {
+                    NativeVec3 v = default;
+                    return (nativeApi.GetWorldPosition != null && nativeApi.GetWorldPosition(id, &v) != 0) ? v.ToVec3() : Vec3.Zero;
+                },
+                GetParent = id => nativeApi.GetParent != null ? nativeApi.GetParent(id) : 0,
+                SetParent = (id, pid) => nativeApi.SetParent != null && nativeApi.SetParent(id, pid) != 0,
+                FindChildByName = (id, name) =>
+                {
+                    ulong cid = 0;
+                    if (nativeApi.FindChildByName != null)
+                        CallWithUtf8(name, p => cid = nativeApi.FindChildByName(id, (byte*)p));
+                    return cid;
+                },
+
+                VehicleCreate = (id, cfgPath) =>
+                {
+                    byte ok = 0;
+                    if (nativeApi.VehicleCreate != null)
+                        CallWithUtf8(cfgPath ?? string.Empty, p => ok = nativeApi.VehicleCreate(id, (byte*)p));
+                    return ok != 0;
+                },
+                VehicleDestroy = id => nativeApi.VehicleDestroy != null && nativeApi.VehicleDestroy(id) != 0,
+                VehicleSetInputs = (id, thr, brk, str, hb) =>
+                    nativeApi.VehicleSetInputs != null && nativeApi.VehicleSetInputs(id, thr, brk, str, (byte)(hb ? 1 : 0)) != 0,
+                VehicleReset = (id, pos, rot) =>
+                    nativeApi.VehicleReset != null && nativeApi.VehicleReset(id, NativeVec3.FromVec3(pos), NativeVec3.FromVec3(rot)) != 0,
+                VehicleGetTelemetry = (ulong id, out VehicleTelemetryData outTel) =>
+                {
+                    outTel = default;
+                    if (nativeApi.VehicleGetTelemetry == null) return false;
+                    NativeVehicleTelemetry n;
+                    if (nativeApi.VehicleGetTelemetry(id, &n) == 0) return false;
+                    static WheelTelemetryData MapW(in NativeVehicleWheelTelemetry w) => new WheelTelemetryData
+                    {
+                        Compression = w.Compression,
+                        SuspensionLength = w.SuspensionLength,
+                        SuspensionForce = w.SuspensionForce,
+                        NormalLoad = w.NormalLoad,
+                        SteerAngleDeg = w.SteerAngleDeg,
+                        AngularVelocity = w.AngularVelocity,
+                        SpinAngleDeg = w.SpinAngleDeg,
+                        SlipRatio = w.SlipRatio,
+                        SlipAngleDeg = w.SlipAngleDeg,
+                        LongForce = w.LongForce,
+                        LatForce = w.LatForce,
+                        Grounded = w.Grounded != 0,
+                        IsLocked = w.IsLocked != 0,
+                        AbsActive = w.AbsActive != 0,
+                        WorldHubPosition = w.WorldHubPosition.ToVec3(),
+                        ContactPoint = w.ContactPoint.ToVec3(),
+                        ContactNormal = w.ContactNormal.ToVec3()
+                    };
+                    outTel = new VehicleTelemetryData
+                    {
+                        Position = n.Position.ToVec3(),
+                        EulerDeg = n.EulerDeg.ToVec3(),
+                        LinearVelocity = n.LinearVelocity.ToVec3(),
+                        AngularVelocity = n.AngularVelocity.ToVec3(),
+                        SpeedMs = n.SpeedMs,
+                        ForwardSpeedMs = n.ForwardSpeedMs,
+                        SpeedKmh = n.SpeedKmh,
+                        EngineRpm = n.EngineRpm,
+                        CurrentGear = n.CurrentGear,
+                        Throttle = n.Throttle,
+                        Brake = n.Brake,
+                        SteerAngleDeg = n.SteerAngleDeg,
+                        FixedTimeStep = n.FixedTimeStep,
+                        SimulationTime = n.SimulationTime,
+                        LastStepCpuMs = n.LastStepCpuMs,
+                        GroundedWheelCount = n.GroundedWheelCount,
+                        Handbrake = n.Handbrake != 0,
+                        CollisionOccurred = n.CollisionOccurred != 0,
+                        AutoTransmission = n.AutoTransmission != 0,
+                        WheelFL = MapW(in n.WheelFL),
+                        WheelFR = MapW(in n.WheelFR),
+                        WheelRL = MapW(in n.WheelRL),
+                        WheelRR = MapW(in n.WheelRR)
+                    };
+                    return true;
+                },
+                VehicleSetAutoTransmission = (id, autoMode) =>
+                    nativeApi.VehicleSetAutoTransmission != null && nativeApi.VehicleSetAutoTransmission(id, (byte)(autoMode ? 1 : 0)) != 0,
+                VehicleSetGear = (id, gearIdx) =>
+                    nativeApi.VehicleSetGear != null && nativeApi.VehicleSetGear(id, gearIdx) != 0,
+                VehicleSyncToTransform = id =>
+                    nativeApi.VehicleSyncToTransform != null && nativeApi.VehicleSyncToTransform(id) != 0,
+                VehicleStep = (id, dt) =>
+                    nativeApi.VehicleStep != null && nativeApi.VehicleStep(id, dt) != 0,
+
                 GetComponent = (entityId, type) =>
                 {
                     if (!entityInstances.TryGetValue(entityId, out var ids)) return null;
@@ -389,7 +620,7 @@ namespace Horizon.Runtime
         [UnmanagedCallersOnly]
         public static int Initialize(HorizonNativeApi* api)
         {
-            if (api == null || api->AbiVersion != 2)
+            if (api == null || api->AbiVersion != 4)
             {
                 return 0;
             }
