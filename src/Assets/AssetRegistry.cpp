@@ -102,8 +102,8 @@ namespace horizon
     {
         const std::string ext = toLowerAscii(path.extension().string());
         if (ext == ".obj" || ext == ".gltf" || ext == ".glb") return AssetType::Model;
-        if (ext == ".bmp" || ext == ".tga" || ext == ".ppm" || ext == ".png" || ext == ".jpg" || ext == ".jpeg") return AssetType::Texture;
-        if (ext == ".wav") return AssetType::Audio;
+        if (ext == ".bmp" || ext == ".tga" || ext == ".ppm" || ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".hdr") return AssetType::Texture;
+        if (ext == ".wav" || ext == ".mp3" || ext == ".m4a" || ext == ".aac" || ext == ".flac" || ext == ".wma") return AssetType::Audio;
         if (ext == ".hscene") return AssetType::Scene;
         if (ext == ".hprefab") return AssetType::Prefab;
         if (ext == ".cs" || ext == ".dll") return AssetType::Script;

@@ -72,7 +72,8 @@ namespace horizon
         std::shared_ptr<TextureData> extractChannelTexture(
             const TextureData& src,
             int channelIndex,
-            const std::string& outName
+            const std::string& outName,
+            bool invert = false
         )
         {
             if (!src.isValid() || channelIndex < 0 || channelIndex > 3) return nullptr;
@@ -85,7 +86,8 @@ namespace horizon
             const std::size_t count = static_cast<std::size_t>(src.width) * static_cast<std::size_t>(src.height);
             for (std::size_t i = 0; i < count; ++i)
             {
-                const std::uint8_t v = src.pixels[i * 4u + static_cast<std::size_t>(channelIndex)];
+                const std::uint8_t raw = src.pixels[i * 4u + static_cast<std::size_t>(channelIndex)];
+                const std::uint8_t v = invert ? static_cast<std::uint8_t>(255u - raw) : raw;
                 out->pixels[i * 4u + 0u] = v;
                 out->pixels[i * 4u + 1u] = v;
                 out->pixels[i * 4u + 2u] = v;
@@ -287,6 +289,7 @@ namespace horizon
                 const std::filesystem::path absPath = projectRoot / relPath;
                 writeBytesIfChanged(absPath, img.rawBytes);
                 texKey = PathResolver::normalizeSlashes(relPath);
+                img.decoded->sourcePath = absPath.string();
                 registerTexture(texKey, img.decoded);
                 if (AssetRecord* trec = registry.registerOrUpdate(projectRoot, absPath))
                 {
@@ -339,7 +342,7 @@ namespace horizon
                 if (!baseKey.empty())
                 {
                     const auto srcTex = outData.images[static_cast<std::size_t>(mat.metallicRoughnessImageIndex)].decoded;
-                    if (srcTex)
+                    if (srcTex && srcTex->isValid())
                     {
                         const std::string roughKey = baseKey + "#rough";
                         const std::string metalKey = baseKey + "#metal";
@@ -351,6 +354,30 @@ namespace horizon
                         mat.resolvedMetallicKey = metalKey;
                     }
                 }
+            }
+            else if (mat.specularGlossinessImageIndex >= 0 && static_cast<std::size_t>(mat.specularGlossinessImageIndex) < imageKeys.size())
+            {
+                const std::string& baseKey = imageKeys[static_cast<std::size_t>(mat.specularGlossinessImageIndex)];
+                if (!baseKey.empty())
+                {
+                    const auto srcTex = outData.images[static_cast<std::size_t>(mat.specularGlossinessImageIndex)].decoded;
+                    if (srcTex && srcTex->isValid())
+                    {
+                        // Specular-Glossiness stores glossiness in Alpha; roughness = 1 - glossiness.
+                        const std::string roughKey = baseKey + "#rough_from_gloss";
+                        if (textures.find(roughKey) == textures.end())
+                            registerTexture(roughKey, extractChannelTexture(*srcTex, 3, roughKey, true));
+                        mat.resolvedRoughnessKey = roughKey;
+                    }
+                }
+            }
+            if (mat.emissiveImageIndex >= 0 && static_cast<std::size_t>(mat.emissiveImageIndex) < imageKeys.size())
+            {
+                mat.resolvedEmissiveKey = imageKeys[static_cast<std::size_t>(mat.emissiveImageIndex)];
+            }
+            if (mat.occlusionImageIndex >= 0 && static_cast<std::size_t>(mat.occlusionImageIndex) < imageKeys.size())
+            {
+                mat.resolvedOcclusionKey = imageKeys[static_cast<std::size_t>(mat.occlusionImageIndex)];
             }
         }
 
@@ -555,6 +582,7 @@ namespace horizon
         }
 
         tex->name = canonicalKey;
+        tex->sourcePath = resolved.string();
         auto existing = textures.find(canonicalKey);
         if (existing != textures.end() && existing->second)
         {

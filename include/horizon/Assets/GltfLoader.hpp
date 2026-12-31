@@ -2,6 +2,7 @@
 
 #include "horizon/Core/Math.hpp"
 #include "horizon/Renderer/Texture.hpp"
+#include "horizon/Scene/Material.hpp"
 #include "horizon/Scene/Mesh.hpp"
 
 #include <cstdint>
@@ -25,37 +26,57 @@ namespace horizon
     struct GltfMaterialInfo
     {
         std::string name;
+        // Stored in sRGB to match Horizon Material/Inspector/SceneSerializer convention.
         Vec3 baseColor = Vec3(0.8f, 0.8f, 0.8f);
         float alpha = 1.0f;
         float metallic = 0.0f;
         float roughness = 0.65f;
+
+        Vec3 emissiveColor = Vec3(0.0f, 0.0f, 0.0f);
+        float emissiveIntensity = 0.0f;
+        bool emissionEnabled = false;
+
+        AlphaMode alphaMode = AlphaMode::Opaque;
+        float alphaCutoff = 0.5f;
+        bool doubleSided = false;
+        float occlusionStrength = 1.0f;
+        bool convertedFromSpecGloss = false;
 
         int baseColorImageIndex = -1;
         int baseColorTexCoord = 0;
         int normalImageIndex = -1;
         int normalTexCoord = 0;
         int metallicRoughnessImageIndex = -1;
+        int specularGlossinessImageIndex = -1;
+        int emissiveImageIndex = -1;
+        int occlusionImageIndex = -1;
 
         std::string baseColorTextureUri;
         std::string normalTextureUri;
         std::string metallicRoughnessTextureUri;
+        std::string emissiveTextureUri;
+        std::string occlusionTextureUri;
 
         // Populated by AssetManager::loadGltfScene() so Editor & SceneSerializer reuse exact texture keys.
         std::string resolvedAlbedoKey;
         std::string resolvedNormalKey;
         std::string resolvedMetallicKey;
         std::string resolvedRoughnessKey;
+        std::string resolvedEmissiveKey;
+        std::string resolvedOcclusionKey;
     };
 
     struct GltfNodeMesh
     {
         std::string name;
-        std::shared_ptr<Mesh> mesh;
+        std::shared_ptr<Mesh> mesh; // nullptr for preserved empty transform parent nodes
         GltfMaterialInfo material;
         Vec3 localPosition = Vec3(0.0f, 0.0f, 0.0f);
         Vec3 localRotationDeg = Vec3(0.0f, 0.0f, 0.0f);
         Vec3 localScale = Vec3(1.0f, 1.0f, 1.0f);
         int parentNodeIndex = -1;
+
+        bool hasMesh() const noexcept { return mesh != nullptr; }
     };
 
     struct GltfImportData

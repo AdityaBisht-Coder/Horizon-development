@@ -1,7 +1,7 @@
-# Horizon Engine — Official Documentation & Game Development Handbook (v0.37.1)
+# Horizon Engine — Official Documentation & Game Development Handbook (v0.39.2)
 
 **Subtitle:** From Your First Project to Your First Game  
-**Engine Version:** 0.37.1
+**Engine Version:** 0.39.2  
 **Publisher:** Horizon Engine  
 **License:** MIT License (`LICENSE`)  
 
@@ -12,9 +12,9 @@
 
 # Part I — Introduction
 
-*Understanding Horizon Engine, game engine fundamentals, and the v0.37.1 architecture.*
+*Understanding Horizon Engine, game engine fundamentals, and the v0.39.2 architecture.*
 
-This opening part introduces Horizon Engine's philosophy, explains how modern 3D game engines work from first principles, and gives you a complete architectural overview of Horizon Engine v0.37.1 before you install or open the editor.
+This opening part introduces Horizon Engine's philosophy, explains how modern 3D game engines work from first principles, and gives you a complete architectural overview of Horizon Engine v0.39.2 before you install or open the editor.
 
 
 ## Chapter 1: Welcome to Horizon Engine
@@ -29,18 +29,18 @@ Many commercial game engines have grown into multi-gigabyte platforms designed a
 
 ### 1.2 Core Philosophy &amp; Design Goals
 
-- Lightweight native core: Zero bloated runtimes or gigabyte editor installations. The packaged v0.37.1 Windows installer is only 2.65 MB compressed.
+- Lightweight native core: Zero bloated runtimes or gigabyte editor installations. The packaged v0.39.2 Windows installer is only Windows x64 compressed.
 - Low-end &amp; integrated GPU friendly: OpenGL 3.3 Core compatibility and five performance presets (Very Low through Custom with viewport render scale) keep older laptops and integrated GPUs responsive.
 - Free and open source: Distributed under the permissive MIT License (LICENSE). There are no paid tiers, seat fees, or royalties.
-- Dual-language clarity: Keep engine internals clean, deterministic, and fast in C++20 while letting game developers write gameplay safely in C# through a stable C-ABI v2 boundary.
+- Dual-language clarity: Keep engine internals clean, deterministic, and fast in C++20 while letting game developers write gameplay safely in C# through a stable C-ABI v4 boundary.
 - Honest engineering: Horizon documents its real capabilities and real limitations openly—no fake features, no silent fallback behavior when loads fail.
 
 
 ### 1.3 What Makes Horizon Different?
 
-| Aspect | Horizon Engine v0.37.1 | Typical Heavyweight Engines |
+| Aspect | Horizon Engine v0.39.2 | Typical Heavyweight Engines |
 | --- | --- | --- |
-| Download / Installer Size | 2.65 MB Inno Setup package (dist/HorizonEngine-0.37.1-Setup.exe) | 2 GB – 40+ GB |
+| Download / Installer Size | Windows x64 Inno Setup package (dist/HorizonEngine-0.39.2-Setup.exe) | 2 GB – 40+ GB |
 | Graphics Baseline | OpenGL 3.3 Core (integrated GPU friendly) | Often Vulkan / DX12 / high-VRAM GPUs |
 | Editor Stack | Immediate-mode Dear ImGui v1.91.9b (fast launch) | Large custom GUI frameworks |
 | Gameplay Scripting | Dynamic .NET 8+ CoreCLR hosting (collectible ALC hot-reload) | Custom runtimes or proprietary toolchains |
@@ -58,9 +58,9 @@ Many commercial game engines have grown into multi-gigabyte platforms designed a
 
 ### 1.5 What Kinds of Games Can You Create Today?
 
-Horizon Engine v0.37.1 excels at compact, stylized, or low-to-mid-poly 3D games: obstacle courses, platformers, collectible arena adventures (like the included SkyCollectorCS), simple physics sandboxes, architectural walkthroughs, and interactive prototypes using imported .obj/.gltf/.glb models, .png/.jpg/.bmp/.tga/.ppm textures, reusable .hmat PBR materials, .wav sound effects, and C# gameplay scripts.
+Horizon Engine v0.39.2 excels at compact, stylized, or low-to-mid-poly 3D games: obstacle courses, platformers, collectible arena adventures (like the included SkyCollectorCS), simple physics sandboxes, architectural walkthroughs, and interactive prototypes using imported .obj/.gltf/.glb models, .png/.jpg/.bmp/.tga/.ppm textures, reusable .hmat PBR materials, .wav sound effects, and C# gameplay scripts.
 
-> **LIMITATION:** Horizon v0.37.1 is an evolving lightweight engine—not a replacement for AAA pipelines. It does not currently include skeletal animation, terrain sculpting, networked multiplayer, full multi-pass HDR bloom, oriented-box (OBB) physics, or a built-in UI canvas editor. See Chapter 29 for the full list.
+> **LIMITATION:** Horizon v0.39.2 is an evolving lightweight engine—not a replacement for AAA pipelines. It does not currently include skeletal animation, terrain sculpting, networked multiplayer, full multi-pass HDR bloom, oriented-box (OBB) physics, or a built-in UI canvas editor. See Chapter 29 for the full list.
 
 
 ## Chapter 2: Understanding Game Engines
@@ -77,7 +77,7 @@ Unlike a normal desktop app that sits idle waiting for a button click, a game co
 
 ### 2.2 Core Building Blocks Explained
 
-| Concept | Plain-English Meaning | In Horizon Engine v0.37.1 |
+| Concept | Plain-English Meaning | In Horizon Engine v0.39.2 |
 | --- | --- | --- |
 | Rendering | Turning 3D math, meshes, textures, and lights into pixels on your screen. | OpenGL 3.3 Core Renderer with Cook-Torrance GGX PBR, shadows, skybox, and ACES tone mapping. |
 | Scene &amp; Entities | A level or screen filled with named objects (players, floors, coins, lights). | World owns GameObject entities identified by unique uint64_t IDs. |
@@ -98,7 +98,7 @@ When you open Horizon.exe normally, it launches Horizon Studio—the visual edit
 
 ## Chapter 3: Horizon Engine at a Glance
 
-Horizon Engine v0.37.1 combines a compact native C++20 core with a cleanly isolated managed .NET CoreCLR hosting layer. Understanding how these modules fit together will help you navigate both the editor and the source repository.
+Horizon Engine v0.39.2 combines a compact native C++20 core with a cleanly isolated managed .NET CoreCLR hosting layer. Understanding how these modules fit together will help you navigate both the editor and the source repository.
 
 *[Vector Diagram: architecture]*
 
@@ -115,7 +115,7 @@ Horizon Engine v0.37.1 combines a compact native C++20 core with a cleanly isola
 | Audio Backend | Windows Multimedia (winmm) | Headless mode available for automated tests |
 | Scripting Runtime | .NET 8+ CoreCLR (dynamic hostfxr) | Targets net8.0 with rollForward: LatestMajor |
 | Scripting Compiler | Roslyn csc.exe / .NET SDK | 4-tier discovery (explicit → env → VS → SDK) |
-| Installer | Inno Setup 6 | v6.7.3 (dist/HorizonEngine-0.37.1-Setup.exe) |
+| Installer | Inno Setup 6 | v6.7.3 (dist/HorizonEngine-0.39.2-Setup.exe) |
 
 
 ### 3.2 Major Subsystems
@@ -127,13 +127,13 @@ Horizon Engine v0.37.1 combines a compact native C++20 core with a cleanly isola
 - Physics (src/Physics/): PhysicsWorld with spatial-hash grid broadphase, Box/Sphere/Capsule narrowphase, collision layers/masks, exact raycast() and overlapSphere(), and PhysicsStats.
 - Audio (src/Audio/): AudioEngine with WAV loader, built-in synthesized tones, and SFX/Music/UI channel volume &amp; mute.
 - Assets (src/Assets/): ObjLoader, AssetRegistry (.hreg GUID manifest), PathResolver, and AssetManager (generation-based texture invalidation &amp; reimport).
-- Scripting (src/Scripting/ &amp; managed/): DotNetHost, ScriptCompiler, ScriptEngine, ScriptInterop.hpp (C-ABI v2 with static_assert checks), Horizon.Core.dll, and Horizon.Runtime.dll.
+- Scripting (src/Scripting/ &amp; managed/): DotNetHost, ScriptCompiler, ScriptEngine, ScriptInterop.hpp (C-ABI v4 with static_assert checks), Horizon.Core.dll, and Horizon.Runtime.dll.
 - Project &amp; Build (src/Project/): ProjectManager (.hproj templates) and BuildPipeline (profile-aware atomic staged standalone export).
 
 
-### 3.3 Reliability &amp; Verification Baseline (v0.37.1)
+### 3.3 Reliability &amp; Verification Baseline (v0.39.2)
 
-Version 0.37.1 delivers transactional project opening with rollback on missing/corrupted startup scenes, atomic .hproj and editor_layout.ini saves, synced .hmat material undo/redo, async OpenGL 3.3 GL_TIME_ELAPSED GPU profiling, 5 reproducible benchmark scenarios, 5 persisted performance presets, and the 3-pane Asset Browser. Every automated test suite (19/19 CTest targets, including MaterialAssetTest, ProfilerAdvancedTest, StabilityV37Test, and ProjectOpenHotfixTest) passes in both Release and Debug builds at MSVC /W4 with zero warnings.
+Version 0.39.2 delivers transactional project opening with rollback on missing/corrupted startup scenes, atomic .hproj and editor_layout.ini saves, synced .hmat material undo/redo, async OpenGL 3.3 GL_TIME_ELAPSED GPU profiling, 5 reproducible benchmark scenarios, 5 persisted performance presets, and the 3-pane Asset Browser. Every automated test suite (19/19 CTest targets, including MaterialAssetTest, ProfilerAdvancedTest, StabilityV37Test, and ProjectOpenHotfixTest) passes in both Release and Debug builds at MSVC /W4 with zero warnings.
 
 
 ---
@@ -142,7 +142,7 @@ Version 0.37.1 delivers transactional project opening with rollback on missing/c
 
 *System requirements, guided Windows installation, .NET runtime detection, and installed files.*
 
-This part walks you through verifying your PC's compatibility, installing Horizon Engine v0.37.1 using the official Windows Setup Wizard, understanding the required .NET Runtime versus optional C# compiler tooling, and navigating the installed folder layout.
+This part walks you through verifying your PC's compatibility, installing Horizon Engine v0.39.2 using the official Windows Setup Wizard, understanding the required .NET Runtime versus optional C# compiler tooling, and navigating the installed folder layout.
 
 
 ## Chapter 4: System Requirements
@@ -157,7 +157,7 @@ Before installing Horizon Engine, check whether your computer meets the verified
 | Operating System | Windows 10 or Windows 11 (64-bit / x64) | Enforced by installer (MinVersion=10.0, x64compatible). |
 | Graphics API / GPU | OpenGL 3.3 Core compatible GPU | Works on integrated Intel UHD/HD Graphics and discrete GPUs. Use the Low preset for oldest hardware. |
 | C# Runtime Dependency | .NET 8.0 (x64) Runtime or newer major (.NET 9 / 10) | Must include Microsoft.NETCore.App and hostfxr.dll. Matches Horizon.runtimeconfig.json (rollForward: LatestMajor). |
-| Installer Disk Space | ~10 MB for engine files (2.65 MB installer) | Extra space needed for your own projects, models, textures, and exported games. |
+| Installer Disk Space | ~10 MB for engine files (Windows x64 installer) | Extra space needed for your own projects, models, textures, and exported games. |
 
 
 ### 4.2 Recommended Specifications (General Guidance)
@@ -187,12 +187,12 @@ dotnet --list-runtimes
 
 ## Chapter 5: Installing Horizon Engine
 
-The recommended way to install Horizon Engine v0.37.1 on Windows is the official Inno Setup wizard: HorizonEngine-0.37.1-Setup.exe (2.65 MB, SHA-256 verified at build time).
+The recommended way to install Horizon Engine v0.39.2 on Windows is the official Inno Setup wizard: HorizonEngine-0.39.2-Setup.exe (Windows x64, SHA-256 verified at build time).
 
 
 ### 5.1 Obtaining or Building the Installer
 
-If you received a compiled release build, run HorizonEngine-0.37.1-Setup.exe directly. If you are building from the development repository with Inno Setup 6 installed, run:
+If you received a compiled release build, run HorizonEngine-0.39.2-Setup.exe directly. If you are building from the development repository with Inno Setup 6 installed, run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1
@@ -202,7 +202,7 @@ powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1
 ### 5.2 Step-by-Step Installation Wizard
 
 1. .NET Runtime Check (Automatic at Startup): Before showing the wizard, Setup checks HKLM64\SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedhost, %DOTNET_ROOT%, and C:\Program Files\dotnet for a compatible Microsoft.NETCore.App (major version ≥ 8) plus hostfxr.dll. If missing, Setup explains the difference between Runtime and SDK, offers to open Microsoft's official .NET 8.0 download page (https://dotnet.microsoft.com/en-us/download/dotnet/8.0), and exits cleanly without modifying your system.
-2. Welcome Page: Displays Horizon Engine v0.37.1 branding and confirms that user projects (such as Documents\Horizon Projects) are never deleted during upgrades or uninstalls.
+2. Welcome Page: Displays Horizon Engine v0.39.2 branding and confirms that user projects (such as Documents\Horizon Projects) are never deleted during upgrades or uninstalls.
 3. License Agreement: Displays the actual repository MIT License (LICENSE). You must accept the agreement to continue.
 4. Installation Directory: Defaults to C:\Program Files\Horizon Engine. Paths containing spaces are fully supported. To protect your data, Setup blocks installation into an unrelated non-empty directory that does not already contain Horizon.exe.
 5. Component Selection: Choose between Full installation (recommended), Minimal installation (Core only), or Custom: Core (required), Example Projects (optional, includes SkyCollectorCS), and Documentation (optional).
@@ -217,7 +217,7 @@ powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1
 ### 5.3 Upgrading, Repairing &amp; Uninstalling
 
 - Upgrading: Running a newer installer detects the previous version via Windows Uninstall metadata (AppId {8E6F2B91-4C3A-4D17-9F52-7C8A1D3E5B40}) and prompts to upgrade while preserving user projects.
-- Repairing / Reinstalling: Running the same version (0.37.1) prompts to repair/reinstall cleanly. Running instances of Horizon.exe are detected automatically via CloseApplications=yes.
+- Repairing / Reinstalling: Running the same version (0.39.2) prompts to repair/reinstall cleanly. Running instances of Horizon.exe are detected automatically via CloseApplications=yes.
 - Uninstalling: Use Settings → Apps → Installed apps, Control Panel, or the Start Menu Uninstall Horizon Engine shortcut. All installed engine files, shortcuts, registry keys, and optional .hproj associations are removed. User projects are preserved. If editor_layout.ini exists in the install folder during interactive uninstall, you are asked whether to remove it (default: keep).
 
 > **WARNING:** Full transactional rollback if Setup is forcefully killed mid-copy is not implemented beyond Inno Setup's default handling and setup logs. Always let Setup complete or cancel normally.
@@ -234,7 +234,7 @@ Horizon Engine\
 ├── RunSkyCollectorCS.bat           # (Optional) Launches SkyCollectorCS example game
 ├── LICENSE                         # MIT License text
 ├── README.md                       # (Optional) Project overview & quick start
-├── CHANGELOG.md                    # (Optional) Release history (v0.13.0 -> v0.37.1)
+├── CHANGELOG.md                    # (Optional) Release history (v0.13.0 -> v0.39.2)
 ├── BUILDING.md                     # (Optional) Building from C++20 source
 ├── unins000.exe / unins000.dat     # Inno Setup uninstaller & manifest
 ├── managed\                        # Required .NET CoreCLR managed assemblies
@@ -281,7 +281,7 @@ Horizon Studio is your creative workspace. Built with Dear ImGui and styled in H
 
 When you launch Horizon.exe without command-line flags, Horizon Studio opens directly into a clean split-pane IDE layout. Your preferred panel sizes, active bottom tab, visibility toggles, and snapping settings persist automatically in editor_layout.ini.
 
-> **NOTE:** Horizon v0.37.1 ships with Dear ImGui v1.91.9b (standard master branch), which does not include the optional docking branch. Instead, Horizon provides interactive 5 px resizable splitters with antique-brass hover highlights, minimum viewport protection, and atomically saved versioned editor_layout.ini (HORIZON_LAYOUT 1) persistence.
+> **NOTE:** Horizon v0.39.2 ships with Dear ImGui v1.91.9b (standard master branch), which does not include the optional docking branch. Instead, Horizon provides interactive 5 px resizable splitters with antique-brass hover highlights, minimum viewport protection, and atomically saved versioned editor_layout.ini (HORIZON_LAYOUT 1) persistence.
 
 
 ### 7.1 Every Panel and Control
@@ -301,7 +301,7 @@ When you launch Horizon.exe without command-line flags, Horizon Studio opens dir
 
 - Dirty-state tracking: Every serialized edit (Transform, Name, Tag, Visibility, Mesh, Material, Light, Physics, Audio, Scripts) appends * next to the scene name in the status bar.
 - Unsaved Changes Modal: Switching scenes, clicking New, loading the demo scene, creating a new project, or pressing ESC when dirty opens a Save &amp; Continue / Don't Save / Cancel dialog.
-- Load Error Popup &amp; Transactional Project Open (v0.37.1): If a project configuration (.hproj) or its startup scene fails to load (missing or corrupted), ProjectManager::openProjectTransactional() rolls back completely, returns false, preserves the exact error message in the Welcome Screen and Load Error modal, refuses to overwrite the asset registry, never falls back to the demo scene, and leaves any previously open project intact.
+- Load Error Popup &amp; Transactional Project Open (v0.39.2): If a project configuration (.hproj) or its startup scene fails to load (missing or corrupted), ProjectManager::openProjectTransactional() rolls back completely, returns false, preserves the exact error message in the Welcome Screen and Load Error modal, refuses to overwrite the asset registry, never falls back to the demo scene, and leaves any previously open project intact.
 
 
 ## Chapter 8: Creating Your First Project
@@ -474,7 +474,7 @@ Every GameObject has a Transform component describing where it sits in 3D space 
 
 ## Chapter 13: Materials and Rendering
 
-Horizon Engine v0.37.1 uses an OpenGL 3.3 Core renderer featuring a Cook-Torrance GGX Physically Based Rendering (PBR) shader, reusable .hmat material assets with live isolated FBO preview, PNG/JPEG/BMP/TGA/PPM textures, depth-only shadows, a gradient skybox, ACES filmic tone mapping, async GL_TIME_ELAPSED GPU timing, GL state caching, and alpha-blended transparency.
+Horizon Engine v0.39.2 uses an OpenGL 3.3 Core renderer featuring a Cook-Torrance GGX Physically Based Rendering (PBR) shader, reusable .hmat material assets with live isolated FBO preview, PNG/JPEG/BMP/TGA/PPM textures, depth-only shadows, a gradient skybox, ACES filmic tone mapping, async GL_TIME_ELAPSED GPU timing, GL state caching, and alpha-blended transparency.
 
 *[Vector Diagram: rendering_pipeline]*
 
@@ -504,7 +504,7 @@ Physically based materials describe how light reacts with a surface using intuit
 | High | Cook-Torrance PBR | 2048×2048 PCF | 8 | 1.00× / On / Soft Glow |
 | Custom | User-configured | User-configured | 0–8 | 0.50×–1.00× (persisted) |
 
-> **LIMITATION:** Honest Bloom Note: In v0.37.1, the optional Soft Glow toggle applies a lightweight single-pass bright-threshold lift inside the PBR fragment shader. It is not a multi-pass HDR separable Gaussian blur bloom pipeline.
+> **LIMITATION:** Honest Bloom Note: In v0.39.2, the optional Soft Glow toggle applies a lightweight single-pass bright-threshold lift inside the PBR fragment shader. It is not a multi-pass HDR separable Gaussian blur bloom pipeline.
 
 
 ## Chapter 14: Lighting
@@ -615,19 +615,19 @@ Horizon separates low-level hardware polling (Input via GLFW 3.4) from named gam
 
 Inside GameBehaviour.Update(float deltaTime), poll keyboard state using Input.GetKey (held), Input.GetKeyDown (pressed this frame), or Input.GetKeyUp (released this frame) with the KeyCode enum (A–Z, Space, Up/Down/Left/Right, Escape, Enter, Tab, F5, LeftShift, LeftControl).
 
-> **LIMITATION:** Note which keys Engine.cpp currently forwards into scriptInput during Play/Standalone mode: W, A, S, D, Up, Down, Left, Right, Space. Gamepad/joystick input and mouse polling inside C# scripts are not exposed yet in ABI v2.
+> **LIMITATION:** Note which keys Engine.cpp currently forwards into scriptInput during Play/Standalone mode: W, A, S, D, Up, Down, Left, Right, Space. Gamepad/joystick input and mouse polling inside C# scripts are not exposed yet in ABI v4.
 
 
 ## Chapter 18: Asset Management
 
-Horizon Engine v0.37.1 delivers the complete 3-pane Asset Browser, glTF 2.0 / GLB model importing (with embedded PNG/JPEG extraction), reusable .hmat PBR materials, interactive previews, viewport drag-and-drop, and Asset Registry v2 (HORIZON_ASSET_REGISTRY 2, duplicate GUID/path rejection, backwards compatible with v1).
+Horizon Engine v0.39.2 delivers the complete 3-pane Asset Browser, glTF 2.0 / GLB model importing (with embedded PNG/JPEG extraction), reusable .hmat PBR materials, interactive previews, viewport drag-and-drop, and Asset Registry v2 (HORIZON_ASSET_REGISTRY 2, duplicate GUID/path rejection, backwards compatible with v1).
 
 *[Vector Diagram: asset_pipeline]*
 
 
 ### 18.1 Verified Supported Formats
 
-| Type | Supported Extensions | Notes & Hardening (v0.37.1) |
+| Type | Supported Extensions | Notes & Hardening (v0.39.2) |
 | --- | --- | --- |
 | 3D Models | .obj, .gltf, .glb | ObjLoader + GltfLoader (vendored MIT cgltf.h): positions, normals, UVs, PBR factors, embedded PNG/JPEG/BMP/TGA extraction to assets/imported/, split metallic-roughness G/B channels, deterministic #node:&lt;idx&gt; sub-mesh keys, external dependency tracking. |
 | Textures | .png, .jpg/.jpeg, .bmp, .tga, .ppm | stb_image.h (MIT OR Unlicense) for PNG/JPEG plus hardened BMP/TGA/PPM decoders. Pre-decode max dim 8192 px / 128 MB, overflow guards, strict bounds validation. |
@@ -714,10 +714,10 @@ C# is Horizon Engine's primary gameplay scripting language. Rather than embeddin
 *[Vector Diagram: scripting_abi]*
 
 
-### 20.1 CoreCLR Hosting &amp; C-ABI v2
+### 20.1 CoreCLR Hosting &amp; C-ABI v4
 
 - Horizon.Core.dll: Pure safe C# public SDK (Vec3, KeyCode, AudioChannel, HitResult, SerializeFieldAttribute, Entity, GameBehaviour, Transform, Material, PhysicsBody, Input, Time, Debug, Audio, Physics, Scene). No unsafe code required in user scripts.
-- Horizon.Runtime.dll: Managed host that bridges native C-ABI v2 function pointers (kScriptingAbiVersion = 2, compile-time layout checked via static_assert in ScriptInterop.hpp) and pins EngineBridge safely against garbage collection.
+- Horizon.Runtime.dll: Managed host that bridges native C-ABI v4 function pointers (kScriptingAbiVersion = 2, compile-time layout checked via static_assert in ScriptInterop.hpp) and pins EngineBridge safely against garbage collection.
 - No file locking: User script DLLs are loaded via MemoryStream inside a collectible AssemblyLoadContext (isCollectible: true), allowing recompilation while Horizon Studio runs.
 - Validate-Before-Unload Hot-Reload (v0.31.0): Reloading loads and validates the candidate assembly before unloading the previous ALC. If a reload fails, your previously working scripts stay intact.
 - Exception Isolation: Every managed lifecycle call is wrapped in try/catch. Errors are counted, logged to the Console panel with stack traces, and never crash C++ or block sibling scripts.
@@ -801,7 +801,7 @@ csc.exe /target:library /nologo /nostdlib+ /noconfig /optimize+ /debug:portable 
 
 # Part VI — Build Your First Game
 
-*Build, debug, and export a complete playable 3D collectible game using verified Horizon Engine v0.37.1 features.*
+*Build, debug, and export a complete playable 3D collectible game using verified Horizon Engine v0.39.2 features.*
 
 Theory clicks when you build something real. In this part, you will build Horizon Starter: The Collectible Adventure—based directly on the verified APIs powering examples/SkyCollectorCS/—then test, debug, and export it as a standalone Windows game.
 
@@ -812,7 +812,7 @@ In Horizon Starter: The Collectible Adventure, the player navigates a sunlit flo
 
 *[Vector Diagram: dev_workflow]*
 
-> **LIMITATION:** Honest HUD Note: Horizon v0.37.1 does not include a built-in in-game 2D Canvas UI overlay editor for score text. Score, lives, remaining coins, and win/lose messages are tracked on GameManager (visible live in the Inspector via [SerializeField]), logged to the Console via Debug.Log, and signaled audibly via Audio.Play("coin" / "hit" / "win" / "lose").
+> **LIMITATION:** Honest HUD Note: Horizon v0.39.2 does not include a built-in in-game 2D Canvas UI overlay editor for score text. Score, lives, remaining coins, and win/lose messages are tracked on GameManager (visible live in the Inspector via [SerializeField]), logged to the Console via Debug.Log, and signaled audibly via Audio.Play("coin" / "hit" / "win" / "lose").
 
 
 ### Stage 1–2 — Create Project &amp; Main Scene
@@ -1051,8 +1051,8 @@ All Horizon Engine metadata formats are clean, human-readable text files designe
 ```hproj
 HORIZON_PROJECT 1
 NAME "SkyCollectorCS"
-VERSION "0.37.1"
-ENGINE_VERSION "0.37.1"
+VERSION "0.39.2"
+ENGINE_VERSION "0.39.2"
 ASSET_REGISTRY "asset_registry.hreg"
 STARTUP_SCENE "sky_collector_cs.hscene"
 ASSETS_DIR "assets"
@@ -1108,7 +1108,7 @@ Below are all command-line arguments verified directly inside src/main.cpp. Argu
 | --project | &lt;path.hproj&gt; | Opens a project directly inside Horizon Studio Editor (transactional load; reports error without demo fallback if startup scene fails). |
 | --scene | &lt;path.hscene&gt; | Opens a specific scene directly in Horizon Studio (reports error popup if load fails). |
 | --run-benchmarks | &lt;outDir&gt; | Runs all 5 reproducible GPU benchmark scenarios (Empty, Locomotive55Mesh, LargeObjectCount, TextureHeavy, MaterialHeavy), restores original world, and exports CSV/JSON. |
-| --version | — | Prints Horizon Engine 0.37.1 and exits immediately with code 0. |
+| --version | — | Prints Horizon Engine 0.39.2 and exits immediately with code 0. |
 
 ```powershell
 Horizon.exe
@@ -1116,7 +1116,7 @@ Horizon.exe --version
 Horizon.exe --project "examples\SkyCollectorCS\SkyCollectorCS.hproj"
 Horizon.exe --game "examples\SkyCollectorCS\SkyCollectorCS.hproj"
 Horizon.exe --scene "examples\FirstPlayable\sky_collector.hscene"
-Horizon.exe --run-benchmarks "out\benchmarks\v0.37.1"
+Horizon.exe --run-benchmarks "out\benchmarks\v0.39.2"
 ```
 
 > **NOTE:** Horizon.exe accepts --project for Editor Mode, --game for Standalone Play Mode, --scene for direct scene load, and --run-benchmarks &lt;outDir&gt; for automated hardware benchmarking. It does not accept a bare positional .hproj filename.
@@ -1153,28 +1153,28 @@ Quick symptom → cause → verified solution guide for common installation, edi
 
 ## Chapter 29: Known Limitations and Roadmap
 
-Transparency builds trust. Below is the honest status of what Horizon Engine v0.37.1 does not include today, alongside planned future milestones (see docs/ROADMAP.md; no promised release dates).
+Transparency builds trust. Below is the honest status of what Horizon Engine v0.39.2 does not include today, alongside planned future milestones (see docs/ROADMAP.md; no promised release dates).
 
 
-### 29.1 Current Known Limitations (v0.37.1)
+### 29.1 Current Known Limitations (v0.39.2)
 
 | Area | Current Limitation |
 | --- | --- |
 | Rendering | Soft Glow is a single-pass bright-threshold lift, not multi-pass HDR separable Gaussian blur bloom. Max 8 active point lights. |
-| Physics | Box colliders are axis-aligned AABBs (no OBB rotation). No angular velocity, torque, or joints. |
+| Physics | Built-in collider backend uses axis-aligned AABBs. Optional Jolt Physics v5.7.0 backend adds rigid bodies, mesh shapes, raycasts, and wheeled vehicle dynamics. |
 | Editor UI | Dear ImGui v1.91.9b master branch (no floating docking branch); uses resizable split panes saved in editor_layout.ini. |
-| In-Game UI | No built-in 2D Canvas/HUD widget editor for player score overlays. |
-| C# Scripting | No built-in breakpoint debugger (use /debug:portable PDBs externally). Play-mode input forwards WASD/Arrows/Space only (no mouse/gamepad API in C# yet). |
+| In-Game UI | No built-in visual 2D Canvas/HUD widget editor for player score overlays. |
+| C# Scripting | No built-in breakpoint debugger (use /debug:portable PDBs externally). CoreCLR ABI v4 exposes transforms, input, physics, and vehicle telemetry APIs. |
 | Asset Formats | No .fbx, skeletal glTF animations/rigs, .mp3, or .ogg decoders. Supported: .obj, .gltf, .glb, .png, .jpg/.jpeg, .bmp, .tga, .ppm, .hmat, PCM .wav. |
-| Audio | 2D playback via Windows winmm; no 3D positional audio or DSP effects. |
-| Packaging | Unsigned local installer (no Authenticode certificate yet). Full transactional rollback on hard process kill not implemented. |
-| Verification | All 19 CTest suites pass in Release &amp; Debug (MSVC /W4, 0 warnings); real GPU benchmarks &amp; live screenshots verified on Intel Arc 130T (v0.34.1–v0.37.1). |
+| Audio | Public releases ship with the built-in software mixer (winmm). An optional compile-time FMOD Studio adapter (HORIZON_ENABLE_FMOD=OFF) is provided without bundled proprietary SDK files. |
+| Packaging | Unsigned local installer (no Authenticode certificate yet). Proprietary commercial games such as Horizon Drive are distributed separately and excluded from the public engine installer. |
+| Verification | CTest suites verified in Release &amp; Debug (MSVC /W4); real GPU profiling verified on Intel Arc 130T (v0.34.1–v0.39.2). |
 
 
 ### 29.2 Future Roadmap
 
-- Completed: v0.32.0 (Viewport Interaction), v0.33.0 (Editor Refinement), v0.34.0–v0.34.2 (Asset Pipeline, Welcome Screen, Embedded GLB Textures), v0.35.0 (Material Editor &amp; .hmat), v0.36.0 (Async GPU Profiler &amp; Benchmarks), v0.37.0 (Stability &amp; Synced Undo/Redo), v0.37.1 (Transactional Project Open Hotfix).
-- Planned: Physics/Gameplay &amp; OBB/trigger refinements, C# diagnostics/IDE integration, build presets, automated pre-export validation, and Linux/macOS packaging exploration.
+- Completed: v0.32.0 (Viewport Interaction), v0.33.0 (Editor Refinement), v0.34.0–v0.34.2 (Asset Pipeline, Welcome Screen, Embedded GLB Textures), v0.35.0 (Material Editor &amp; .hmat), v0.36.0 (Async GPU Profiler &amp; Benchmarks), v0.37.0–v0.37.1 (Stability, Synced Undo/Redo &amp; Transactional Project Open), v0.38.0 (GPU Instancing, Frustum Culling &amp; LOD), v0.39.0–v0.39.2 (Vehicle Physics, Jolt v5.7.0 Backend, Hybrid Audio Architecture &amp; C-ABI v4).
+- Planned: Extended editor tooling, visual UI layout tools, richer C# diagnostics/IDE integration, build presets, automated pre-export validation, and Linux/macOS packaging exploration.
 
 
 ---
@@ -1191,7 +1191,7 @@ Keep this final part close as your everyday desk reference while building projec
 | Term | Definition |
 | --- | --- |
 | AABB | Axis-Aligned Bounding Box—a collision box aligned strictly with world X/Y/Z axes (does not rotate). |
-| ABI (C-ABI v2) | Application Binary Interface defining the exact binary contract (HorizonNativeApi) between C++20 and C#. |
+| ABI (C-ABI v4) | Application Binary Interface defining the exact binary contract (HorizonNativeApi) between C++20 and C#. |
 | ACES Tone Mapping | Filmic curve compressing bright HDR shading values gracefully into displayable sRGB range. |
 | ALC (Collectible) | AssemblyLoadContext with isCollectible: true allowing C# script DLLs to unload and hot-reload. |
 | Asset Registry | asset_registry.hreg manifest mapping stable FNV-1a GUIDs to project-relative asset paths and hashes. |
@@ -1300,7 +1300,7 @@ Yes. OpenGL 3.3 Core is specifically targeted for integrated hardware. Use the L
 
 #### Which asset formats are supported?
 
-Supported formats in v0.37.1 are .obj, .gltf, and .glb models; .png, .jpg/.jpeg, .bmp, .tga, and .ppm textures; .hmat reusable PBR materials; and PCM .wav audio. .fbx, skeletal glTF animation, .mp3, and .ogg are not yet implemented.
+Supported formats in v0.39.2 are .obj, .gltf, and .glb models; .png, .jpg/.jpeg, .bmp, .tga, and .ppm textures; .hmat reusable PBR materials; and PCM .wav audio. .fbx, skeletal glTF animation, .mp3, and .ogg are not yet implemented.
 
 
 #### Can I open old v0.30 projects?
@@ -1337,7 +1337,7 @@ ctest --test-dir build/development --output-on-failure
 
 - Maintain clean C++20 compiling with zero warnings under MSVC /W4.
 - Preserve OpenGL 3.3 Core compatibility and integrated-GPU performance.
-- Preserve C-ABI v2 compatibility and HORIZON_SCENE 1/2 backwards compatibility.
+- Preserve C-ABI v4 compatibility and HORIZON_SCENE 1/2 backwards compatibility.
 - Add headless CTest regression coverage for bug fixes and new systems (note: ScriptingTest automatically skips cleanly when Roslyn/.NET prerequisites are absent).
 - Regenerate this handbook via py documentation/build_handbook.py when changing APIs or workflows.
 
@@ -1363,7 +1363,7 @@ ctest --test-dir build/development --output-on-failure
 | cgltf.h | Single-header glTF 2.0 &amp; GLB loader (MIT License, Johannes Kuhlmann) |
 | .NET CoreCLR (hostfxr) | Dynamic managed runtime hosting C# gameplay scripts |
 | Roslyn C# Compiler | Compiles Horizon.Core.dll, Horizon.Runtime.dll, and user scripts |
-| Inno Setup 6 | Builds HorizonEngine-0.37.1-Setup.exe Windows installer |
+| Inno Setup 6 | Builds HorizonEngine-0.39.2-Setup.exe Windows installer |
 | ReportLab &amp; PyMuPDF | Generates and verifies this Official PDF Handbook |
 
 

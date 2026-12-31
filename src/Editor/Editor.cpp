@@ -1,5 +1,6 @@
 #include "horizon/Editor/Editor.hpp"
 
+#include "horizon/Audio/AudioBackend.hpp"
 #include "horizon/Core/Logger.hpp"
 #include "horizon/Core/Version.hpp"
 #include "horizon/Editor/EditorTheme.hpp"
@@ -580,13 +581,22 @@ namespace horizon
             auto applyGltfMaterial = [](Material& dst, const GltfMaterialInfo& src) {
                 dst.color = src.baseColor;
                 dst.alpha = src.alpha;
-                dst.transparent = (src.alpha < 0.99f);
+                dst.alphaMode = src.alphaMode;
+                dst.alphaCutoff = src.alphaCutoff;
+                dst.doubleSided = src.doubleSided;
+                dst.transparent = (src.alphaMode == AlphaMode::Blend) || (src.alpha < 0.99f);
                 dst.metallic = src.metallic;
                 dst.roughness = std::max(0.05f, src.roughness);
+                dst.emissionEnabled = src.emissionEnabled;
+                dst.emissiveColor = src.emissiveColor;
+                dst.emissiveIntensity = src.emissiveIntensity;
+                dst.occlusionStrength = src.occlusionStrength;
                 if (!src.resolvedAlbedoKey.empty()) dst.albedoMap = src.resolvedAlbedoKey;
                 if (!src.resolvedNormalKey.empty()) dst.normalMap = src.resolvedNormalKey;
                 if (!src.resolvedMetallicKey.empty()) dst.metallicMap = src.resolvedMetallicKey;
                 if (!src.resolvedRoughnessKey.empty()) dst.roughnessMap = src.resolvedRoughnessKey;
+                if (!src.resolvedEmissiveKey.empty()) dst.emissiveMap = src.resolvedEmissiveKey;
+                if (!src.resolvedOcclusionKey.empty()) dst.occlusionMap = src.resolvedOcclusionKey;
             };
 
             std::size_t texturedMeshCount = 0;
@@ -599,12 +609,15 @@ namespace horizon
                 for (const auto& node : importData.nodes)
                 {
                     GameObject& go = ctx.world.createObject(ctx.world.generateUniqueName(node.name));
-                    go.setMesh(node.mesh);
+                    if (node.mesh)
+                    {
+                        go.setMesh(node.mesh);
+                        applyGltfMaterial(go.getMaterial(), node.material);
+                        if (!go.getMaterial().albedoMap.empty()) ++texturedMeshCount;
+                    }
                     go.getTransform().position = node.localPosition;
                     go.getTransform().rotation = node.localRotationDeg;
                     go.getTransform().scale = node.localScale;
-                    applyGltfMaterial(go.getMaterial(), node.material);
-                    if (!go.getMaterial().albedoMap.empty()) ++texturedMeshCount;
                     createdIds.push_back(go.getId());
                 }
                 for (std::size_t i = 0; i < importData.nodes.size(); ++i)
@@ -690,7 +703,7 @@ namespace horizon
                 Logger::instance().error(assetBrowserMessage);
             }
         }
-        else if (ext == ".wav")
+        else if (ext == ".wav" || ext == ".mp3" || ext == ".m4a" || ext == ".aac" || ext == ".flac" || ext == ".wma")
         {
             std::filesystem::path resolved(relOrAbsPath);
             if (!ctx.assets.getProjectRoot().empty())
@@ -700,7 +713,7 @@ namespace horizon
                     resolved = tmp;
             }
             const std::string clipName = p.stem().string();
-            if (ctx.audio.loadWavFile(clipName, resolved.string(), &err))
+            if (ctx.audio.loadAudioFile(clipName, resolved.string(), &err))
             {
                 ctx.audio.playClip(clipName, 0.85f);
                 assetBrowserMessage = "Playing audio: " + clipName;
@@ -4253,6 +4266,185 @@ namespace horizon
             gs.preset = QualityPreset::Custom;
             persistGraphicsPrefs(gs);
         }
+
+        ImGui::Separator();
+        if (ImGui::CollapsingHeader("Culling, Instancing & LOD (v0.38)", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::Checkbox("Frustum Culling", &gs.enableFrustumCulling); ImGui::SameLine();
+            ImGui::Checkbox("GPU Instancing", &gs.enableInstancing); ImGui::SameLine();
+            ImGui::Checkbox("LOD", &gs.enableLOD);
+            ImGui::SliderFloat("LOD Bias", &gs.lodBias, 0.25f, 2.5f, "%.2fx");
+            ImGui::SliderFloat("LOD Hysteresis (m)", &gs.lodHysteresis, 0.0f, 16.0f, "%.1f m");
+            ImGui::SliderFloat("Vegetation Density", &gs.vegetationDensity, 0.0f, 1.0f, "%.2f");
+            ImGui::SliderFloat("Vegetation Max Dist", &gs.vegetationRenderDistance, 40.0f, 800.0f, "%.0f m");
+
+            const RenderStats& rs = ctx.renderer.getLastRenderStats();
+            ImGui::TextColored(kBrassCol, "Culled Objs: %llu  |  Instances: %llu / %llu  (Culled: %llu)  |  Inst Calls: %llu",
+                static_cast<unsigned long long>(rs.culledObjects),
+                static_cast<unsigned long long>(rs.visibleInstances),
+                static_cast<unsigned long long>(rs.totalInstances),
+                static_cast<unsigned long long>(rs.culledInstances),
+                static_cast<unsigned long long>(rs.instancedDrawCalls));
+            ImGui::TextDisabled("LODs: [0]=%llu  [1]=%llu  [2]=%llu  [3]=%llu  |  CPU Submit: %.2f ms  |  GPU: %.2f ms",
+                static_cast<unsigned long long>(rs.lodCounts[0]),
+                static_cast<unsigned long long>(rs.lodCounts[1]),
+                static_cast<unsigned long long>(rs.lodCounts[2]),
+                static_cast<unsigned long long>(rs.lodCounts[3]),
+                rs.cpuSubmitMs,
+                rs.gpuSampleValid ? rs.gpuFrameMs : 0.0);
+        }
+
+        if (ImGui::CollapsingHeader("Atmospheric Fog & Sky"))
+        {
+            int fm = static_cast<int>(gs.fog.mode);
+            const char* fogModes[] = { "None", "Linear", "Exponential", "Exp2" };
+            if (ImGui::Combo("Fog Mode", &fm, fogModes, 4))
+            {
+                gs.fog.mode = static_cast<FogMode>(fm);
+            }
+            ImGui::ColorEdit3("Fog Color", gs.fog.color);
+            if (gs.fog.mode == FogMode::Linear)
+            {
+                ImGui::SliderFloat("Fog Start (m)", &gs.fog.start, 0.0f, 400.0f);
+                ImGui::SliderFloat("Fog End (m)", &gs.fog.end, gs.fog.start + 1.0f, 1200.0f);
+            }
+            else if (gs.fog.mode != FogMode::None)
+            {
+                ImGui::SliderFloat("Fog Density", &gs.fog.density, 0.0f, 0.05f, "%.4f");
+            }
+            ImGui::SliderFloat("Height Falloff", &gs.fog.heightFalloff, 0.0f, 0.1f, "%.4f");
+            ImGui::SliderFloat("Height Base (m)", &gs.fog.heightBase, -50.0f, 100.0f);
+            ImGui::Checkbox("Atmospheric Sky Blend", &gs.enableAtmosphericBlend); ImGui::SameLine();
+            ImGui::Checkbox("Sun Disc", &gs.enableSunDisc);
+            ImGui::SliderFloat("Horizon Blend", &gs.fog.skyHorizonBlend, 0.0f, 1.0f);
+            ImGui::SliderFloat("Horizon Haze Height", &gs.horizonHazeHeight, 0.02f, 0.5f);
+            gs.fog.sanitize();
+        }
+
+        if (ImGui::CollapsingHeader("Shadows (Single-Map PCF)"))
+        {
+            const int sizes[] = { 0, 512, 1024, 2048, 4096 };
+            const char* sizeLabels[] = { "Off", "512", "1024", "2048", "4096" };
+            int curSzIdx = 2;
+            for (int i = 0; i < 5; ++i) if (gs.shadowMapSize == sizes[i]) curSzIdx = i;
+            if (ImGui::Combo("Shadow Resolution", &curSzIdx, sizeLabels, 5))
+            {
+                gs.shadowMapSize = sizes[curSzIdx];
+            }
+            ImGui::SliderFloat("Shadow Distance (m)", &gs.shadowDistance, 6.0f, 120.0f, "%.0f m");
+            ImGui::SliderFloat("Shadow Bias Scale", &gs.shadowBiasScale, 0.2f, 4.0f, "%.2fx");
+            ImGui::SliderFloat("Normal Bias (m)", &gs.shadowNormalBias, 0.0f, 0.2f, "%.3f m");
+            ImGui::TextDisabled("Note: Single texel-snapped PCF shadow map (CSM not implemented).");
+        }
+
+        if (ImGui::CollapsingHeader("Vehicle Physics & Telemetry (v0.39)"))
+        {
+            const char* backendNames[] = { "Horizon Physics (Default)", "Jolt Physics v5.7.0 (Experimental)" };
+            int curBackend = static_cast<int>(ctx.scripts.getPhysicsBackend());
+            if (ImGui::Combo("Physics Backend", &curBackend, backendNames, 2))
+            {
+                std::string err;
+                ctx.scripts.setPhysicsBackend(static_cast<PhysicsBackendType>(curBackend), &err);
+            }
+            if (!ctx.scripts.getPhysicsBackendError().empty())
+            {
+                ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.30f, 1.0f), "%s", ctx.scripts.getPhysicsBackendError().c_str());
+            }
+            ImGui::TextDisabled("Active: %s | Jolt compiled: %s",
+                physicsBackendToString(ctx.scripts.getPhysicsBackend()),
+                isJoltBackendCompiled() ? "YES (v5.7.0)" : "NO");
+            ImGui::Checkbox("Show Vehicle Debug Gizmos (Rays/Forces/COM/Box)", &gs.showVehicleDebug);
+            const auto vehicleIds = ctx.scripts.getVehicleEntityIds();
+            if (!vehicleIds.empty())
+            {
+                for (std::uint64_t vid : vehicleIds)
+                {
+                    VehicleTelemetry t{};
+                    bool autoTrans = true;
+                    if (!ctx.scripts.getVehicleTelemetry(vid, t, &autoTrans)) continue;
+                    ImGui::Separator();
+                    ImGui::TextColored(kBrassCol, "Vehicle Entity #%llu (%s)",
+                        static_cast<unsigned long long>(vid),
+                        physicsBackendToString(ctx.scripts.getPhysicsBackend()));
+                    ImGui::Text("Speed: %.1f km/h (%.2f m/s)  |  RPM: %.0f  |  Gear: %d  |  dt: %.4fs (%.3f ms)",
+                        t.speedKmh, t.speedMs, t.engineRpm, t.currentGear, t.fixedTimeStep, t.lastStepCpuMs);
+                    ImGui::Text("Throttle: %.2f  Brake: %.2f  Steer: %.1f deg  HB: %s  Col: %s  Sim: %.2fs",
+                        t.throttle, t.brake, t.steerAngleDeg,
+                        t.handbrake ? "ON" : "off",
+                        t.collisionOccurred ? "HIT" : "no",
+                        t.simulationTime);
+                    static const char* kWN[4] = { "FL", "FR", "RL", "RR" };
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        const auto& w = t.wheels[i];
+                        ImGui::Text("  %s [%c]: comp=%.3fm  Fn=%.0fN  Fx=%.0fN  Fy=%.0fN  slip=%.2f/%.1fd  w=%.1fr/s%s",
+                            kWN[i], w.grounded ? 'G' : '-',
+                            w.compression, w.normalLoad, w.longForce, w.latForce,
+                            w.slipRatio, toDegrees(w.slipAngleRad), w.angularVelocity,
+                            w.absActive ? " [ABS]" : (w.isLocked ? " [LOCK]" : ""));
+                    }
+                }
+            }
+            else
+            {
+                ImGui::TextDisabled("No active runtime vehicles. Press Play (F5) in a vehicle scene to inspect telemetry.");
+            }
+        }
+
+        if (ImGui::CollapsingHeader("Audio Backend & Diagnostics (Phase 4.2)"))
+        {
+            static int sAudioBackendChoice = 0; // 0 = BuiltIn, 1 = FMOD
+            static std::string sAudioBackendError;
+            const char* audioBackends[] = { "BuiltIn (Win32 WaveOut / Headless)", "FMOD Studio (Optional SDK)" };
+            if (ImGui::Combo("Audio Backend", &sAudioBackendChoice, audioBackends, 2))
+            {
+                if (sAudioBackendChoice == 1 && !AudioBackendFactory::isBackendAvailable(AudioBackendType::FMOD))
+                {
+                    sAudioBackendError =
+                        "FMOD Studio backend is not compiled in this build. "
+                        "Configure with -DHORIZON_ENABLE_FMOD=ON -DHORIZON_FMOD_SDK_ROOT=<path>. "
+                        "BuiltIn backend remains active (no silent swap).";
+                }
+                else
+                {
+                    sAudioBackendError.clear();
+                }
+            }
+            const bool fmodAvail = AudioBackendFactory::isBackendAvailable(AudioBackendType::FMOD);
+            ImGui::TextDisabled("Active: %s | FMOD compiled: %s | Device: %s | Banks: 0 (BuiltIn)",
+                ctx.audio.getBackendName(),
+                fmodAvail ? "YES" : "NO",
+                ctx.audio.isDeviceOpen() ? "OPEN" : (ctx.audio.isHeadless() ? "HEADLESS" : "CLOSED"));
+            const std::string outDev = ctx.audio.getOutputDeviceName();
+            if (!outDev.empty()) ImGui::TextDisabled("Output Device: %s", outDev.c_str());
+
+            float mVol = ctx.audio.getMasterVolume();
+            if (ImGui::SliderFloat("Master Volume", &mVol, 0.0f, 1.0f, "%.2f")) ctx.audio.setMasterVolume(mVol);
+            float sfxVol = ctx.audio.getChannelVolume(AudioChannel::SFX);
+            if (ImGui::SliderFloat("SFX Volume", &sfxVol, 0.0f, 1.0f, "%.2f")) ctx.audio.setChannelVolume(AudioChannel::SFX, sfxVol);
+            float musVol = ctx.audio.getChannelVolume(AudioChannel::Music);
+            if (ImGui::SliderFloat("Music Volume", &musVol, 0.0f, 1.0f, "%.2f")) ctx.audio.setChannelVolume(AudioChannel::Music, musVol);
+            float uiVol = ctx.audio.getChannelVolume(AudioChannel::UI);
+            if (ImGui::SliderFloat("UI Volume", &uiVol, 0.0f, 1.0f, "%.2f")) ctx.audio.setChannelVolume(AudioChannel::UI, uiVol);
+
+            bool isMuted = ctx.audio.isMuted();
+            if (ImGui::Checkbox("Mute All Audio", &isMuted)) ctx.audio.setMuted(isMuted);
+
+            const auto listener = ctx.audio.getListener();
+            ImGui::TextDisabled("Spatial Listener: (%.1f, %.1f, %.1f) | Voices: %zu active / %zu playing",
+                listener.position.x, listener.position.y, listener.position.z,
+                ctx.audio.getActiveVoiceCount(), ctx.audio.getPlayingVoiceCount());
+            ImGui::TextDisabled("WaveOut Bufs: %llu | Peak: %.3f | Clips: %zu",
+                static_cast<unsigned long long>(ctx.audio.getBuffersSubmittedCount()),
+                ctx.audio.getLastOutputPeak(),
+                ctx.audio.getClipNames().size());
+
+            if (!sAudioBackendError.empty())
+                ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.30f, 1.0f), "%s", sAudioBackendError.c_str());
+            if (ctx.audio.getLastErrorCode() != 0 || !ctx.audio.getLastErrorMessage().empty())
+                ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.30f, 1.0f),
+                    "Audio Error (%u): %s", ctx.audio.getLastErrorCode(), ctx.audio.getLastErrorMessage().c_str());
+        }
     }
 
     void Editor::renderStatusBar(EditorContext& ctx, float h)
@@ -4340,9 +4532,13 @@ namespace horizon
             ImGui::TextDisabled("%s", kEngineTagline);
             ImGui::Separator();
             ImGui::Text("Core: C++20 | OpenGL 3.3 Core | GLFW 3.4 | Dear ImGui");
+            ImGui::Text("Physics: Built-In rigid bodies | Optional Jolt Physics v5.7.0");
+            ImGui::Text("Audio: Built-In software mixer (optional FMOD adapter not bundled)");
             ImGui::Text("Scripting: C# (.NET 8+ CoreCLR via hostfxr, ABI v%u)", kScriptingAbiVersion);
             ImGui::Text("Scene Format: HORIZON_SCENE %d (v1 compatible)", kSceneFormatVersion);
-            ImGui::Text("License: MIT (see LICENSE)");
+            ImGui::Separator();
+            ImGui::TextDisabled("License: MIT (see LICENSE, THIRD_PARTY_NOTICES.md, ATTRIBUTIONS.md)");
+            ImGui::TextDisabled("Horizon Engine is open source. Horizon Drive is a separate proprietary game.");
             if (ImGui::Button("Close")) ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }

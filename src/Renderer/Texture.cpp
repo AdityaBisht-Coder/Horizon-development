@@ -8,6 +8,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #define STBI_ONLY_JPEG
+#define STBI_ONLY_HDR
 #include "stb_image.h"
 #if defined(_MSC_VER)
 #pragma warning(pop)
@@ -336,6 +337,61 @@ namespace horizon
             return tex;
         }
 
+        std::shared_ptr<TextureData> decodeHdrImage(
+            const std::vector<std::uint8_t>& buf,
+            const std::string& name,
+            std::string* err
+        )
+        {
+            if (buf.empty() || buf.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+            {
+                if (err) *err = "HDR file is empty or exceeds maximum supported buffer size.";
+                return nullptr;
+            }
+            int w = 0, h = 0, comp = 0;
+            if (!stbi_info_from_memory(buf.data(), static_cast<int>(buf.size()), &w, &h, &comp))
+            {
+                const char* reason = stbi_failure_reason();
+                if (err) *err = "Invalid or corrupted .hdr image" + (reason ? (std::string(": ") + reason) : ".");
+                return nullptr;
+            }
+            if (!validateDimensions(w, h, err)) return nullptr;
+
+            int dw = 0, dh = 0, dcomp = 0;
+            float* hdr = stbi_loadf_from_memory(buf.data(), static_cast<int>(buf.size()), &dw, &dh, &dcomp, 3);
+            if (!hdr)
+            {
+                const char* reason = stbi_failure_reason();
+                if (err) *err = "Failed decoding .hdr image" + (reason ? (std::string(": ") + reason) : ".");
+                return nullptr;
+            }
+            if (!validateDimensions(dw, dh, err)) { stbi_image_free(hdr); return nullptr; }
+
+            auto aces = [](float x) noexcept -> float {
+                x = std::max(0.0f, x);
+                return std::clamp((x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f), 0.0f, 1.0f);
+            };
+            const std::size_t count = static_cast<std::size_t>(dw) * static_cast<std::size_t>(dh);
+            auto tex = std::make_shared<TextureData>();
+            tex->name = name;
+            tex->width = dw;
+            tex->height = dh;
+            tex->channels = 3;
+            tex->pixels.resize(count * 4u);
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                const float r = std::pow(aces(hdr[i * 3 + 0]), 1.0f / 2.2f);
+                const float g = std::pow(aces(hdr[i * 3 + 1]), 1.0f / 2.2f);
+                const float b = std::pow(aces(hdr[i * 3 + 2]), 1.0f / 2.2f);
+                tex->pixels[i * 4 + 0] = static_cast<std::uint8_t>(std::clamp(r * 255.0f + 0.5f, 0.0f, 255.0f));
+                tex->pixels[i * 4 + 1] = static_cast<std::uint8_t>(std::clamp(g * 255.0f + 0.5f, 0.0f, 255.0f));
+                tex->pixels[i * 4 + 2] = static_cast<std::uint8_t>(std::clamp(b * 255.0f + 0.5f, 0.0f, 255.0f));
+                tex->pixels[i * 4 + 3] = 255;
+            }
+            stbi_image_free(hdr);
+            return tex;
+        }
+
         std::shared_ptr<TextureData> decodeStbImage(
             const std::vector<std::uint8_t>& buf,
             const std::string& name,
@@ -427,9 +483,10 @@ namespace horizon
         else if (ext == ".tga") out = decodeTga(bytes, name, errorMessage);
         else if (ext == ".ppm") out = decodePpm(bytes, name, errorMessage);
         else if (ext == ".png" || ext == ".jpg" || ext == ".jpeg") out = decodeStbImage(bytes, name, ext, errorMessage);
+        else if (ext == ".hdr") out = decodeHdrImage(bytes, name, errorMessage);
         else
         {
-            if (errorMessage) *errorMessage = "Unsupported texture format '" + ext + "'. Supported: .bmp, .tga, .ppm, .png, .jpg, .jpeg";
+            if (errorMessage) *errorMessage = "Unsupported texture format '" + ext + "'. Supported: .bmp, .tga, .ppm, .png, .jpg, .jpeg, .hdr";
             return nullptr;
         }
 
@@ -648,8 +705,9 @@ namespace horizon
             data.width, data.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
             data.pixels.data()
         );
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        const GLint wrapMode = data.clampToEdge ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapMode);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapMode);
         if (generateMipmaps)
         {
             glGenerateMipmap(GL_TEXTURE_2D);

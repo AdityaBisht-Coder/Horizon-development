@@ -1,5 +1,5 @@
 ; ============================================================================
-; Horizon Engine v0.37.1 — Windows Installer (Inno Setup 6)
+; Horizon Engine v0.39.2 — Windows Installer (Inno Setup 6)
 ; ============================================================================
 ; Official Branding Palette:
 ;   Graphite:      #16171A
@@ -12,7 +12,7 @@
 ; ============================================================================
 
 #ifndef SourceDir
-  #define SourceDir "..\dist\HorizonEngine-v0.37.1"
+  #define SourceDir "..\dist\HorizonEngine-v0.39.2"
 #endif
 
 #ifndef OutputDir
@@ -25,7 +25,7 @@
 
 #define AppName "Horizon Engine"
 #define AppStudioName "Horizon Studio"
-#define AppVersion "0.37.1"
+#define AppVersion "0.39.2"
 #define AppPublisher "Horizon Engine"
 #define AppURL "https://github.com/AdityaBisht-Coder/Horizon-development"
 #define AppExeName "Horizon.exe"
@@ -112,6 +112,8 @@ Name: "assoc_hproj"; Description: "Associate .hproj files with {#AppName} (opens
 Source: "{#SourceDir}\Horizon.exe"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "{#SourceDir}\RunEditor.bat"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Components: core; Flags: ignoreversion
+Source: "{#SourceDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion
+Source: "{#SourceDir}\ATTRIBUTIONS.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "{#SourceDir}\managed\Horizon.Core.dll"; DestDir: "{app}\managed"; Components: core; Flags: ignoreversion
 Source: "{#SourceDir}\managed\Horizon.Runtime.dll"; DestDir: "{app}\managed"; Components: core; Flags: ignoreversion
 Source: "{#SourceDir}\managed\Horizon.runtimeconfig.json"; DestDir: "{app}\managed"; Components: core; Flags: ignoreversion
@@ -139,6 +141,9 @@ Source: "{#SourceDir}\docs\INSTALLATION.md"; DestDir: "{app}\docs"; Components: 
 #endif
 #if FileExists(SourceDir + "\docs\ROADMAP.md")
 Source: "{#SourceDir}\docs\ROADMAP.md"; DestDir: "{app}\docs"; Components: docs; Flags: ignoreversion
+#endif
+#if FileExists(SourceDir + "\docs\HorizonEngine-Official-Documentation-v0.39.2.pdf")
+Source: "{#SourceDir}\docs\HorizonEngine-Official-Documentation-v0.39.2.pdf"; DestDir: "{app}\docs"; Components: docs; Flags: ignoreversion
 #endif
 
 [Icons]

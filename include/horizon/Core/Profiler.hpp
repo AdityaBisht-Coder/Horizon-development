@@ -21,6 +21,15 @@ namespace horizon
         std::size_t activeLightCount = 0;
         std::size_t droppedPointLights = 0;
 
+        // v0.38+: Frustum culling, GPU instancing, LOD & CPU submission metrics
+        std::size_t culledObjects = 0;
+        std::size_t totalInstances = 0;
+        std::size_t visibleInstances = 0;
+        std::size_t culledInstances = 0;
+        std::size_t instancedDrawCalls = 0;
+        std::size_t lodCounts[4] = { 0, 0, 0, 0 };
+        double cpuSubmitMs = 0.0;
+
         // Evidence-based GL state cache stats (v0.36+)
         std::size_t redundantTexBindsSkipped = 0;
         std::size_t redundantVaoBindsSkipped = 0;

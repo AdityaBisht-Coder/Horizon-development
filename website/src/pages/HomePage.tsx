@@ -59,12 +59,12 @@ export function HomePage({ onNavigate }: HomePageProps) {
             </div>
 
             <h1 className="hero-title">
-              Create Without <span>Limits.</span>
+              Build Beyond <span>Limits.</span>
             </h1>
             <p className="hero-sub">
-              A lightweight, free, and open-source 3D game engine engineered in C++20 and OpenGL 3.3 Core
-              with genuine .NET 8+ CoreCLR C# scripting—built to stay fast and approachable on everyday
-              computers and integrated graphics.
+              A lightweight, free, and open-source 3D game engine built in C++20 and OpenGL 3.3 Core
+              with .NET 8+ CoreCLR C# scripting (C-ABI v4), optional Jolt Physics v5.7.0, and GPU
+              instancing—engineered to stay fast on integrated graphics and everyday PCs.
             </p>
 
             <div className="hero-ctas">
@@ -84,8 +84,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
             <div className="hero-facts">
               <span><Cpu size={14} /> C++20 Native Core</span>
-              <span><FileCode2 size={14} /> C# CoreCLR Scripting</span>
-              <span><Gauge size={14} /> 2.65 MB Installer</span>
+              <span><FileCode2 size={14} /> C# CoreCLR (C-ABI v4)</span>
+              <span><Gauge size={14} /> {SITE.installerSize}</span>
             </div>
           </div>
 
@@ -116,8 +116,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <h3>Real C# CoreCLR Scripting</h3>
               <p>
                 Hosts .NET 8+ dynamically via <code className="inline-code">hostfxr</code> with
-                stable C-ABI v2, safe <code className="inline-code">Horizon.Core.dll</code> SDK,
-                and validate-before-unload collectible ALC hot-reloading.
+                stable C-ABI v4, safe <code className="inline-code">Horizon.Core.dll</code> SDK,
+                physics/vehicle telemetry APIs, and collectible ALC hot-reloading.
               </p>
             </article>
             <article className="card">

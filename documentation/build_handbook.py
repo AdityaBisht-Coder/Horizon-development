@@ -596,7 +596,7 @@ def draw_cover(c: pdfcanvas.Canvas, doc: Any) -> None:
     c.setFillColor(colors.HexColor("#A7AAB2"))
     c.setFont("HorizonSans", 8.7)
     c.drawString(30 * mm, PAGE_H - 174 * mm, "C++20 Native Core  •  OpenGL 3.3 Core  •  GLFW 3.4  •  Dear ImGui")
-    c.drawString(30 * mm, PAGE_H - 180.5 * mm, ".NET 8+ CoreCLR C# Scripting (C-ABI v2)  •  35 Chapters  •  MIT License")
+    c.drawString(30 * mm, PAGE_H - 180.5 * mm, ".NET 8+ CoreCLR C# Scripting (C-ABI v4)  •  35 Chapters  •  MIT License")
 
     # Footer metadata
     c.setFillColor(SILVER)
@@ -830,7 +830,7 @@ def build_story(parts_data: List[dict], page_map: dict[str, int], styles: StyleS
                 ["Title", "Horizon Engine — Official Documentation &amp; Game Development Handbook"],
                 ["Subtitle", "From Your First Project to Your First Game"],
                 ["Detected Engine Version", f"Horizon Engine <b>{ENGINE_VERSION}</b> (from <code>include/horizon/Core/Version.hpp</code>)"],
-                ["Scripting ABI / Scene Format", "C-ABI v2 (<code>kScriptingAbiVersion = 2</code>) · <code>HORIZON_SCENE 2</code> (v1 compatible) · <code>HORIZON_PROJECT 1</code> · <code>HORIZON_ASSET_REGISTRY 1</code>"],
+                ["Scripting ABI / Scene Format", "C-ABI v4 (<code>kScriptingAbiVersion = 2</code>) · <code>HORIZON_SCENE 2</code> (v1 compatible) · <code>HORIZON_PROJECT 1</code> · <code>HORIZON_ASSET_REGISTRY 1</code>"],
                 ["Primary Platform", "Windows 10 / 11 (x64) · OpenGL 3.3 Core"],
                 ["Publisher &amp; License", "Horizon Engine · MIT License (<code>LICENSE</code>)"],
                 ["Official Development Repository", '<a href="https://github.com/AdityaBisht-Coder/Horizon-development" color="#9A7635">https://github.com/AdityaBisht-Coder/Horizon-development</a>'],

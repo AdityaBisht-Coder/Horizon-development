@@ -1,6 +1,7 @@
 #pragma once
 
 #include "horizon/Core/Math.hpp"
+#include "horizon/Renderer/EnvironmentSystems.hpp"
 #include "horizon/Scene/GameObject.hpp"
 
 #include <cstdint>
@@ -76,13 +77,23 @@ namespace horizon
         SceneLightingSettings& getLightingSettings() noexcept;
         const SceneLightingSettings& getLightingSettings() const noexcept;
 
+        // v0.38+: GPU-instanced static/dynamic environmental batches.
+        InstancedGroup& createInstancedGroup(const std::string& name);
+        bool removeInstancedGroup(const std::string& name);
+        InstancedGroup* findInstancedGroupByName(const std::string& name);
+        const InstancedGroup* findInstancedGroupByName(const std::string& name) const;
+        const std::vector<std::unique_ptr<InstancedGroup>>& getInstancedGroups() const noexcept;
+        std::size_t getInstancedGroupCount() const noexcept;
+
         std::string generateUniqueName(const std::string& baseName) const;
 
     private:
         std::vector<std::unique_ptr<GameObject>> objects;
+        std::vector<std::unique_ptr<InstancedGroup>> instancedGroups;
         std::unordered_set<std::uint64_t> destroyedIds;
         SceneLightingSettings lightingSettings;
         std::uint64_t nextObjectId = 1;
+        std::uint64_t nextInstancedGroupId = 1;
         std::uint64_t revision = 1;
     };
 }

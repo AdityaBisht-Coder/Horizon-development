@@ -1,13 +1,13 @@
 ﻿# ============================================================================
-# Horizon Engine v0.37.1 — Reproducible Windows Installer Build Script
+# Horizon Engine v0.39.2 — Reproducible Windows Installer Build Script
 # ============================================================================
 # Verifies distribution package, required files, installer assets, and Inno
-# Setup compiler (ISCC.exe), then compiles dist/HorizonEngine-0.32.0-Setup.exe.
+# Setup compiler (ISCC.exe), then compiles dist/HorizonEngine-0.39.2-Setup.exe.
 # ============================================================================
 
 param(
-    [string]$Version = "0.37.1",
-    [string]$DistDir = "dist/HorizonEngine-v0.37.1",
+    [string]$Version = "0.39.2",
+    [string]$DistDir = "dist/HorizonEngine-v0.39.2",
     [string]$OutputDir = "dist",
     [string]$IssPath = "installer/HorizonEngine.iss",
     [string]$AssetsDir = "installer/assets",
@@ -37,6 +37,8 @@ $requiredFiles = @(
     "Horizon.exe",
     "RunEditor.bat",
     "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "ATTRIBUTIONS.md",
     "managed/Horizon.Core.dll",
     "managed/Horizon.Runtime.dll",
     "managed/Horizon.runtimeconfig.json",

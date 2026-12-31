@@ -10,10 +10,13 @@ namespace horizon
     struct TextureData
     {
         std::string name;
+        std::string sourcePath; // Optional on-disk path backing CPU-pixel release & safe reload
         int width = 0;
         int height = 0;
         int channels = 4;
         std::uint64_t generation = 1;
+        bool cpuPixelsReleased = false;
+        bool clampToEdge = false; // Phase 9: true for per-chunk terrain splat textures
         std::vector<std::uint8_t> pixels; // Tightly packed RGBA8
 
         bool isValid() const noexcept
@@ -26,6 +29,18 @@ namespace horizon
                 static_cast<std::uint64_t>(width) *
                 static_cast<std::uint64_t>(height) * 4ull;
             return pixels.size() == expected;
+        }
+
+        std::size_t cpuBytes() const noexcept
+        {
+            return pixels.size();
+        }
+
+        // Safely frees heap pixel buffer after GPU upload, retaining metadata for cache tracking.
+        void releaseCpuPixels() noexcept
+        {
+            std::vector<std::uint8_t>().swap(pixels);
+            cpuPixelsReleased = true;
         }
     };
 

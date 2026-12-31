@@ -355,18 +355,22 @@ namespace horizon
     void World::clear()
     {
         objects.clear();
+        instancedGroups.clear();
         destroyedIds.clear();
         lightingSettings = SceneLightingSettings{};
         nextObjectId = 1;
+        nextInstancedGroupId = 1;
         ++revision;
     }
 
     void World::swap(World& other) noexcept
     {
         objects.swap(other.objects);
+        instancedGroups.swap(other.instancedGroups);
         destroyedIds.swap(other.destroyedIds);
         std::swap(lightingSettings, other.lightingSettings);
         std::swap(nextObjectId, other.nextObjectId);
+        std::swap(nextInstancedGroupId, other.nextInstancedGroupId);
         std::swap(revision, other.revision);
     }
 
@@ -413,4 +417,56 @@ namespace horizon
     std::uint64_t World::getNextObjectId() const noexcept { return nextObjectId; }
     SceneLightingSettings& World::getLightingSettings() noexcept { return lightingSettings; }
     const SceneLightingSettings& World::getLightingSettings() const noexcept { return lightingSettings; }
+
+    InstancedGroup& World::createInstancedGroup(const std::string& name)
+    {
+        const std::uint64_t gid = nextInstancedGroupId++;
+        auto grp = std::make_unique<InstancedGroup>(name, gid);
+        InstancedGroup& ref = *grp;
+        instancedGroups.push_back(std::move(grp));
+        ++revision;
+        return ref;
+    }
+
+    bool World::removeInstancedGroup(const std::string& name)
+    {
+        for (auto it = instancedGroups.begin(); it != instancedGroups.end(); ++it)
+        {
+            if (*it && (*it)->getName() == name)
+            {
+                instancedGroups.erase(it);
+                ++revision;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    InstancedGroup* World::findInstancedGroupByName(const std::string& name)
+    {
+        for (const auto& g : instancedGroups)
+        {
+            if (g && g->getName() == name) return g.get();
+        }
+        return nullptr;
+    }
+
+    const InstancedGroup* World::findInstancedGroupByName(const std::string& name) const
+    {
+        for (const auto& g : instancedGroups)
+        {
+            if (g && g->getName() == name) return g.get();
+        }
+        return nullptr;
+    }
+
+    const std::vector<std::unique_ptr<InstancedGroup>>& World::getInstancedGroups() const noexcept
+    {
+        return instancedGroups;
+    }
+
+    std::size_t World::getInstancedGroupCount() const noexcept
+    {
+        return instancedGroups.size();
+    }
 }

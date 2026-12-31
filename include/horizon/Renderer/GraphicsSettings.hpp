@@ -1,7 +1,10 @@
 #pragma once
 
+#include "horizon/Renderer/EnvironmentSystems.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace horizon
 {
@@ -41,6 +44,7 @@ namespace horizon
         bool vsyncEnabled = true;
         bool showGrid = true;
         bool showAxes = true;
+        bool showVehicleDebug = false;
 
         int shadowMapSize = 1024;
         int maxPointLights = 4;
@@ -52,6 +56,30 @@ namespace horizon
         float skyZenith[3] = { 0.10f, 0.14f, 0.21f };
         float skyHorizon[3] = { 0.34f, 0.31f, 0.28f };
         float skyGround[3] = { 0.09f, 0.09f, 0.10f };
+        // Optional equirectangular skybox/environment texture key (.hdr, .png, .jpg) resolved via AssetManager.
+        std::string skyboxTexture;
+        float skyboxIntensity = 1.0f;
+
+        // v0.38+: Rendering & Environment Foundations
+        bool enableFrustumCulling = true;
+        bool enableInstancing = true;
+        bool enableLOD = true;
+        float lodBias = 1.0f;
+        float lodHysteresis = 4.0f;
+        float vegetationDensity = 1.0f;        // 0..1 multiplier for vegetation instanced groups
+        float vegetationRenderDistance = 420.0f;
+
+        // Improved directional shadow parameters (single shadow map, texel-snapped PCF).
+        // Note: Cascaded Shadow Maps (CSM) are NOT enabled in this release.
+        float shadowDistance = 28.0f;          // Ortho half-extent (radius) in meters
+        float shadowBiasScale = 1.0f;
+        float shadowNormalBias = 0.02f;
+
+        // Atmospheric fog & horizon sky integration.
+        FogSettings fog{};
+        bool enableAtmosphericBlend = true;
+        float horizonHazeHeight = 0.16f;
+        bool enableSunDisc = true;
 
         float nearPlane = 0.1f;
         float farPlane = 180.0f;
@@ -74,7 +102,14 @@ namespace horizon
                 enableSkybox = false;
                 enableBloom = false;
                 enableBackfaceCulling = true;
+                enableFrustumCulling = true;
+                enableInstancing = true;
+                enableLOD = true;
+                lodBias = 0.55f;
+                vegetationDensity = 0.35f;
+                vegetationRenderDistance = 180.0f;
                 shadowMapSize = 0;
+                shadowDistance = 16.0f;
                 maxPointLights = 0;
                 renderScale = 0.65f;
                 showGrid = true;
@@ -88,7 +123,14 @@ namespace horizon
                 enableSkybox = false;
                 enableBloom = false;
                 enableBackfaceCulling = true;
+                enableFrustumCulling = true;
+                enableInstancing = true;
+                enableLOD = true;
+                lodBias = 0.75f;
+                vegetationDensity = 0.60f;
+                vegetationRenderDistance = 260.0f;
                 shadowMapSize = 0;
+                shadowDistance = 20.0f;
                 maxPointLights = 2;
                 renderScale = 0.85f;
                 showGrid = true;
@@ -102,7 +144,14 @@ namespace horizon
                 enableSkybox = true;
                 enableBloom = false;
                 enableBackfaceCulling = true;
+                enableFrustumCulling = true;
+                enableInstancing = true;
+                enableLOD = true;
+                lodBias = 1.0f;
+                vegetationDensity = 0.85f;
+                vegetationRenderDistance = 360.0f;
                 shadowMapSize = 1024;
+                shadowDistance = 24.0f;
                 maxPointLights = 4;
                 renderScale = 1.0f;
                 showGrid = true;
@@ -116,7 +165,14 @@ namespace horizon
                 enableSkybox = true;
                 enableBloom = true;
                 enableBackfaceCulling = true;
+                enableFrustumCulling = true;
+                enableInstancing = true;
+                enableLOD = true;
+                lodBias = 1.25f;
+                vegetationDensity = 1.0f;
+                vegetationRenderDistance = 480.0f;
                 shadowMapSize = 2048;
+                shadowDistance = 32.0f;
                 maxPointLights = 8;
                 renderScale = 1.0f;
                 showGrid = true;

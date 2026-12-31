@@ -27,6 +27,23 @@ int main(int argc, char** argv)
         {
             options.benchmarkOutputDir = argv[++i];
         }
+        else if (std::strcmp(argv[i], "--physics") == 0 && i + 1 < argc)
+        {
+            const char* name = argv[++i];
+            if (std::strcmp(name, "horizon") == 0)
+            {
+                options.physicsBackend = horizon::PhysicsBackendType::Horizon;
+            }
+            else if (std::strcmp(name, "jolt") == 0)
+            {
+                options.physicsBackend = horizon::PhysicsBackendType::Jolt;
+            }
+            else
+            {
+                std::cerr << "Unknown physics backend '" << name << "'. Expected 'horizon' or 'jolt'.\n";
+                return 1;
+            }
+        }
         else if (std::strcmp(argv[i], "--version") == 0)
         {
             std::cout << horizon::kEngineTitle << '\n';

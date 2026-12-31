@@ -16,10 +16,10 @@ export const ROADMAP_GROUPS: RoadmapGroup[] = [
     description: 'Verified directly in Git history, CHANGELOG.md, 19/19 CTest suites, and dist/ outputs.',
     items: [
       {
-        version: 'v0.37.1',
+        version: 'v0.39.2',
         title: 'Critical Reliability Hotfix, Website & Handbook Modernization',
         detail:
-          'Transactional ProjectManager::openProjectTransactional() + AssetManager::swap() fix in Editor::openProjectByPath() preventing false-positive project opens, stale state mixing, or demo fallbacks when startup scenes fail to load; ProjectOpenHotfixTest (19/19 suites); modernized website and Official Handbook v0.37.1.',
+          'Transactional ProjectManager::openProjectTransactional() + AssetManager::swap() fix in Editor::openProjectByPath() preventing false-positive project opens, stale state mixing, or demo fallbacks when startup scenes fail to load; ProjectOpenHotfixTest (19/19 suites); modernized website and Official Handbook v0.39.2.',
       },
       {
         version: 'v0.37.0',

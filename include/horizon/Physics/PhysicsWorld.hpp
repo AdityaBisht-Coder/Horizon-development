@@ -56,6 +56,17 @@ namespace horizon
             std::uint32_t layerMask = 0xFFFFFFFFu
         ) const;
 
+        // Exact Möller-Trumbore raycast against visible mesh triangles (ignoring ignoreObjectId and its descendants).
+        // Ideal for vehicle suspension rays hitting real roads, ramps, and uneven terrain.
+        bool raycastMeshes(
+            const World& world,
+            const Ray& ray,
+            RaycastHit& outHit,
+            std::uint64_t ignoreObjectId = 0,
+            float maxDistance = 500.0f,
+            std::uint32_t layerMask = 0xFFFFFFFFu
+        ) const;
+
         std::vector<std::uint64_t> overlapSphere(
             const World& world,
             const Vec3& center,

@@ -304,6 +304,24 @@ namespace horizon
                 }
             }
 
+            if (material.alphaMode != AlphaMode::Opaque || material.doubleSided ||
+                !material.emissiveMap.empty() || !material.occlusionMap.empty() ||
+                std::fabs(material.alphaCutoff - 0.5f) > 1e-4f ||
+                std::fabs(material.occlusionStrength - 1.0f) > 1e-4f)
+            {
+                file << "ALPHA_STATE "
+                     << static_cast<int>(material.alphaMode) << " "
+                     << material.alphaCutoff << " "
+                     << (material.doubleSided ? 1 : 0) << " "
+                     << material.occlusionStrength << "\n";
+                if (!material.emissiveMap.empty() || !material.occlusionMap.empty())
+                {
+                    file << "EXTRA_TEXTURES "
+                         << std::quoted(material.emissiveMap) << " "
+                         << std::quoted(material.occlusionMap) << "\n";
+                }
+            }
+
             if (material.emissionEnabled)
             {
                 file << "EMISSION_ENABLED 1\n";
@@ -782,6 +800,26 @@ namespace horizon
                                >> std::quoted(material.roughnessMap)))
                     {
                         return fail("Failed to read GameObject TEXTURES.");
+                    }
+                }
+                else if (version == 2 && token == "ALPHA_STATE")
+                {
+                    int am = 0, ds = 0;
+                    if (!(file >> am >> material.alphaCutoff >> ds >> material.occlusionStrength) ||
+                        am < 0 || am > 2 || (ds != 0 && ds != 1) ||
+                        !allFinite({ material.alphaCutoff, material.occlusionStrength }))
+                    {
+                        return fail("Failed to read GameObject ALPHA_STATE.");
+                    }
+                    material.alphaMode = static_cast<AlphaMode>(am);
+                    material.doubleSided = (ds != 0);
+                }
+                else if (version == 2 && token == "EXTRA_TEXTURES")
+                {
+                    if (!(file >> std::quoted(material.emissiveMap)
+                               >> std::quoted(material.occlusionMap)))
+                    {
+                        return fail("Failed to read GameObject EXTRA_TEXTURES.");
                     }
                 }
                 else if (version == 2 && token == "EMISSION_ENABLED")

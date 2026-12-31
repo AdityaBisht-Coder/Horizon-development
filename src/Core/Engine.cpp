@@ -100,7 +100,7 @@ namespace horizon
                 std::string err;
                 if (scriptEngine.initialize(rtConfig, rtDll, &err))
                 {
-                    scriptEngine.bindContext(&world, &audio, &scriptInput);
+                    scriptEngine.bindContext(&world, &audio, &scriptInput, &camera);
                     const auto demoScripts = ScriptEngine::findManagedFile("../scripts/SkyCollectorCS.Scripts.dll");
                     if (!demoScripts.empty())
                     {
@@ -114,6 +114,18 @@ namespace horizon
             }
         }
         initStage = EngineInitStage::ScriptingReady;
+
+        // 5b. Apply explicit physics backend selection (defaults strictly to Horizon; never silently falls back).
+        if (options.physicsBackend != PhysicsBackendType::Horizon)
+        {
+            std::string backendErr;
+            if (!scriptEngine.setPhysicsBackend(options.physicsBackend, &backendErr))
+            {
+                Logger::instance().error("Engine: Failed to activate requested physics backend: " + backendErr);
+                shutdown();
+                return false;
+            }
+        }
 
         // 6. Dear ImGui context + backends with explicit rollback on partial failure.
         IMGUI_CHECKVERSION();
@@ -374,8 +386,16 @@ namespace horizon
 
                 scriptInput.beginFrame();
                 const int keys[] = { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D,
-                                     GLFW_KEY_UP, GLFW_KEY_DOWN, GLFW_KEY_LEFT, GLFW_KEY_RIGHT, GLFW_KEY_SPACE };
+                                     GLFW_KEY_Q, GLFW_KEY_E, GLFW_KEY_C, GLFW_KEY_V,
+                                     GLFW_KEY_UP, GLFW_KEY_DOWN, GLFW_KEY_LEFT, GLFW_KEY_RIGHT,
+                                     GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT };
                 for (int k : keys) scriptInput.setKey(k, input.isKeyPressed(k));
+                for (int b = 0; b < 3; ++b) scriptInput.setMouseButton(b, input.isMouseButtonPressed(b));
+                double mx = 0.0, my = 0.0;
+                glfwGetCursorPos(window.nativeHandle(), &mx, &my);
+                const float scrollY = input.consumeScrollDeltaY();
+                scriptInput.setMouseState(static_cast<float>(mx), static_cast<float>(my),
+                    input.mouseDeltaX(), input.mouseDeltaY(), scrollY);
 
                 PlayerInputState pInput;
                 pInput.moveForward = input.isKeyPressed(GLFW_KEY_W) || input.isKeyPressed(GLFW_KEY_UP);
@@ -390,13 +410,26 @@ namespace horizon
                     game.update(world, physics, camera, audio, pInput, dt);
                     if (scriptEngine.isAssemblyLoaded())
                     {
-                        scriptEngine.bindContext(&world, &audio, &scriptInput);
+                        constexpr float kVehicleFixedDt = 1.0f / 120.0f;
+                        constexpr int kMaxSubSteps = 8;
+                        scriptEngine.bindContext(&world, &audio, &scriptInput, &camera, &physics);
+                        scriptEngine.setFixedDeltaTime(kVehicleFixedDt);
+                        static float fixedAccum = 0.0f;
+                        fixedAccum += std::min(dt, kVehicleFixedDt * static_cast<float>(kMaxSubSteps));
+                        int sub = 0;
+                        while (fixedAccum >= kVehicleFixedDt && sub < kMaxSubSteps)
+                        {
+                            scriptEngine.fixedUpdateScripts(world, kVehicleFixedDt);
+                            scriptEngine.stepAllVehicles(world, physics, kVehicleFixedDt);
+                            fixedAccum -= kVehicleFixedDt;
+                            ++sub;
+                        }
+                        scriptEngine.syncAllVehiclesToTransforms(world);
                         scriptEngine.updateScripts(world, dt);
                         scriptEngine.dispatchPhysicsEvents(world, physics.getLastEvents());
                     }
                 }
                 profiler.setPhysicsTimeMs(physMs);
-                input.consumeScrollDeltaY();
             }
             else
             {
@@ -533,10 +566,36 @@ namespace horizon
                     const int scaledH = std::max(100, static_cast<int>(static_cast<float>(vh) * gs.renderScale));
                     viewportFbo.resize(scaledW, scaledH);
                     const GizmoRenderState gizmo = editor.getGizmoState(world, camera);
+                    if (gs.showVehicleDebug && scriptEngine.getActiveVehicleCount() > 0)
+                    {
+                        std::vector<VehicleDebugLine> vlines;
+                        scriptEngine.collectAllVehicleDebugLines(vlines);
+                        std::vector<DebugLine> dlines;
+                        dlines.reserve(vlines.size());
+                        for (const auto& l : vlines) dlines.push_back(DebugLine{ l.start, l.end, l.color });
+                        renderer.setDebugLines(dlines);
+                    }
+                    else
+                    {
+                        renderer.clearDebugLines();
+                    }
                     renderer.renderToFramebuffer(camera, world, viewportFbo, &assets, &gizmo);
                 }
                 else
                 {
+                    if (renderer.getGraphicsSettings().showVehicleDebug && scriptEngine.getActiveVehicleCount() > 0)
+                    {
+                        std::vector<VehicleDebugLine> vlines;
+                        scriptEngine.collectAllVehicleDebugLines(vlines);
+                        std::vector<DebugLine> dlines;
+                        dlines.reserve(vlines.size());
+                        for (const auto& l : vlines) dlines.push_back(DebugLine{ l.start, l.end, l.color });
+                        renderer.setDebugLines(dlines);
+                    }
+                    else
+                    {
+                        renderer.clearDebugLines();
+                    }
                     renderer.render(camera, world, window.width(), window.height(), &assets, nullptr);
                 }
             }

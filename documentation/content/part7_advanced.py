@@ -21,8 +21,8 @@ PART = {
                 ("code", "hproj",
                  "HORIZON_PROJECT 1\n"
                  "NAME \"SkyCollectorCS\"\n"
-                 "VERSION \"0.37.1\"\n"
-                 "ENGINE_VERSION \"0.37.1\"\n"
+                 "VERSION \"0.39.2\"\n"
+                 "ENGINE_VERSION \"0.39.2\"\n"
                  "ASSET_REGISTRY \"asset_registry.hreg\"\n"
                  "STARTUP_SCENE \"sky_collector_cs.hscene\"\n"
                  "ASSETS_DIR \"assets\"\n"
@@ -77,7 +77,7 @@ PART = {
                      ["<code>--project</code>", "<code>&lt;path.hproj&gt;</code>", "Opens a project directly inside <b>Horizon Studio Editor</b> (transactional load; reports error without demo fallback if startup scene fails)."],
                      ["<code>--scene</code>", "<code>&lt;path.hscene&gt;</code>", "Opens a specific scene directly in Horizon Studio (reports error popup if load fails)."],
                      ["<code>--run-benchmarks</code>", "<code>&lt;outDir&gt;</code>", "Runs all 5 reproducible GPU benchmark scenarios (<code>Empty</code>, <code>Locomotive55Mesh</code>, <code>LargeObjectCount</code>, <code>TextureHeavy</code>, <code>MaterialHeavy</code>), restores original world, and exports CSV/JSON."],
-                     ["<code>--version</code>", "—", "Prints <code>Horizon Engine 0.37.1</code> and exits immediately with code <code>0</code>."],
+                     ["<code>--version</code>", "—", "Prints <code>Horizon Engine 0.39.2</code> and exits immediately with code <code>0</code>."],
                  ],
                  [0.18, 0.24, 0.58]),
                 ("code", "powershell",
@@ -86,7 +86,7 @@ PART = {
                  "Horizon.exe --project \"examples\\SkyCollectorCS\\SkyCollectorCS.hproj\"\n"
                  "Horizon.exe --game \"examples\\SkyCollectorCS\\SkyCollectorCS.hproj\"\n"
                  "Horizon.exe --scene \"examples\\FirstPlayable\\sky_collector.hscene\"\n"
-                 "Horizon.exe --run-benchmarks \"out\\benchmarks\\v0.37.1\"",
+                 "Horizon.exe --run-benchmarks \"out\\benchmarks\\v0.39.2\"",
                  "Verified Horizon.exe command-line examples"),
                 ("callout", "NOTE", "<code>Horizon.exe</code> accepts <code>--project</code> for Editor Mode, <code>--game</code> for Standalone Play Mode, <code>--scene</code> for direct scene load, and <code>--run-benchmarks &lt;outDir&gt;</code> for automated hardware benchmarking. It does <b>not</b> accept a bare positional <code>.hproj</code> filename."),
             ],
@@ -134,26 +134,26 @@ PART = {
             "key": "ch29",
             "title": "Known Limitations and Roadmap",
             "blocks": [
-                ("lead", "Transparency builds trust. Below is the honest status of what Horizon Engine v0.37.1 does <b>not</b> include today, alongside planned future milestones (see <code>docs/ROADMAP.md</code>; no promised release dates)."),
-                ("h2", "29.1 Current Known Limitations (v0.37.1)"),
+                ("lead", "Transparency builds trust. Below is the honest status of what Horizon Engine v0.39.2 does <b>not</b> include today, alongside planned future milestones (see <code>docs/ROADMAP.md</code>; no promised release dates)."),
+                ("h2", "29.1 Current Known Limitations (v0.39.2)"),
                 ("table",
                  ["Area", "Current Limitation"],
                  [
                      ["Rendering", "<b>Soft Glow</b> is a single-pass bright-threshold lift, <b>not</b> multi-pass HDR separable Gaussian blur bloom. Max 8 active point lights."],
-                     ["Physics", "<b>Box</b> colliders are axis-aligned AABBs (no OBB rotation). No angular velocity, torque, or joints."],
+                     ["Physics", "Built-in collider backend uses axis-aligned AABBs. Optional <b>Jolt Physics v5.7.0</b> backend adds rigid bodies, mesh shapes, raycasts, and wheeled vehicle dynamics."],
                      ["Editor UI", "Dear ImGui <code>v1.91.9b</code> master branch (no floating <code>docking</code> branch); uses resizable split panes saved in <code>editor_layout.ini</code>."],
-                     ["In-Game UI", "No built-in 2D Canvas/HUD widget editor for player score overlays."],
-                     ["C# Scripting", "No built-in breakpoint debugger (use <code>/debug:portable</code> PDBs externally). Play-mode input forwards WASD/Arrows/Space only (no mouse/gamepad API in C# yet)."],
+                     ["In-Game UI", "No built-in visual 2D Canvas/HUD widget editor for player score overlays."],
+                     ["C# Scripting", "No built-in breakpoint debugger (use <code>/debug:portable</code> PDBs externally). CoreCLR ABI v4 exposes transforms, input, physics, and vehicle telemetry APIs."],
                      ["Asset Formats", "No <code>.fbx</code>, skeletal glTF animations/rigs, <code>.mp3</code>, or <code>.ogg</code> decoders. Supported: <code>.obj</code>, <code>.gltf</code>, <code>.glb</code>, <code>.png</code>, <code>.jpg</code>/<code>.jpeg</code>, <code>.bmp</code>, <code>.tga</code>, <code>.ppm</code>, <code>.hmat</code>, PCM <code>.wav</code>."],
-                     ["Audio", "2D playback via Windows <code>winmm</code>; no 3D positional audio or DSP effects."],
-                     ["Packaging", "Unsigned local installer (no Authenticode certificate yet). Full transactional rollback on hard process kill not implemented."],
-                     ["Verification", "All 19 CTest suites pass in Release &amp; Debug (MSVC <code>/W4</code>, 0 warnings); real GPU benchmarks &amp; live screenshots verified on Intel Arc 130T (v0.34.1–v0.37.1)."],
+                     ["Audio", "Public releases ship with the built-in software mixer (<code>winmm</code>). An optional compile-time FMOD Studio adapter (<code>HORIZON_ENABLE_FMOD=OFF</code>) is provided without bundled proprietary SDK files."],
+                     ["Packaging", "Unsigned local installer (no Authenticode certificate yet). Proprietary commercial games such as Horizon Drive are distributed separately and excluded from the public engine installer."],
+                     ["Verification", "CTest suites verified in Release &amp; Debug (MSVC <code>/W4</code>); real GPU profiling verified on Intel Arc 130T (v0.34.1–v0.39.2)."],
                  ],
                  [0.18, 0.82]),
                 ("h2", "29.2 Future Roadmap"),
                 ("ul", [
-                    "<b>Completed:</b> <b>v0.32.0</b> (Viewport Interaction), <b>v0.33.0</b> (Editor Refinement), <b>v0.34.0–v0.34.2</b> (Asset Pipeline, Welcome Screen, Embedded GLB Textures), <b>v0.35.0</b> (Material Editor &amp; <code>.hmat</code>), <b>v0.36.0</b> (Async GPU Profiler &amp; Benchmarks), <b>v0.37.0</b> (Stability &amp; Synced Undo/Redo), <b>v0.37.1</b> (Transactional Project Open Hotfix).",
-                    "<b>Planned:</b> Physics/Gameplay &amp; OBB/trigger refinements, C# diagnostics/IDE integration, build presets, automated pre-export validation, and Linux/macOS packaging exploration.",
+                    "<b>Completed:</b> <b>v0.32.0</b> (Viewport Interaction), <b>v0.33.0</b> (Editor Refinement), <b>v0.34.0–v0.34.2</b> (Asset Pipeline, Welcome Screen, Embedded GLB Textures), <b>v0.35.0</b> (Material Editor &amp; <code>.hmat</code>), <b>v0.36.0</b> (Async GPU Profiler &amp; Benchmarks), <b>v0.37.0–v0.37.1</b> (Stability, Synced Undo/Redo &amp; Transactional Project Open), <b>v0.38.0</b> (GPU Instancing, Frustum Culling &amp; LOD), <b>v0.39.0–v0.39.2</b> (Vehicle Physics, Jolt v5.7.0 Backend, Hybrid Audio Architecture &amp; C-ABI v4).",
+                    "<b>Planned:</b> Extended editor tooling, visual UI layout tools, richer C# diagnostics/IDE integration, build presets, automated pre-export validation, and Linux/macOS packaging exploration.",
                 ]),
             ],
         },

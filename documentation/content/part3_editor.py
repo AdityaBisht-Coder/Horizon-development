@@ -17,7 +17,7 @@ PART = {
             "title": "First Look at Horizon Studio",
             "blocks": [
                 ("lead", "When you launch <code>Horizon.exe</code> without command-line flags, Horizon Studio opens directly into a clean split-pane IDE layout. Your preferred panel sizes, active bottom tab, visibility toggles, and snapping settings persist automatically in <code>editor_layout.ini</code>."),
-                ("callout", "NOTE", "Horizon v0.37.1 ships with Dear ImGui <code>v1.91.9b</code> (standard master branch), which does <b>not</b> include the optional <code>docking</code> branch. Instead, Horizon provides interactive 5 px <b>resizable splitters</b> with antique-brass hover highlights, minimum viewport protection, and atomically saved versioned <code>editor_layout.ini</code> (<code>HORIZON_LAYOUT 1</code>) persistence."),
+                ("callout", "NOTE", "Horizon v0.39.2 ships with Dear ImGui <code>v1.91.9b</code> (standard master branch), which does <b>not</b> include the optional <code>docking</code> branch. Instead, Horizon provides interactive 5 px <b>resizable splitters</b> with antique-brass hover highlights, minimum viewport protection, and atomically saved versioned <code>editor_layout.ini</code> (<code>HORIZON_LAYOUT 1</code>) persistence."),
                 ("h2", "7.1 Every Panel and Control"),
                 ("table",
                  ["UI Region", "Exact Menus / Controls", "Purpose"],
@@ -35,7 +35,7 @@ PART = {
                 ("ul", [
                     "<b>Dirty-state tracking:</b> Every serialized edit (Transform, Name, Tag, Visibility, Mesh, Material, Light, Physics, Audio, Scripts) appends <code>*</code> next to the scene name in the status bar.",
                     "<b>Unsaved Changes Modal:</b> Switching scenes, clicking <i>New</i>, loading the demo scene, creating a new project, or pressing <code>ESC</code> when dirty opens a <b>Save &amp; Continue / Don't Save / Cancel</b> dialog.",
-                    "<b>Load Error Popup &amp; Transactional Project Open (v0.37.1):</b> If a project configuration (<code>.hproj</code>) or its startup scene fails to load (missing or corrupted), <code>ProjectManager::openProjectTransactional()</code> rolls back completely, returns <code>false</code>, preserves the exact error message in the Welcome Screen and Load Error modal, refuses to overwrite the asset registry, never falls back to the demo scene, and leaves any previously open project intact.",
+                    "<b>Load Error Popup &amp; Transactional Project Open (v0.39.2):</b> If a project configuration (<code>.hproj</code>) or its startup scene fails to load (missing or corrupted), <code>ProjectManager::openProjectTransactional()</code> rolls back completely, returns <code>false</code>, preserves the exact error message in the Welcome Screen and Load Error modal, refuses to overwrite the asset registry, never falls back to the demo scene, and leaves any previously open project intact.",
                 ]),
             ],
         },

@@ -68,10 +68,13 @@ namespace horizon
 
         static std::shared_ptr<Mesh> createPrimitive(MeshType type);
 
+        std::size_t estimatedCpuBytes() const noexcept;
+
     private:
         void computeBounds();
 
-        std::vector<float> vertices;
+        // Lazily populated only if legacy getVertices() is requested (saves 12 bytes/vert on every mesh).
+        mutable std::vector<float> vertices;
         std::vector<Vertex> vertexData;
         MeshType meshType = MeshType::Cube;
         std::string sourceAssetPath;

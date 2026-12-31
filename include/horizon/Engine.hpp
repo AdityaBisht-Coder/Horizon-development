@@ -25,6 +25,7 @@ namespace horizon
         std::string projectPath;
         std::string scenePath;
         std::string benchmarkOutputDir; // v0.37+: headless/automated real-GPU 5-scenario runner
+        PhysicsBackendType physicsBackend = PhysicsBackendType::Horizon; // v0.39.2: --physics horizon|jolt
     };
 
     enum class EngineInitStage
