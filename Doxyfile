@@ -24,7 +24,6 @@ EXCLUDE_SYMBOLS        = *::detail *::detail::*
 # Extraction policy
 EXTRACT_ALL            = NO
 EXTRACT_PRIVATE        = NO
-EXTRACT_PROTECTED      = NO
 EXTRACT_PACKAGE        = NO
 EXTRACT_STATIC         = YES
 EXTRACT_LOCAL_CLASSES  = NO

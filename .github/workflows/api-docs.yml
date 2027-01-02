@@ -43,6 +43,9 @@ jobs:
           grep -q "kScriptingAbiVersion = 4" include/horizon/Core/Version.hpp
           grep -q "kAssetRegistryFormatVersion = 2" include/horizon/Assets/AssetRegistry.hpp
 
+      - name: Create Doxygen output directory
+        run: mkdir -p build/docs/cpp
+
       - name: Generate C++ API docs with Doxygen
         run: |
           doxygen - <<< "$(cat Doxyfile; echo 'HAVE_DOT = YES')" 2>&1 | tee doxygen.log
