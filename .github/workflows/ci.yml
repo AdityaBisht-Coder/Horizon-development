@@ -34,17 +34,21 @@ jobs:
         with:
           arch: x64
 
+      - name: Verify Ninja availability
+        shell: cmd
+        run: where ninja && ninja --version
+
       - name: Configure CMake (Release, FMOD OFF, Jolt ON)
         shell: cmd
         run: >
-          cmake -S . -B build/ci_release -G "NMake Makefiles"
+          cmake -S . -B build/ci_release -G "Ninja"
           -DCMAKE_BUILD_TYPE=Release
           -DHORIZON_ENABLE_FMOD=OFF
           -DHORIZON_ENABLE_JOLT=ON
 
       - name: Build Horizon Engine & test targets
         shell: cmd
-        run: cmake --build build/ci_release
+        run: cmake --build build/ci_release --parallel 4
 
       - name: Verify CLI --version
         shell: cmd
