@@ -48,8 +48,8 @@ Core principles:
 - **Rendering (`src/Renderer/`):** OpenGL 3.3 Core PBR renderer, shadow mapping, HDR/exposure controls, soft glow threshold pass, dynamic fog & skybox, GPU instancing, frustum culling, multi-level LOD (`v0.38.0`), and animated water shaders.
 - **Scene & ECS (`src/Scene/`):** Hierarchical `GameObject` transforms, `Mesh`/`Material`/`Light`/`AudioSource`/`Collider` components, `HORIZON_SCENE 2` serialization (v1 compatible), undo/redo transactions, and reusable prefabs.
 - **Asset Pipeline (`src/Assets/`):** `.obj`, `.gltf`, and `.glb` importing via `cgltf` with embedded PNG/JPEG/BMP/TGA texture extraction, reusable `.hmat` material assets, live FBO material previews, and atomic `AssetRegistry` persistence.
-- **Physics (`src/Physics/`):** Built-in rigid-body/AABB collider backend plus optional **Jolt Physics v5.7.0** (MIT) integration providing static mesh shapes, raycasts, and wheeled vehicle dynamics (`v0.39.0–v0.39.2`).
-- **Audio (`src/Audio/`):** Built-in software audio mixer (`winmm`) included in public releases, plus an optional compile-time **FMOD Studio** adapter (`HORIZON_ENABLE_FMOD=OFF` by default; proprietary FMOD SDK is **not** bundled).
+- **Physics (`src/Physics/`):** Built-in rigid-body/AABB collider backend (default at runtime) plus **Jolt Physics v5.7.0** (MIT, compiled ON by default via `HORIZON_ENABLE_JOLT=ON`) providing static mesh shapes, raycasts, and wheeled vehicle dynamics (`--physics jolt`).
+- **Audio (`src/Audio/`):** Built-in 32-voice stereo 44.1 kHz software audio mixer (`winmm`) with 3D spatial attenuation/panning and Windows Media Foundation decoding (`.mp3`, `.m4a`, `.aac`, `.wma`, `.flac` alongside PCM `.wav`), plus an optional compile-time **FMOD Studio** adapter (`HORIZON_ENABLE_FMOD=OFF` by default; proprietary FMOD SDK is **not** bundled).
 - **C# Scripting (`src/Scripting/`, `managed/`):** Managed CoreCLR hosting (`hostfxr`, .NET 8+) over `C-ABI v4` exposing transforms, input, physics, logging, and vehicle telemetry APIs.
 - **Horizon Studio Editor (`src/Editor/`):** Welcome screen, resizable split-pane layout (`editor_layout.ini`), Move/Rotate/Scale viewport gizmos, Hierarchy, Inspector, Asset Browser, Materials tab, Console, Export pipeline, and **About** dialog synchronized to `Version.hpp`.
 - **Profiling & Diagnostics (`src/Core/Profiler.hpp`):** Async `GL_TIME_ELAPSED` GPU timer ring, 2×2 real-time FPS/CPU/GPU/RAM graphs, 5 performance presets, and reproducible `--run-benchmarks` CSV/JSON exports.
@@ -66,8 +66,8 @@ Core principles:
 | Editor UI | Dear ImGui `v1.91.9b` | MIT |
 | Assets & Images | `cgltf`, `stb_image`, `stb_image_write` | MIT / Public Domain |
 | Scripting | C# (.NET 8+ CoreCLR via `hostfxr`, `C-ABI v4`) | MIT |
-| Physics (Optional) | Jolt Physics `v5.7.0` | MIT |
-| Audio | Built-in `winmm` mixer *(optional FMOD adapter not bundled)* | MIT |
+| Physics | Built-in AABB backend + **Jolt Physics `v5.7.0`** (`HORIZON_ENABLE_JOLT=ON` by default) | MIT |
+| Audio | Built-in 32-voice `winmm` mixer + Windows Media Foundation *(optional FMOD adapter OFF)* | MIT / OS |
 | Installer | Inno Setup 6 | Inno Setup License |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [ATTRIBUTIONS.md](ATTRIBUTIONS.md) for complete license details.
@@ -109,20 +109,24 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [ATTRIBUTIONS.md](ATTRI
 - Optional: **.NET 8+ SDK** (to compile C# scripts) and **Inno Setup 6** (to build the installer)
 
 ### Build Public Release (No Proprietary SDKs)
+Open an **x64 Native Tools Command Prompt for Visual Studio** (or initialize `vcvars64.bat`):
+
 ```powershell
 git clone https://github.com/AdityaBisht-Coder/Horizon-development.git
 cd Horizon-development
 
-# Configure & build Release (FMOD OFF — pure open-source build)
-cmake -S . -B build/release_nofmod -DCMAKE_BUILD_TYPE=Release -DHORIZON_ENABLE_FMOD=OFF
+# Configure & build Release (Jolt ON by default, FMOD OFF — pure open-source build)
+cmake -S . -B build/release_nofmod -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DHORIZON_ENABLE_FMOD=OFF
 cmake --build build/release_nofmod --target Horizon
 
-# Launch Horizon Studio
+# Launch Horizon Studio (add --physics jolt to use Jolt v5.7.0 at runtime)
 .\build\release_nofmod\Horizon.exe
 
 # Check version
 .\build\release_nofmod\Horizon.exe --version
 ```
+
+> See [BUILDING.md](BUILDING.md) for offline `FetchContent` paths, `HORIZON_ENABLE_JOLT=OFF`, optional FMOD configuration, and Debug builds.
 
 ### Run Automated Tests
 ```powershell
@@ -173,32 +177,32 @@ ProjectHorizon/
 
 ## Documentation
 
-- **Official Handbook PDF (58 pages, v0.39.2):** [Download from v0.39.2 Release](https://github.com/AdityaBisht-Coder/Horizon-development/releases/tag/v0.39.2) (`HorizonEngine-Official-Documentation-v0.39.2.pdf`)
-- **Editable Handbook Source:** [documentation/HANDBOOK_SOURCE.md](documentation/HANDBOOK_SOURCE.md)
-- **Editor Guide:** [docs/EDITOR_GUIDE.md](docs/EDITOR_GUIDE.md)
-- **Installation Guide:** [docs/INSTALLATION.md](docs/INSTALLATION.md)
-- **Projects & Export:** [docs/PROJECTS_AND_EXPORT.md](docs/PROJECTS_AND_EXPORT.md)
-- **Rendering & Physics:** [docs/RENDERING_AND_PHYSICS.md](docs/RENDERING_AND_PHYSICS.md)
-- **C# Scripting SDK:** [docs/SCRIPTING_SDK.md](docs/SCRIPTING_SDK.md)
-- **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md)
-- **Building Guide:** [BUILDING.md](BUILDING.md)
+- **Documentation Hub:** [docs/index.md](docs/index.md)
+- **Getting Started:** [System Requirements](docs/getting-started/system-requirements.md) · [Installation](docs/getting-started/installation.md) · [Building from Source](docs/getting-started/building-from-source.md) · [First Project](docs/getting-started/first-project.md)
+- **Editor Manual:** [Editor Layout](docs/manual/editor-layout.md) · [Scenes & Entities](docs/manual/scenes-and-entities.md) · [Viewport & Gizmos](docs/manual/viewport-and-gizmos.md) · [Assets & Materials](docs/manual/assets-and-materials.md) · [Projects & Export](docs/manual/projects-and-export.md) · [Profiling & Benchmarks](docs/manual/profiling-and-benchmarks.md)
+- **Architecture:** [Overview](docs/architecture/overview.md) · [Rendering](docs/architecture/rendering-pipeline.md) · [Physics & Jolt](docs/architecture/physics-and-jolt.md) · [Audio & FMOD](docs/architecture/audio-and-fmod.md) · [Animation](docs/architecture/animation-system.md) · [Scripting ABI v4](docs/architecture/scripting-abi-v4.md) · [Asset Registry v2](docs/architecture/asset-registry-v2.md) · [WorldGen](docs/architecture/world-generation.md) · [Vehicle Subsystem](docs/architecture/vehicle-subsystem.md)
+- **Developer Guide:** [C++ Extension](docs/developer-guide/cpp-extension.md) · [C# Scripting](docs/developer-guide/csharp-scripting.md) · [CLI Reference](docs/developer-guide/cli-reference.md) · [Testing & CTest](docs/developer-guide/testing-and-ctest.md) · [Release & Packaging](docs/developer-guide/release-and-packaging.md)
+- **Tutorials:** [C# Collectible Game](docs/tutorials/01-collectible-game-cs.md) · [GLB & PBR Materials](docs/tutorials/02-glb-and-pbr-materials.md) · [Audio & Profiling](docs/tutorials/03-audio-and-profiling.md)
+- **Troubleshooting & Roadmap:** [Troubleshooting](docs/troubleshooting.md) · [Roadmap](docs/ROADMAP.md) · [Building Guide](BUILDING.md)
+- **Official Handbook PDF (58 pages, v0.39.2):** [Download from v0.39.2 Release](https://github.com/AdityaBisht-Coder/Horizon-development/releases/tag/v0.39.2) (`HorizonEngine-Official-Documentation-v0.39.2.pdf`) · [Editable Source](documentation/HANDBOOK_SOURCE.md)
 
 ---
 
 ## Current Limitations
 
 - **Soft Glow** is a single-pass bright-threshold lift (not multi-pass separable Gaussian bloom).
-- Built-in physics colliders use axis-aligned AABBs (use the optional Jolt v5.7.0 backend for full rigid-body/mesh/vehicle simulation).
+- **Built-in vs Jolt physics:** Built-in `PhysicsWorld` colliders use axis-aligned AABBs; pass `--physics jolt` (or switch backend in the Editor) to use **Jolt Physics v5.7.0** for rigid-body/mesh/vehicle simulation.
 - Dear ImGui uses the non-docking master branch with resizable split panes saved to `editor_layout.ini`.
 - No built-in visual 2D Canvas/HUD widget editor or integrated C# breakpoint debugger yet.
-- No `.fbx`, skeletal glTF animation rig, `.mp3`, or `.ogg` decoders yet.
+- No `.fbx` or `.ogg` decoders yet. Compressed audio (`.mp3`, `.m4a`, `.aac`, `.wma`, `.flac`) uses Windows Media Foundation on Win32 only.
+- `AnimationSystem` (`v0.37.3`) implements keyframe playback, glTF animation loading, and CPU skinning (`SkinData`) in C++ and tests, but is **not yet wired into the Editor UI or main `Renderer` draw path**.
 - Public Windows installer is currently unsigned (no Authenticode certificate).
 
 ---
 
 ## Contributing
 
-Contributions to the open-source engine are welcome:
+Contributions to the open-source engine are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md):
 1. Fork the repository and create a feature branch.
 2. Build in Release and Debug with MSVC `/W4` (zero warnings) and run `ctest`.
 3. Never commit build artifacts, `node_modules/`, caches, proprietary SDK binaries, or private game assets.

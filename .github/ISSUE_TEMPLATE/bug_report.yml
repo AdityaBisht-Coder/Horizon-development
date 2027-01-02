@@ -1,0 +1,85 @@
+name: Bug Report
+description: Report a reproducible bug in Horizon Engine or Horizon Studio
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please check existing issues first, and never attach proprietary game assets, FMOD SDK binaries, or credentials.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Description
+      description: A clear and concise description of what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps, CLI flags, or scene setup needed to reproduce the issue.
+      placeholder: |
+        1. Launch Horizon.exe with ...
+        2. Open/create project ...
+        3. Perform action ...
+        4. Observe error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Horizon Engine Version
+      description: Output of `Horizon.exe --version` or commit hash.
+      placeholder: "Horizon Engine 0.39.2"
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: System & GPU
+      description: OS version, CPU, RAM, GPU, and graphics driver version.
+      placeholder: "Windows 11 x64, Intel Core Ultra 5 225H, Intel Arc 130T, Driver ..."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: physics
+    attributes:
+      label: Physics Backend
+      options:
+        - "Horizon (default built-in AABB)"
+        - "Jolt Physics v5.7.0 (--physics jolt)"
+        - "N/A"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: audio
+    attributes:
+      label: Audio Backend
+      options:
+        - "Built-in WaveOut / WMF (default)"
+        - "FMOD Studio (custom local build)"
+        - "Headless / N/A"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots
+      description: Paste relevant console output, CTest output, or drag-and-drop screenshots.
+      render: text

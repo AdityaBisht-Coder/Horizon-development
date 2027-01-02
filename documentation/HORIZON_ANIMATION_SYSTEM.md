@@ -1,7 +1,7 @@
 # Horizon Engine — Animation System (`v0.37.5`)
 
-**Headers:** [AnimationSystem.hpp](file:///C:/Users/msbis/OneDrive/Desktop/ProjectHorizon/include/horizon/Animation/AnimationSystem.hpp)  
-**Source:** [AnimationSystem.cpp](file:///C:/Users/msbis/OneDrive/Desktop/ProjectHorizon/src/Animation/AnimationSystem.cpp)
+**Headers:** [AnimationSystem.hpp](../include/horizon/Animation/AnimationSystem.hpp)  
+**Source:** [AnimationSystem.cpp](../src/Animation/AnimationSystem.cpp)
 
 ## Architecture Overview
 

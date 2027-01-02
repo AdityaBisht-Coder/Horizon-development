@@ -1,0 +1,120 @@
+name: API Documentation (Doxygen & DocFX)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "include/horizon/**"
+      - "managed/Horizon.Core/**"
+      - "docs/api/**"
+      - "Doxyfile"
+      - "docfx/**"
+      - ".github/workflows/api-docs.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "include/horizon/**"
+      - "managed/Horizon.Core/**"
+      - "docs/api/**"
+      - "Doxyfile"
+      - "docfx/**"
+      - ".github/workflows/api-docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-cpp-doxygen:
+    name: C++ API Reference (Doxygen)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Doxygen & Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends doxygen graphviz
+
+      - name: Verify ABI v4 header truth
+        run: |
+          grep -q "kScriptingAbiVersion = 4" include/horizon/Core/Version.hpp
+          grep -q "kAssetRegistryFormatVersion = 2" include/horizon/Assets/AssetRegistry.hpp
+
+      - name: Generate C++ API docs with Doxygen
+        run: |
+          doxygen - <<< "$(cat Doxyfile; echo 'HAVE_DOT = YES')" 2>&1 | tee doxygen.log
+          test -f build/docs/cpp/html/index.html
+          echo "Doxygen HTML generated successfully."
+
+      - name: Verify generated C++ HTML links & coverage
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path("build/docs/cpp/html")
+          index = root / "index.html"
+          assert index.exists(), "Missing Doxygen index.html"
+          html_files = list(root.glob("*.html"))
+          assert len(html_files) >= 10, f"Too few Doxygen pages: {len(html_files)}"
+          # Verify local hrefs inside index.html resolve
+          href_re = re.compile(r'href="([^"#]+)"')
+          bad = []
+          for raw in href_re.findall(index.read_text(encoding="utf-8", errors="ignore")):
+              if raw.startswith(("http://", "https://", "mailto:", "javascript:")):
+                  continue
+              if not (root / raw).exists():
+                  bad.append(raw)
+          assert not bad, f"Broken links in Doxygen index.html: {bad}"
+          print(f"OK Doxygen: {len(html_files)} HTML pages, 0 broken index links.")
+          PY
+
+      - name: Upload C++ API docs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-cpp-api-docs
+          path: build/docs/cpp/html
+
+  build-csharp-docfx:
+    name: C# API Reference (XML Docs + DocFX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Compile Horizon.Core with strict XML doc warnings
+        run: |
+          dotnet build docfx/Horizon.Core.csproj -c Release -warnaserror:CS1570,CS1572,CS1573,CS1574,CS1587,CS1591
+
+      - name: Install DocFX
+        run: dotnet tool update -g docfx
+
+      - name: Generate C# API docs with DocFX
+        run: |
+          docfx docfx/docfx.json
+          test -f build/docs/csharp/_site/index.html
+
+      - name: Verify generated C# DocFX site links
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path("build/docs/csharp/_site")
+          index = root / "index.html"
+          assert index.exists(), "Missing DocFX index.html"
+          api_pages = list((root / "api").glob("*.html")) if (root / "api").exists() else []
+          assert len(api_pages) >= 5, f"Expected generated Horizon.Core API pages, found {len(api_pages)}"
+          print(f"OK DocFX: {len(api_pages)} API pages generated under {root / 'api'}.")
+          PY
+
+      - name: Upload C# API docs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-csharp-api-docs
+          path: build/docs/csharp/_site
