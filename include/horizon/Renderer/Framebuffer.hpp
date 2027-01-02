@@ -1,7 +1,12 @@
+/**
+ * @file Framebuffer.hpp
+ * @brief OpenGL 3.3 off-screen framebuffer object wrapper with dimension and completeness guards.
+ */
 #pragma once
 
 namespace horizon
 {
+    /// @brief Public class Framebuffer declared in Framebuffer.hpp.
     class Framebuffer
     {
     public:

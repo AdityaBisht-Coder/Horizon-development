@@ -1,3 +1,7 @@
+/**
+ * @file Editor.hpp
+ * @brief Horizon Studio Dear ImGui editor workspace, panels, gizmo state, and cached asset browser.
+ */
 #pragma once
 
 #include "horizon/Assets/AssetManager.hpp"
@@ -32,6 +36,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct EditorContext declared in Editor.hpp.
     struct EditorContext
     {
         World& world;
@@ -51,6 +56,7 @@ namespace horizon
         int windowHeight;
     };
 
+    /// @brief Public class Editor declared in Editor.hpp.
     class Editor
     {
     public:

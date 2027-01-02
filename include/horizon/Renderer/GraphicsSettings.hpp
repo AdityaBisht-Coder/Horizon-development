@@ -1,3 +1,7 @@
+/**
+ * @file GraphicsSettings.hpp
+ * @brief Quality presets (Very Low to Custom) and renderer settings.
+ */
 #pragma once
 
 #include "horizon/Renderer/EnvironmentSystems.hpp"
@@ -8,6 +12,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration QualityPreset declared in GraphicsSettings.hpp.
     enum class QualityPreset
     {
         VeryLow = 0,
@@ -30,6 +35,7 @@ namespace horizon
         return "Medium";
     }
 
+    /// @brief Public struct GraphicsSettings declared in GraphicsSettings.hpp.
     struct GraphicsSettings
     {
         QualityPreset preset = QualityPreset::Medium;

@@ -1,9 +1,14 @@
+/**
+ * @file Light.hpp
+ * @brief Directional and point light component definitions.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
 
 namespace horizon
 {
+    /// @brief Public enumeration LightType declared in Light.hpp.
     enum class LightType
     {
         Directional,
@@ -11,6 +16,7 @@ namespace horizon
         Spot
     };
 
+    /// @brief Public struct Light declared in Light.hpp.
     struct Light
     {
         bool enabled = false;

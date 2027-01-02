@@ -1,0 +1,48 @@
+name: Feature Request
+description: Propose a new feature or improvement for Horizon Engine
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Horizon Engine focuses on being a lightweight, open-source (MIT) C++20 / OpenGL 3.3 Core / C# engine that performs well on integrated GPUs.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What limitation or use case are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the feature, workflow, or API you have in mind.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Engine Area
+      options:
+        - Rendering / Shaders / Materials
+        - Horizon Studio Editor / UX
+        - Physics / Jolt Integration
+        - Audio / FMOD Adapter
+        - C# Scripting / CoreCLR ABI
+        - Asset Pipeline / Serialization
+        - Animation / VFX / WorldGen
+        - Build System / CI / Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered & Trade-offs
+      description: Any alternative approaches, performance considerations (especially integrated GPUs), or compatibility notes.

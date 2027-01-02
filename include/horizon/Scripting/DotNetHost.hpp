@@ -1,3 +1,7 @@
+/**
+ * @file DotNetHost.hpp
+ * @brief Dynamic hostfxr loader bootstrapping the .NET 8+ CoreCLR runtime.
+ */
 #pragma once
 
 #include "horizon/Scripting/ScriptInterop.hpp"
@@ -7,6 +11,7 @@
 
 namespace horizon
 {
+    /// @brief Public class DotNetHost declared in DotNetHost.hpp.
     class DotNetHost
     {
     public:

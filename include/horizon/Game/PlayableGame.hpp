@@ -1,3 +1,7 @@
+/**
+ * @file PlayableGame.hpp
+ * @brief Built-in playable starter game loop, state enum, and hazard helpers.
+ */
 #pragma once
 
 #include "horizon/Assets/AssetManager.hpp"
@@ -11,6 +15,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration GameState declared in PlayableGame.hpp.
     enum class GameState
     {
         Editor,
@@ -20,6 +25,7 @@ namespace horizon
         GameOver
     };
 
+    /// @brief Public struct PlayerInputState declared in PlayableGame.hpp.
     struct PlayerInputState
     {
         bool moveForward = false;
@@ -29,6 +35,7 @@ namespace horizon
         bool jumpPressed = false;
     };
 
+    /// @brief Public class PlayableGame declared in PlayableGame.hpp.
     class PlayableGame
     {
     public:

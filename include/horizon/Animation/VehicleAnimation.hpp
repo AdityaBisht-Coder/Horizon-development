@@ -1,3 +1,7 @@
+/**
+ * @file VehicleAnimation.hpp
+ * @brief Reusable node-based vehicle rig bindings, motion modes, and indicator states.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -13,12 +17,14 @@ namespace horizon
 {
     class World;
 
+    /// @brief Public enumeration VehicleMotionMode declared in VehicleAnimation.hpp.
     enum class VehicleMotionMode : std::int32_t
     {
         Rotate = 0,
         Translate = 1
     };
 
+    /// @brief Public enumeration VehicleIndicatorState declared in VehicleAnimation.hpp.
     enum class VehicleIndicatorState : std::int32_t
     {
         Off = 0,
@@ -29,6 +35,7 @@ namespace horizon
 
     // Generic, node-name-driven binding for a single animated vehicle sub-part.
     // Never modifies mesh geometry and never assumes the model origin is the hinge pivot.
+    /// @brief Public struct VehiclePartBinding declared in VehicleAnimation.hpp.
     struct VehiclePartBinding
     {
         std::string nodeName;
@@ -47,6 +54,7 @@ namespace horizon
         bool sanitize(std::vector<std::string>* outWarnings = nullptr, const char* label = nullptr) noexcept;
     };
 
+    /// @brief Public struct VehicleLightBinding declared in VehicleAnimation.hpp.
     struct VehicleLightBinding
     {
         std::string nodeName;
@@ -60,6 +68,7 @@ namespace horizon
 
     // Reusable, data-driven vehicle visual animation configuration (.hvanim).
     // Lives outside engine core so any GLB naming convention can be wired up via config.
+    /// @brief Public struct VehicleAnimationConfig declared in VehicleAnimation.hpp.
     struct VehicleAnimationConfig
     {
         std::int32_t formatVersion = 1;
@@ -113,6 +122,7 @@ namespace horizon
 
     // Simulation-agnostic animation parameter block consumed by VehicleAnimationController.
     // Never computes physics; fed from VehiclePhysics, Jolt, AI, replay, or scripts.
+    /// @brief Public struct VehicleAnimationState declared in VehicleAnimation.hpp.
     struct VehicleAnimationState
     {
         float steeringInput = 0.0f;         // -1 (left) to +1 (right)
@@ -147,6 +157,7 @@ namespace horizon
         void applyFromTelemetry(const ScriptVehicleTelemetry& telemetry) noexcept;
     };
 
+    /// @brief Public struct VehicleBindingReport declared in VehicleAnimation.hpp.
     struct VehicleBindingReport
     {
         std::uint64_t rootEntityId = 0;
@@ -162,6 +173,7 @@ namespace horizon
 
     // High-performance, allocation-free-per-frame procedural vehicle animation controller.
     // Rest-pose anchored: zero accumulated transform drift across any frame rate or loop count.
+    /// @brief Public class VehicleAnimationController declared in VehicleAnimation.hpp.
     class VehicleAnimationController
     {
     public:

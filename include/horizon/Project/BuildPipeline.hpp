@@ -1,3 +1,7 @@
+/**
+ * @file BuildPipeline.hpp
+ * @brief Validated atomic staged standalone game exporter and manifest generator.
+ */
 #pragma once
 
 #include "horizon/Project/Project.hpp"
@@ -9,12 +13,14 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration ExportProfile declared in BuildPipeline.hpp.
     enum class ExportProfile
     {
         Development,
         Release
     };
 
+    /// @brief Public struct ExportReport declared in BuildPipeline.hpp.
     struct ExportReport
     {
         bool success = false;
@@ -29,6 +35,7 @@ namespace horizon
         std::vector<std::string> errors;
     };
 
+    /// @brief Public class BuildPipeline declared in BuildPipeline.hpp.
     class BuildPipeline
     {
     public:

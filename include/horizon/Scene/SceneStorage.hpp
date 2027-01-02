@@ -1,3 +1,7 @@
+/**
+ * @file SceneStorage.hpp
+ * @brief Scene file listing and storage path utilities.
+ */
 #pragma once
 
 #include <filesystem>
@@ -6,6 +10,7 @@
 
 namespace horizon
 {
+    /// @brief Public class SceneStorage declared in SceneStorage.hpp.
     class SceneStorage
     {
     public:

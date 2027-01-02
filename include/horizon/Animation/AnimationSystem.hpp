@@ -1,3 +1,7 @@
+/**
+ * @file AnimationSystem.hpp
+ * @brief Keyframe animation clips, quaternion math, CPU skinning structures, and glTF animation loader (C++ library).
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -12,6 +16,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct Quat declared in AnimationSystem.hpp.
     struct Quat
     {
         float x = 0.0f;
@@ -26,6 +31,7 @@ namespace horizon
         [[nodiscard]] Mat4 toMatrix() const noexcept;
     };
 
+    /// @brief Public enumeration AnimationInterpolation declared in AnimationSystem.hpp.
     enum class AnimationInterpolation
     {
         Step,
@@ -33,6 +39,7 @@ namespace horizon
         CubicSpline
     };
 
+    /// @brief Public enumeration AnimationPath declared in AnimationSystem.hpp.
     enum class AnimationPath
     {
         Translation,
@@ -40,6 +47,7 @@ namespace horizon
         Scale
     };
 
+    /// @brief Public struct AnimationChannel declared in AnimationSystem.hpp.
     struct AnimationChannel
     {
         std::string targetNodeName;
@@ -52,6 +60,7 @@ namespace horizon
         std::vector<Quat> quatValues;      // Rotation (or CubicSpline: inTangent, value, outTangent)
     };
 
+    /// @brief Public struct AnimationClip declared in AnimationSystem.hpp.
     struct AnimationClip
     {
         std::string name;
@@ -61,6 +70,7 @@ namespace horizon
         [[nodiscard]] bool isValid() const noexcept { return !channels.empty() && duration >= 0.0f; }
     };
 
+    /// @brief Public struct SkinJoint declared in AnimationSystem.hpp.
     struct SkinJoint
     {
         std::string name;
@@ -71,18 +81,21 @@ namespace horizon
         Vec3 bindScale = Vec3(1.0f, 1.0f, 1.0f);
     };
 
+    /// @brief Public struct SkinData declared in AnimationSystem.hpp.
     struct SkinData
     {
         std::string name;
         std::vector<SkinJoint> joints;
     };
 
+    /// @brief Public struct VertexSkinWeight declared in AnimationSystem.hpp.
     struct VertexSkinWeight
     {
         std::uint16_t joints[4] = { 0, 0, 0, 0 };
         float weights[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     };
 
+    /// @brief Public struct PoseSample declared in AnimationSystem.hpp.
     struct PoseSample
     {
         Vec3 position = Vec3(0.0f, 0.0f, 0.0f);
@@ -95,6 +108,7 @@ namespace horizon
 
     // Real-time keyframe animation evaluator with looping, speed, pause/resume, and crossfade blending.
     // Performs zero heap allocations inside update() when target buffers are pre-reserved.
+    /// @brief Public class AnimationPlayer declared in AnimationSystem.hpp.
     class AnimationPlayer
     {
     public:
@@ -161,6 +175,7 @@ namespace horizon
     };
 
     // Loads glTF/GLB animation clips & skeletal skin metadata independently of static mesh loading.
+    /// @brief Public class GltfAnimationLoader declared in AnimationSystem.hpp.
     class GltfAnimationLoader
     {
     public:

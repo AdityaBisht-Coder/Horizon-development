@@ -1,3 +1,7 @@
+/**
+ * @file AudioBackend.hpp
+ * @brief Abstract IAudioBackend contract, configuration, capabilities, and voice diagnostics.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -10,6 +14,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration AudioBackendType declared in AudioBackend.hpp.
     enum class AudioBackendType : std::uint8_t
     {
         BuiltIn = 0,
@@ -31,6 +36,7 @@ namespace horizon
     using AudioEventHandle = std::uint64_t;
     inline constexpr AudioEventHandle kInvalidAudioEventHandle = 0;
 
+    /// @brief Public struct AudioBackendConfig declared in AudioBackend.hpp.
     struct AudioBackendConfig
     {
         AudioBackendType type = AudioBackendType::BuiltIn;
@@ -44,6 +50,7 @@ namespace horizon
         bool allowFallbackToBuiltIn = false;
     };
 
+    /// @brief Public struct AudioBackendCapabilities declared in AudioBackend.hpp.
     struct AudioBackendCapabilities
     {
         bool compiledIn = false;
@@ -56,6 +63,7 @@ namespace horizon
         bool supportsHeadless = false;
     };
 
+    /// @brief Public struct AudioBackendDiagnostics declared in AudioBackend.hpp.
     struct AudioBackendDiagnostics
     {
         AudioBackendType backendType = AudioBackendType::BuiltIn;
@@ -97,6 +105,7 @@ namespace horizon
     };
 
     // Per-event signal-chain snapshot distinguishing PLAY vs REAL vs GAIN (zero allocations).
+    /// @brief Public struct AudioEventDiagnostic declared in AudioBackend.hpp.
     struct AudioEventDiagnostic
     {
         bool valid = false;
@@ -116,6 +125,7 @@ namespace horizon
 
     // Backend-independent audio abstraction. Contains zero FMOD types or headers.
     // All methods are intended to be called from the main/game thread.
+    /// @brief Public class IAudioBackend declared in AudioBackend.hpp.
     class IAudioBackend
     {
     public:
@@ -181,6 +191,7 @@ namespace horizon
         virtual void update(float deltaTime) noexcept = 0;
     };
 
+    /// @brief Public class AudioBackendFactory declared in AudioBackend.hpp.
     class AudioBackendFactory
     {
     public:

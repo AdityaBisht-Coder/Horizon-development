@@ -1,3 +1,7 @@
+/**
+ * @file Project.hpp
+ * @brief Project configuration (.hproj), templates, and transactional ProjectManager.
+ */
 #pragma once
 
 #include "horizon/Core/Version.hpp"
@@ -12,12 +16,14 @@ namespace horizon
     class AssetManager;
     class World;
 
+    /// @brief Public enumeration ProjectTemplate declared in Project.hpp.
     enum class ProjectTemplate
     {
         Empty3D,
         SkyCollectorCS
     };
 
+    /// @brief Public struct ProjectConfig declared in Project.hpp.
     struct ProjectConfig
     {
         std::string name = "UntitledProject";
@@ -38,6 +44,7 @@ namespace horizon
         std::filesystem::path projectFile;
     };
 
+    /// @brief Public class ProjectManager declared in Project.hpp.
     class ProjectManager
     {
     public:

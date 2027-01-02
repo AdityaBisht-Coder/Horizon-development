@@ -1,3 +1,7 @@
+/**
+ * @file WorldGenConfig.hpp
+ * @brief Deterministic world seeding, biome/road enums, ChunkCoord, and atmosphere configs.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -9,6 +13,7 @@
 
 namespace horizon::worldgen
 {
+    /// @brief Public enumeration BiomeType declared in WorldGenConfig.hpp.
     enum class BiomeType : std::uint8_t
     {
         Mountain = 0,
@@ -56,6 +61,7 @@ namespace horizon::worldgen
         }
     }
 
+    /// @brief Public enumeration RoadType declared in WorldGenConfig.hpp.
     enum class RoadType : std::uint8_t
     {
         None = 0,
@@ -82,6 +88,7 @@ namespace horizon::worldgen
     }
 
     // Phase 9: Biome-specific atmospheric profile for smooth per-frame atmosphere blending.
+    /// @brief Public struct BiomeAtmosphere declared in WorldGenConfig.hpp.
     struct BiomeAtmosphere
     {
         Vec3 fogColor{ 0.72f, 0.75f, 0.80f };
@@ -92,6 +99,7 @@ namespace horizon::worldgen
         float sunIntensity = 2.0f;
     };
 
+    /// @brief Public struct ChunkCoord declared in WorldGenConfig.hpp.
     struct ChunkCoord
     {
         int x = 0;
@@ -100,6 +108,7 @@ namespace horizon::worldgen
         bool operator!=(const ChunkCoord& o) const noexcept { return !(*this == o); }
     };
 
+    /// @brief Public struct ChunkCoordHash declared in WorldGenConfig.hpp.
     struct ChunkCoordHash
     {
         std::size_t operator()(const ChunkCoord& c) const noexcept
@@ -143,6 +152,7 @@ namespace horizon::worldgen
         return h;
     }
 
+    /// @brief Public struct DeterministicRng declared in WorldGenConfig.hpp.
     struct DeterministicRng
     {
         std::uint64_t state = 1;
@@ -163,6 +173,7 @@ namespace horizon::worldgen
     };
 
     // Central world-generation configuration (zero magic constants scattered across modules).
+    /// @brief Public struct WorldGenConfig declared in WorldGenConfig.hpp.
     struct WorldGenConfig
     {
         std::uint64_t seed = 19820601ULL;
@@ -212,6 +223,7 @@ namespace horizon::worldgen
         [[nodiscard]] Vec3 chunkOrigin(ChunkCoord c) const noexcept;
     };
 
+    /// @brief Public struct BiomeParams declared in WorldGenConfig.hpp.
     struct BiomeParams
     {
         BiomeType type = BiomeType::Valley;
@@ -232,6 +244,7 @@ namespace horizon::worldgen
     };
 
     // Phase 9: Cached climate sample to avoid duplicate noise evaluations per vertex/texel.
+    /// @brief Public struct ClimateSample declared in WorldGenConfig.hpp.
     struct ClimateSample
     {
         float continentalness = 0.5f;
@@ -242,6 +255,7 @@ namespace horizon::worldgen
         float ridgeChain = 0.0f;            // Tectonic mountain chain spine factor
     };
 
+    /// @brief Public struct BiomeSample declared in WorldGenConfig.hpp.
     struct BiomeSample
     {
         BiomeType dominant = BiomeType::Valley;
@@ -251,6 +265,7 @@ namespace horizon::worldgen
         float elevationHint = 0.0f;               // Approximate base elevation before road carving
     };
 
+    /// @brief Public struct RoadQuery declared in WorldGenConfig.hpp.
     struct RoadQuery
     {
         bool nearRoad = false;

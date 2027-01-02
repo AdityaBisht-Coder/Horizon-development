@@ -1,97 +1,81 @@
-import { ExternalLink, FolderGit2 } from 'lucide-react';
-import { SHOWCASE_EXAMPLES } from '../data/site';
+import { useState } from 'react';
+import { ExternalLink, FolderGit2, Maximize2 } from 'lucide-react';
+import { ScreenshotLightbox } from '../components/ScreenshotLightbox';
+import { SHOWCASE_EXAMPLES, VERIFIED_SCREENSHOTS, VerifiedScreenshot } from '../data/site';
 
 export function ShowcasePage() {
+  const [lightboxShot, setLightboxShot] = useState<VerifiedScreenshot | null>(null);
+
   return (
     <>
       <section className="page-hero">
         <div className="container">
-          <div className="eyebrow">Official Repository Examples</div>
+          <div className="eyebrow">Verified Repository Captures &amp; Projects</div>
           <h1>Showcase</h1>
           <p>
-            Real example projects included in the Horizon Engine repository. No fabricated community
-            submissions or testimonials are listed here.
+            Genuine Horizon Studio captures and open-source example projects included directly in
+            this repository. No fabricated mockups or private Horizon Drive assets are shown here.
           </p>
         </div>
       </section>
 
       <section className="section-tight">
         <div className="container">
-          <div className="eyebrow">Real Editor Captures</div>
-          <h2 style={{ margin: '0 0 1rem', color: 'var(--silver-bright)' }}>Horizon Studio in Action</h2>
-          <div className="grid grid-2" style={{ marginBottom: '2.5rem' }}>
-            {[
-              { src: './screenshots/editor_v034_populated.png', title: 'Populated Scene & Split-Pane Editor', cap: 'Real capture of Horizon Studio running OpenGL 3.3 Core PBR rendering, Hierarchy, Inspector, and Asset Browser.' },
-              { src: './screenshots/material_editor_v0350.png', title: 'PBR Material Editor (.hmat)', cap: 'Isolated FBO live material preview with Sphere/Cube/Plane modes and texture slot validation.' },
-              { src: './screenshots/profiler_v0370.png', title: 'Async GPU Profiler & Benchmarks', cap: 'Real-time FPS, CPU ms, async GL_TIME_ELAPSED GPU ms, and Win32 Working Set monitoring.' },
-              { src: './screenshots/welcome_screen_v0341.png', title: 'Welcome Screen & Project Manager', cap: 'Transactional project creation and opening with Graphite & Antique Brass branding.' },
-            ].map((s) => (
-              <figure key={s.src} className="card card-static" style={{ margin: 0, padding: '0.85rem' }}>
-                <img
-                  src={s.src}
-                  alt={s.title}
-                  loading="lazy"
-                  style={{ width: '100%', height: 240, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border-strong)', marginBottom: '0.75rem' }}
-                />
-                <figcaption>
-                  <div style={{ fontWeight: 700, color: 'var(--silver-bright)', marginBottom: '0.2rem' }}>{s.title}</div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--silver-muted)' }}>{s.cap}</div>
+          <div className="eyebrow">Horizon Studio Captures</div>
+          <h2 style={{ margin: '0 0 1rem', color: 'var(--text-bright)' }}>Real Editor Screenshots</h2>
+          <div className="grid grid-2" style={{ marginBottom: '2.75rem' }}>
+            {VERIFIED_SCREENSHOTS.map((shot) => (
+              <figure key={shot.id} className="studio-card" style={{ margin: 0 }}>
+                <button
+                  type="button"
+                  className="capture-img-btn"
+                  onClick={() => setLightboxShot(shot)}
+                  aria-label={`Inspect ${shot.title}`}
+                >
+                  <img src={shot.src} alt={shot.alt} loading="lazy" />
+                  <span className="capture-expand-hint">
+                    <Maximize2 size={11} /> Full size
+                  </span>
+                </button>
+                <figcaption className="studio-card-body">
+                  <h3>{shot.title}</h3>
+                  <p>{shot.caption}</p>
+                  <div style={{ marginTop: '0.45rem', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-faint)' }}>
+                    {shot.version} · {shot.repoSource}
+                  </div>
                 </figcaption>
               </figure>
             ))}
           </div>
 
-          <div className="eyebrow">Public Open-Source Examples</div>
-          <h2 style={{ margin: '0 0 1rem', color: 'var(--silver-bright)' }}>Included Repository Projects</h2>
+          <div className="eyebrow">Open-Source Example Projects</div>
+          <h2 style={{ margin: '0 0 1rem', color: 'var(--text-bright)' }}>Included in This Repository</h2>
           <div className="grid grid-2">
             {SHOWCASE_EXAMPLES.map((ex) => (
-              <article key={ex.id} className="card card-static" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <div
-                  style={{
-                    height: 150,
-                    borderRadius: 8,
-                    background:
-                      'linear-gradient(135deg, #1b1e25 0%, #2a2722 60%, #16171a 100%)',
-                    border: `1px solid ${ex.accent}55`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.35rem',
-                    padding: '1rem',
-                    textAlign: 'center',
-                  }}
-                >
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: ex.accent, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                    {ex.badge}
-                  </span>
-                  <span style={{ fontWeight: 700, fontSize: '1.2rem', color: 'var(--silver-bright)' }}>
-                    {ex.name}
-                  </span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--silver-muted)' }}>
-                    Preview card (no captured GUI screenshot yet)
-                  </span>
-                </div>
-
+              <article key={ex.id} className="card card-static" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div>
-                  <p style={{ marginBottom: '0.85rem' }}>{ex.summary}</p>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--silver-muted)', marginBottom: '0.85rem' }}>
-                    <strong style={{ color: 'var(--brass-bright)' }}>Controls:</strong> {ex.controls}
-                  </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.9rem' }}>
-                    {ex.tech.map((t) => (
-                      <span key={t} className="pill">{t}</span>
-                    ))}
+                  <span className="pill pill-brass" style={{ marginBottom: '0.6rem' }}>{ex.badge}</span>
+                  <h3 style={{ fontSize: '1.15rem' }}>{ex.name}</h3>
+                </div>
+                <p>{ex.summary}</p>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  <strong style={{ color: 'var(--brass-bright)' }}>Controls:</strong> {ex.controls}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem' }}>
+                  {ex.tech.map((t) => (
+                    <span key={t} className="pill">{t}</span>
+                  ))}
+                </div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-bright)', marginBottom: '0.2rem' }}>
+                    <FolderGit2 size={13} style={{ color: 'var(--brass-bright)' }} />
+                    {ex.path}
                   </div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--silver-muted)', marginBottom: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--silver-bright)', marginBottom: '0.25rem' }}>
-                      <FolderGit2 size={14} style={{ color: 'var(--brass-bright)' }} />
-                      {ex.path}
-                    </div>
-                    <div>{ex.files.join(' · ')}</div>
-                  </div>
+                  <div>{ex.files.join(' · ')}</div>
+                </div>
+                <div>
                   <a href={ex.repoPath} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                    Browse Source on GitHub <ExternalLink size={13} />
+                    Browse Source on GitHub <ExternalLink size={12} />
                   </a>
                 </div>
               </article>
@@ -99,6 +83,8 @@ export function ShowcasePage() {
           </div>
         </div>
       </section>
+
+      <ScreenshotLightbox shot={lightboxShot} onClose={() => setLightboxShot(null)} />
     </>
   );
 }

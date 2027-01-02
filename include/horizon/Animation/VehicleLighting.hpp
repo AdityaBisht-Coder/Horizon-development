@@ -1,3 +1,7 @@
+/**
+ * @file VehicleLighting.hpp
+ * @brief Manual and automatic vehicle lighting state controller and key bindings.
+ */
 #pragma once
 
 #include "horizon/Animation/VehicleAnimation.hpp"
@@ -12,6 +16,7 @@ namespace horizon
 {
     class World;
 
+    /// @brief Public enumeration VehicleBeamMode declared in VehicleLighting.hpp.
     enum class VehicleBeamMode : std::int32_t
     {
         Off = 0,
@@ -21,6 +26,7 @@ namespace horizon
 
     // Data-driven, vehicle-independent lighting configuration (.hvlight).
     // Backward-compatible with VehicleAnimationConfig (.hvanim) via fromAnimationConfig().
+    /// @brief Public struct VehicleLightingConfig declared in VehicleLighting.hpp.
     struct VehicleLightingConfig
     {
         std::int32_t formatVersion = 1;
@@ -79,6 +85,7 @@ namespace horizon
     };
 
     // Configurable key bindings (GLFW key code integers; zero header leakage).
+    /// @brief Public struct VehicleLightingKeyBindings declared in VehicleLighting.hpp.
     struct VehicleLightingKeyBindings
     {
         int keyHeadlights = 76;      // 'L'
@@ -89,6 +96,7 @@ namespace horizon
     };
 
     // Edge-triggered manual commands + live vehicle telemetry inputs.
+    /// @brief Public struct VehicleLightingInputs declared in VehicleLighting.hpp.
     struct VehicleLightingInputs
     {
         bool toggleHeadlights = false;
@@ -103,6 +111,7 @@ namespace horizon
         float speedMs = 0.0f;
     };
 
+    /// @brief Public struct VehicleLightingState declared in VehicleLighting.hpp.
     struct VehicleLightingState
     {
         bool headlightsEnabled = false;
@@ -147,6 +156,7 @@ namespace horizon
 
     // Zero-allocation-per-frame, reusable vehicle lighting controller.
     // Drives persistent LightType::Spot headlamp emitters + smooth emissive lens materials.
+    /// @brief Public class VehicleLightingController declared in VehicleLighting.hpp.
     class VehicleLightingController
     {
     public:

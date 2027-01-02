@@ -1,3 +1,7 @@
+/**
+ * @file SceneSerializer.hpp
+ * @brief HORIZON_SCENE v1/v2 text serializer and deserializer.
+ */
 #pragma once
 
 #include "horizon/Scene/World.hpp"
@@ -9,6 +13,7 @@ namespace horizon
 {
     class AssetManager;
 
+    /// @brief Public class SceneSerializer declared in SceneSerializer.hpp.
     class SceneSerializer
     {
     public:

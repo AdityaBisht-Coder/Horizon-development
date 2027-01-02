@@ -1,3 +1,7 @@
+/**
+ * @file VehicleTire.hpp
+ * @brief Simplified Pacejka Magic Formula tire force model.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -6,6 +10,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct TireForceResult declared in VehicleTire.hpp.
     struct TireForceResult
     {
         Vec3 worldForce = Vec3(0.0f, 0.0f, 0.0f);
@@ -16,6 +21,7 @@ namespace horizon
     };
 
     // Simplified Pacejka Magic Formula tire model with load sensitivity & friction ellipse constraint.
+    /// @brief Public class VehicleTire declared in VehicleTire.hpp.
     class VehicleTire
     {
     public:

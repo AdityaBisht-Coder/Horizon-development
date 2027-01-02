@@ -1,3 +1,7 @@
+/**
+ * @file VehicleCameraController.hpp
+ * @brief Chase, Free, and Interior vehicle camera controller and diagnostics.
+ */
 #pragma once
 
 #include "horizon/Camera.hpp"
@@ -9,6 +13,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration VehicleCameraMode declared in VehicleCameraController.hpp.
     enum class VehicleCameraMode
     {
         Chase = 0,
@@ -27,6 +32,7 @@ namespace horizon
         return "CHASE";
     }
 
+    /// @brief Public struct VehicleCameraInput declared in VehicleCameraController.hpp.
     struct VehicleCameraInput
     {
         // Free-camera movement axes (-1..+1).
@@ -42,6 +48,7 @@ namespace horizon
         bool windowFocused = true;
     };
 
+    /// @brief Public struct VehicleCameraDiagnostics declared in VehicleCameraController.hpp.
     struct VehicleCameraDiagnostics
     {
         VehicleCameraMode mode = VehicleCameraMode::Chase;
@@ -63,6 +70,7 @@ namespace horizon
 
     // Central vehicle camera controller with Chase, Free, and Interior modes + smooth quaternion transitions.
     // Strictly read-only with respect to Jolt physics, vehicle velocity, steering, and suspension.
+    /// @brief Public class VehicleCameraController declared in VehicleCameraController.hpp.
     class VehicleCameraController
     {
     public:

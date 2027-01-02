@@ -1,3 +1,7 @@
+/**
+ * @file ScriptEngine.hpp
+ * @brief Managed assembly lifecycle, hot-reload, ABI v4 callbacks, and backend dispatch.
+ */
 #pragma once
 
 #include "horizon/Audio/AudioEngine.hpp"
@@ -20,6 +24,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct ScriptInputSnapshot declared in ScriptEngine.hpp.
     struct ScriptInputSnapshot
     {
         bool keyStates[512]{};
@@ -102,6 +107,7 @@ namespace horizon
         }
     };
 
+    /// @brief Public class ScriptEngine declared in ScriptEngine.hpp.
     class ScriptEngine
     {
     public:

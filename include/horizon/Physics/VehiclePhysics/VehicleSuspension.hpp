@@ -1,3 +1,7 @@
+/**
+ * @file VehicleSuspension.hpp
+ * @brief Spring-damper suspension force calculation and surface query interface.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -8,6 +12,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct SurfaceHit declared in VehicleSuspension.hpp.
     struct SurfaceHit
     {
         bool hit = false;
@@ -20,6 +25,7 @@ namespace horizon
 
     // Lightweight abstraction letting VehicleSuspension query PhysicsWorld meshes,
     // procedural heightfields, flat test planes, or custom tracks with zero heap allocation.
+    /// @brief Public class IVehicleSurfaceQuery declared in VehicleSuspension.hpp.
     class IVehicleSurfaceQuery
     {
     public:
@@ -33,6 +39,7 @@ namespace horizon
         ) const = 0;
     };
 
+    /// @brief Public class VehicleSuspension declared in VehicleSuspension.hpp.
     class VehicleSuspension
     {
     public:

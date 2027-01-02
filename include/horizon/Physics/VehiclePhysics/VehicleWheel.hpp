@@ -1,3 +1,7 @@
+/**
+ * @file VehicleWheel.hpp
+ * @brief Per-wheel runtime state snapshot for the built-in vehicle physics backend.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -8,6 +12,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct VehicleWheelState declared in VehicleWheel.hpp.
     struct VehicleWheelState
     {
         bool grounded = false;

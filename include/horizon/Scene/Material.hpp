@@ -1,3 +1,7 @@
+/**
+ * @file Material.hpp
+ * @brief Runtime PBR material component and AlphaMode enum.
+ */
 #pragma once
 
 #include "horizon/Scene/Transform.hpp"
@@ -6,6 +10,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration AlphaMode declared in Material.hpp.
     enum class AlphaMode
     {
         Opaque = 0,
@@ -13,6 +18,7 @@ namespace horizon
         Blend = 2
     };
 
+    /// @brief Public class Material declared in Material.hpp.
     class Material
     {
     public:

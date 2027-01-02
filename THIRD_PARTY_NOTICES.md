@@ -32,16 +32,32 @@ Horizon Engine (MIT License) uses and optionally integrates the following third-
 ### 6. Jolt Physics (v5.7.0)
 - **Website:** https://github.com/jrouwe/JoltPhysics
 - **License:** MIT License (see `third_party/JoltPhysics_LICENSE.txt`)
-- **Usage:** Optional rigid-body, collision mesh, raycast, and wheeled vehicle physics backend.
+- **Pinned Commit:** `cf16769bb0ede9c45d57d06068ff0689e9702f5c`
+- **Build Default:** `HORIZON_ENABLE_JOLT=ON` (runtime backend defaults to `horizon`; enable at runtime with `--physics jolt` or Editor selector).
+- **Usage:** Rigid-body, collision mesh, raycast, and wheeled vehicle physics backend.
 
-## External Runtime Requirements (Not Bundled)
+## Operating-System & External Runtime Requirements (Not Bundled)
 
-### 7. .NET 8+ Shared Runtime / CoreCLR (`hostfxr`)
+### 7. Windows Media Foundation & WinMM (`winmm`, `mfplat`, `mfreadwrite`, `mfuuid`)
+- **Provider:** Microsoft Windows OS System Components (not redistributed inside this repository or installers).
+- **Usage:** 32-voice WaveOut software audio output (`winmm`) and Win32 decoding of `.mp3`, `.m4a`, `.aac`, `.wma`, and `.flac` files in `AudioEngine`.
+
+### 8. .NET 8+ Shared Runtime / CoreCLR (`hostfxr`)
 - **Website:** https://dotnet.microsoft.com/en-us/download/dotnet/8.0
 - **License:** MIT License (Microsoft)
 - **Usage:** Optional managed C# game scripting host (`C-ABI v4`). Not redistributed inside the Horizon Engine installer.
 
-### 8. FMOD Studio API (Optional, NOT Bundled)
+### 9. FMOD Studio API (Optional, NOT Bundled)
 - **Website:** https://www.fmod.com/licensing
 - **Status:** **Proprietary — NOT included in this repository, NOT linked into public Windows installers, and NOT redistributed.**
-- **Usage:** Horizon Engine includes an optional compile-time adapter (`HORIZON_ENABLE_FMOD=OFF` by default). Users who wish to build with FMOD must obtain and license the SDK directly from Firelight Technologies under FMOD's own license terms. Public releases use Horizon Engine's built-in software audio engine.
+- **Usage:** Horizon Engine includes an optional compile-time adapter (`HORIZON_ENABLE_FMOD=OFF` by default). Users who wish to build with FMOD must obtain and license the SDK directly from Firelight Technologies under FMOD's own license terms. Public releases use Horizon Engine's built-in 32-voice WaveOut + Windows Media Foundation audio engine.
+
+## Documentation & Packaging Build Tools (Not Bundled in Runtime)
+
+### 10. Inno Setup 6
+- **Website:** https://jrsoftware.org/isinfo.php
+- **License:** Inno Setup License
+- **Usage:** Builds the Windows setup executable (`HorizonEngine-<version>-Setup.exe`).
+
+### 11. ReportLab & PyMuPDF
+- **Usage:** Developer-side Python tools used by `documentation/build_handbook.py` to generate and verify the Official PDF Handbook. Not linked into `Horizon.exe`.

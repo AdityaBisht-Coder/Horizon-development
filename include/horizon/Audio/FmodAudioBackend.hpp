@@ -1,3 +1,7 @@
+/**
+ * @file FmodAudioBackend.hpp
+ * @brief Optional FMOD Studio IAudioBackend adapter (compiled only when HORIZON_ENABLE_FMOD=ON).
+ */
 #pragma once
 
 #include "horizon/Audio/AudioBackend.hpp"

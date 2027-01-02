@@ -1,3 +1,7 @@
+/**
+ * @file GpuTimer.hpp
+ * @brief Non-nested asynchronous OpenGL GL_TIME_ELAPSED timer query ring.
+ */
 #pragma once
 
 #include <array>
@@ -6,6 +10,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration GpuPass declared in GpuTimer.hpp.
     enum class GpuPass : std::size_t
     {
         Shadow = 0,
@@ -18,6 +23,7 @@ namespace horizon
     // passes are measured sequentially (never nested) and summed for total render GPU time.
     // Queries are polled exclusively via GL_QUERY_RESULT_AVAILABLE; never stalls the GPU
     // and never substitutes CPU time for GPU time.
+    /// @brief Public class GpuTimerRing declared in GpuTimer.hpp.
     class GpuTimerRing
     {
     public:

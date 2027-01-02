@@ -1,3 +1,7 @@
+/**
+ * @file ScriptCompiler.hpp
+ * @brief Roslyn C# compiler discovery, diagnostic parser, and template generator.
+ */
 #pragma once
 
 #include <filesystem>
@@ -6,6 +10,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct ScriptDiagnostic declared in ScriptCompiler.hpp.
     struct ScriptDiagnostic
     {
         std::string file;
@@ -16,6 +21,7 @@ namespace horizon
         std::string message;
     };
 
+    /// @brief Public struct ScriptCompileResult declared in ScriptCompiler.hpp.
     struct ScriptCompileResult
     {
         bool success = false;
@@ -24,6 +30,7 @@ namespace horizon
         std::vector<ScriptDiagnostic> parsedDiagnostics;
     };
 
+    /// @brief Public struct DotNetSdkStatus declared in ScriptCompiler.hpp.
     struct DotNetSdkStatus
     {
         bool hasSdk = false;
@@ -34,6 +41,7 @@ namespace horizon
         std::string guidance;
     };
 
+    /// @brief Public enumeration ScriptTemplateKind declared in ScriptCompiler.hpp.
     enum class ScriptTemplateKind
     {
         Behaviour,
@@ -42,6 +50,7 @@ namespace horizon
         Rotator
     };
 
+    /// @brief Public class ScriptCompiler declared in ScriptCompiler.hpp.
     class ScriptCompiler
     {
     public:

@@ -1,3 +1,7 @@
+/**
+ * @file AudioEngine.hpp
+ * @brief Built-in 32-voice stereo 44.1 kHz WinMM software mixer with 3D panning and Media Foundation decoding.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -14,6 +18,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration AudioChannel declared in AudioEngine.hpp.
     enum class AudioChannel
     {
         SFX = 0,
@@ -24,6 +29,7 @@ namespace horizon
     using VoiceHandle = std::uint64_t;
     inline constexpr VoiceHandle kInvalidVoiceHandle = 0;
 
+    /// @brief Public struct AudioClip declared in AudioEngine.hpp.
     struct AudioClip
     {
         std::string name;
@@ -48,6 +54,7 @@ namespace horizon
         }
     };
 
+    /// @brief Public struct AudioListener declared in AudioEngine.hpp.
     struct AudioListener
     {
         Vec3 position = Vec3(0.0f, 0.0f, 0.0f);
@@ -55,6 +62,7 @@ namespace horizon
         Vec3 up = Vec3(0.0f, 1.0f, 0.0f);
     };
 
+    /// @brief Public class AudioEngine declared in AudioEngine.hpp.
     class AudioEngine
     {
     public:

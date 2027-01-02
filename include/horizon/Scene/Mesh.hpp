@@ -1,3 +1,7 @@
+/**
+ * @file Mesh.hpp
+ * @brief Mesh vertex layout, primitive types, and geometry container.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -9,6 +13,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration MeshType declared in Mesh.hpp.
     enum class MeshType
     {
         None,
@@ -20,6 +25,7 @@ namespace horizon
         CustomObj
     };
 
+    /// @brief Public struct Vertex declared in Mesh.hpp.
     struct Vertex
     {
         float px = 0.0f, py = 0.0f, pz = 0.0f;
@@ -30,6 +36,7 @@ namespace horizon
     std::string meshTypeToString(MeshType type);
     bool stringToMeshType(const std::string& text, MeshType& outType);
 
+    /// @brief Public class Mesh declared in Mesh.hpp.
     class Mesh
     {
     public:

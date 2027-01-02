@@ -1,3 +1,7 @@
+/**
+ * @file VehicleAudio.hpp
+ * @brief Telemetry-driven vehicle engine, road, skid, wind, and brake audio controller.
+ */
 #pragma once
 
 #include "horizon/Audio/AudioBackend.hpp"
@@ -11,6 +15,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct VehicleEngineLayerConfig declared in VehicleAudio.hpp.
     struct VehicleEngineLayerConfig
     {
         std::string clipPath;          // Optional external WAV/MP3; empty = original procedural placeholder
@@ -25,6 +30,7 @@ namespace horizon
 
     // Data-driven, vehicle-independent audio configuration (.hvaudio).
     // Uses Horizon Engine's existing AudioEngine backend (44.1 kHz stereo, 3D spatial, zero new deps).
+    /// @brief Public struct VehicleAudioConfig declared in VehicleAudio.hpp.
     struct VehicleAudioConfig
     {
         std::int32_t formatVersion = 1;
@@ -93,6 +99,7 @@ namespace horizon
     };
 
     // Purely telemetry-driven input snapshot (no keyboard polling inside audio subsystem).
+    /// @brief Public struct VehicleAudioInputs declared in VehicleAudio.hpp.
     struct VehicleAudioInputs
     {
         float engineRpm = 900.0f;
@@ -124,6 +131,7 @@ namespace horizon
     };
 
     // Backend-independent vehicle audio parameters & event triggers (shared by BuiltIn and FMOD).
+    /// @brief Public struct VehicleAudioParameters declared in VehicleAudio.hpp.
     struct VehicleAudioParameters
     {
         float rpm = 900.0f;
@@ -174,6 +182,7 @@ namespace horizon
     }
 
     // Configurable event path set so any vehicle works with FMOD Studio banks.
+    /// @brief Public struct VehicleAudioEventPaths declared in VehicleAudio.hpp.
     struct VehicleAudioEventPaths
     {
         const char* engine    = VehicleFmodEvents::kEngine;
@@ -208,6 +217,7 @@ namespace horizon
         }
     };
 
+    /// @brief Public struct VehicleAudioState declared in VehicleAudio.hpp.
     struct VehicleAudioState
     {
         bool bound = false;
@@ -254,6 +264,7 @@ namespace horizon
 
     // Reusable, telemetry-driven, zero-allocation-per-frame vehicle audio controller.
     // Built directly on Horizon Engine's existing AudioEngine.
+    /// @brief Public class VehicleAudioController declared in VehicleAudio.hpp.
     class VehicleAudioController
     {
     public:

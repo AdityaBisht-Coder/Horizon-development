@@ -1,3 +1,7 @@
+/**
+ * @file ProceduralWorldManager.hpp
+ * @brief Chunk streaming/unloading manager integrating Jolt collision and instancing.
+ */
 #pragma once
 
 #include "horizon/WorldGen/ChunkGenerator.hpp"
@@ -23,6 +27,7 @@ namespace horizon
 
 namespace horizon::worldgen
 {
+    /// @brief Public struct WorldStreamingStats declared in ProceduralWorldManager.hpp.
     struct WorldStreamingStats
     {
         std::uint64_t worldSeed = 0;
@@ -53,6 +58,7 @@ namespace horizon::worldgen
         bool workerActive = false;
     };
 
+    /// @brief Public struct WorldPropPalette declared in ProceduralWorldManager.hpp.
     struct WorldPropPalette
     {
         // Phase 8 core props
@@ -95,6 +101,7 @@ namespace horizon::worldgen
         std::shared_ptr<Mesh> viewpointMesh;
     };
 
+    /// @brief Public class ProceduralWorldManager declared in ProceduralWorldManager.hpp.
     class ProceduralWorldManager
     {
     public:

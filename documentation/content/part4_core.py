@@ -118,7 +118,7 @@ PART = {
             "key": "ch16",
             "title": "Audio",
             "blocks": [
-                ("lead", "Sound turns visual motion into satisfying feedback. <code>AudioEngine</code> supports Windows multimedia playback (<code>winmm</code>), a headless test mode, independent audio channels, built-in synthesized game sounds, and custom <code>.wav</code> files."),
+                ("lead", "Sound turns visual motion into satisfying feedback. <code>AudioEngine</code> provides a 32-voice stereo 44.1 kHz WaveOut software mixer (<code>winmm</code>) with looping, pitch resampling, 3D spatial attenuation and equal-power stereo panning, a headless test mode, independent audio channels, built-in synthesized game sounds, and file decoding for <code>.wav</code> plus Windows Media Foundation formats (<code>.mp3</code>, <code>.m4a</code>, <code>.aac</code>, <code>.wma</code>, <code>.flac</code>)."),
                 ("h2", "16.1 Built-In Procedural Sound Clips"),
                 ("p", "Every Horizon Studio project immediately includes six lightweight synthesized tones—no external audio files required to start prototyping:"),
                 ("table",
@@ -139,7 +139,7 @@ PART = {
                  "Audio.Play(\"coin\", 0.75f);\n"
                  "Audio.Play(\"win\", 0.85f, AudioChannel.UI);",
                  "Playing clips from Horizon.Core"),
-                ("callout", "LIMITATION", "Only PCM <b><code>.wav</code></b> files are supported (no MP3, OGG, or FLAC decoders). There is no 3D positional / Doppler attenuation or DSP reverb yet; playback is lightweight 2D stereo/mono triggering via <code>winmm</code>."),
+                ("callout", "LIMITATION", "<code>AudioEngine::loadAudioFile()</code> supports uncompressed PCM <b><code>.wav</code></b> plus <b><code>.mp3</code>, <code>.m4a</code>, <code>.aac</code>, <code>.wma</code>, and <code>.flac</code></b> via Windows Media Foundation on Win32 (explicit error on non-Windows). <b><code>.ogg</code></b> decoding and DSP reverb are not yet implemented. An optional compile-time FMOD Studio adapter (<code>HORIZON_ENABLE_FMOD=OFF</code> by default) is available for custom builds without bundling proprietary SDK files."),
             ],
         },
         {
@@ -163,8 +163,8 @@ PART = {
                  ],
                  [0.24, 0.24, 0.52]),
                 ("h2", "17.2 C# Script Input Polling"),
-                ("p", "Inside <code>GameBehaviour.Update(float deltaTime)</code>, poll keyboard state using <code>Input.GetKey</code> (held), <code>Input.GetKeyDown</code> (pressed this frame), or <code>Input.GetKeyUp</code> (released this frame) with the <code>KeyCode</code> enum (<code>A–Z</code>, <code>Space</code>, <code>Up</code>/<code>Down</code>/<code>Left</code>/<code>Right</code>, <code>Escape</code>, <code>Enter</code>, <code>Tab</code>, <code>F5</code>, <code>LeftShift</code>, <code>LeftControl</code>)."),
-                ("callout", "LIMITATION", "Note which keys <code>Engine.cpp</code> currently forwards into <code>scriptInput</code> during Play/Standalone mode: <code>W, A, S, D, Up, Down, Left, Right, Space</code>. Gamepad/joystick input and mouse polling inside C# scripts are not exposed yet in ABI v4."),
+                ("p", "Inside <code>GameBehaviour.Update(float deltaTime)</code>, poll keyboard state using <code>Input.GetKey</code> (held), <code>Input.GetKeyDown</code> (pressed this frame), or <code>Input.GetKeyUp</code> (released this frame) with the <code>KeyCode</code> enum (<code>A–Z</code>, <code>Space</code>, <code>Up</code>/<code>Down</code>/<code>Left</code>/<code>Right</code>, <code>Escape</code>, <code>Enter</code>, <code>Tab</code>, <code>F5</code>, <code>LeftShift</code>, <code>LeftControl</code>). In ABI v4, C# scripts also have <code>Input.GetMouseButton(int)</code>, <code>Input.MousePosition</code>, <code>Input.MouseDelta</code>, <code>Input.MouseScroll</code>, and <code>Input.GetAxis(string)</code>."),
+                ("callout", "LIMITATION", "Gamepad/joystick polling is not yet exposed in ABI v4."),
             ],
         },
         {
@@ -181,11 +181,11 @@ PART = {
                      ["3D Models", "<b><code>.obj</code></b>, <b><code>.gltf</code></b>, <b><code>.glb</code></b>", "<code>ObjLoader</code> + <code>GltfLoader</code> (vendored MIT <code>cgltf.h</code>): positions, normals, UVs, PBR factors, embedded PNG/JPEG/BMP/TGA extraction to <code>assets/imported/</code>, split metallic-roughness G/B channels, deterministic <code>#node:&lt;idx&gt;</code> sub-mesh keys, external dependency tracking."],
                      ["Textures", "<b><code>.png</code></b>, <b><code>.jpg</code></b>/<b><code>.jpeg</code></b>, <b><code>.bmp</code></b>, <b><code>.tga</code></b>, <b><code>.ppm</code></b>", "<code>stb_image.h</code> (MIT OR Unlicense) for PNG/JPEG plus hardened BMP/TGA/PPM decoders. Pre-decode max dim 8192 px / 128 MB, overflow guards, strict bounds validation."],
                      ["Materials", "<b><code>.hmat</code></b> (<code>HORIZON_MATERIAL 1</code>)", "Reusable PBR material assets with stable GUIDs, surface/emission/UV/4-texture slots, live isolated OpenGL 3.3 FBO preview (Sphere/Cube/Plane), live shared propagation, and synced undo/redo."],
-                     ["Audio", "<b><code>.wav</code></b> (PCM)", "Loaded via <code>AudioEngine::loadWavFile()</code> with Preview playback in the Asset Browser."],
+                     ["Audio", "<b><code>.wav</code></b>, <b><code>.mp3</code></b>, <b><code>.m4a</code></b>, <b><code>.aac</code></b>, <b><code>.wma</code></b>, <b><code>.flac</code></b>", "Built-in PCM <code>.wav</code> parser + Windows Media Foundation decoder on Win32 (<code>AudioEngine::loadAudioFile()</code>)."],
                      ["Horizon Files", "<code>.hproj</code>, <code>.hscene</code>, <code>.hprefab</code>, <code>.hreg</code>, <code>.dll</code>", "Atomic project, scene, prefab, asset registry v2, and compiled C# script assemblies."],
                  ],
                  [0.16, 0.30, 0.54]),
-                ("callout", "LIMITATION", "<b>Not yet supported:</b> <code>.fbx</code>, skeletal glTF animations/rigs, <code>.mp3</code>, and <code>.ogg</code> are not implemented."),
+                ("callout", "LIMITATION", "<b>Not yet supported:</b> <code>.fbx</code> and <code>.ogg</code> decoders are not implemented. <code>AnimationSystem</code> implements glTF keyframe loading and CPU skinning (<code>SkinData</code>) in C++ and tests, but is not yet wired into the Editor UI or main <code>Renderer</code> draw path."),
                 ("h2", "18.2 Asset Registry v2, Stable GUIDs &amp; Portability"),
                 ("p", "Each discovered file under <code>assets/</code> is registered in <code>asset_registry.hreg</code> (<code>HORIZON_ASSET_REGISTRY 2</code>, compatible with v1) with an FNV-1a <b>GUID</b>, normalized forward-slash relative path, asset type, file size, last-write timestamp, content hash, import generation, <code>importSettings</code>, external <code>dependencies</code>, and missing flag. Renaming or moving an asset via the Asset Browser or <code>AssetManager::renameOrMoveAsset()</code> <b>preserves its exact GUID</b>. Identical-content files across folders are flagged by <code>findDuplicatesByHash()</code>."),
                 ("h2", "18.3 Dedicated Asset Browser, Previews &amp; Viewport Drag-and-Drop"),

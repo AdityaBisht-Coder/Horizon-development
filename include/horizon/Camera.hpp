@@ -1,3 +1,7 @@
+/**
+ * @file Camera.hpp
+ * @brief Perspective/orthographic camera with orbit, pan, zoom, bounds focus, and explicit basis support.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -6,22 +10,25 @@
 
 namespace horizon
 {
+    /// @brief Relative movement directions consumed by Camera::processKeyboard().
     enum class CameraDirection
     {
-        Forward,
-        Backward,
-        Left,
-        Right,
-        Up,
-        Down
+        Forward,  ///< Move along the camera forward vector.
+        Backward, ///< Move opposite the camera forward vector.
+        Left,     ///< Strafe left along the camera right vector.
+        Right,    ///< Strafe right along the camera right vector.
+        Up,       ///< Move along world/camera up.
+        Down      ///< Move opposite world/camera up.
     };
 
+    /// @brief Supported camera projection modes.
     enum class ProjectionMode
     {
-        Perspective,
-        Orthographic
+        Perspective, ///< Standard perspective foreshortening projection.
+        Orthographic ///< Parallel orthographic projection.
     };
 
+    /// @brief Interactive 3D scene and editor viewport camera.
     class Camera
     {
     public:

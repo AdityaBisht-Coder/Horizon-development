@@ -1,3 +1,7 @@
+/**
+ * @file Texture.hpp
+ * @brief Texture decoding (PNG, JPEG, HDR, BMP, TGA, PPM), bounds guards, and GPU upload handles.
+ */
 #pragma once
 
 #include <cstdint>
@@ -7,6 +11,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct TextureData declared in Texture.hpp.
     struct TextureData
     {
         std::string name;
@@ -44,6 +49,7 @@ namespace horizon
         }
     };
 
+    /// @brief Public class TextureLoader declared in Texture.hpp.
     class TextureLoader
     {
     public:
@@ -95,6 +101,7 @@ namespace horizon
         );
     };
 
+    /// @brief Public class GpuTexture declared in Texture.hpp.
     class GpuTexture
     {
     public:

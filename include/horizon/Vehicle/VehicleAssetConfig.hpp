@@ -1,3 +1,7 @@
+/**
+ * @file VehicleAssetConfig.hpp
+ * @brief Vehicle-independent GLB visual rig asset configuration and loader.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -19,6 +23,7 @@ namespace horizon
     // Central, data-driven visual vehicle definition (.hvasset).
     // Keeps physics, camera, audio, VFX, and lighting decoupled from any specific GLB model
     // so Valiant GT V0.5 can be replaced by V0.6 without rewriting engine or gameplay code.
+    /// @brief Public struct VehicleAssetConfig declared in VehicleAssetConfig.hpp.
     struct VehicleAssetConfig
     {
         int formatVersion = 1;
@@ -83,6 +88,7 @@ namespace horizon
     };
 
     // Cached runtime binding to an instantiated vehicle visual hierarchy (zero per-frame string lookups).
+    /// @brief Public struct VehicleVisualInstance declared in VehicleAssetConfig.hpp.
     struct VehicleVisualInstance
     {
         std::uint64_t physicsRootId = 0;
@@ -115,6 +121,7 @@ namespace horizon
         bool valid = false;
     };
 
+    /// @brief Public class VehicleAssetLoader declared in VehicleAssetConfig.hpp.
     class VehicleAssetLoader
     {
     public:

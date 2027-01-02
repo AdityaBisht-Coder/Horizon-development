@@ -1,3 +1,7 @@
+/**
+ * @file PhysicsBackend.hpp
+ * @brief Physics backend enum (Horizon vs Jolt) and surface material classification.
+ */
 #pragma once
 
 #include <cstdint>
@@ -7,12 +11,14 @@ namespace horizon
 {
     // Selectable physics backends. Horizon v0.39.0 remains the safe default.
     // Experimental Jolt Physics v5.7.0 is isolated behind HORIZON_ENABLE_JOLT.
+    /// @brief Public enumeration PhysicsBackendType declared in PhysicsBackend.hpp.
     enum class PhysicsBackendType : std::int32_t
     {
         Horizon = 0,
         Jolt = 1
     };
 
+    /// @brief Public enumeration SurfaceMaterialType declared in PhysicsBackend.hpp.
     enum class SurfaceMaterialType : std::int32_t
     {
         DryAsphalt = 0,

@@ -1,3 +1,7 @@
+/**
+ * @file World.hpp
+ * @brief Scene entity owner with non-reusable tombstone IDs, lighting settings, and reparent checks.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -12,12 +16,14 @@
 
 namespace horizon
 {
+    /// @brief Public struct SceneLightingSettings declared in World.hpp.
     struct SceneLightingSettings
     {
         Vec3 ambientColor = Vec3(0.45f, 0.55f, 0.72f);
         float ambientIntensity = 0.28f;
     };
 
+    /// @brief Public class World declared in World.hpp.
     class World
     {
     public:

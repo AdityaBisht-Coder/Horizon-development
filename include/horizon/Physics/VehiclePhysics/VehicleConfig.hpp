@@ -1,3 +1,7 @@
+/**
+ * @file VehicleConfig.hpp
+ * @brief Vehicle drivetrain, torque curve, wheel mount, steering, and tire configuration structs.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -9,6 +13,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration DrivetrainLayout declared in VehicleConfig.hpp.
     enum class DrivetrainLayout : std::int32_t
     {
         FWD = 0,
@@ -16,12 +21,14 @@ namespace horizon
         AWD = 2
     };
 
+    /// @brief Public struct TorqueCurvePoint declared in VehicleConfig.hpp.
     struct TorqueCurvePoint
     {
         float rpm = 1000.0f;
         float torqueNm = 180.0f;
     };
 
+    /// @brief Public struct WheelMountConfig declared in VehicleConfig.hpp.
     struct WheelMountConfig
     {
         Vec3 attachmentLocal = Vec3(0.0f, 0.0f, 0.0f); // Relative to chassis origin (above hub at rest)
@@ -44,6 +51,7 @@ namespace horizon
         float antiRollStiffness = 9500.0f;      // N/m across left/right axle pair
     };
 
+    /// @brief Public struct SteeringConfig declared in VehicleConfig.hpp.
     struct SteeringConfig
     {
         float maxSteerAngleDeg = 32.0f;
@@ -55,6 +63,7 @@ namespace horizon
         float trackWidth = 1.74f;               // Lateral distance between left and right wheels (m)
     };
 
+    /// @brief Public struct TireConfig declared in VehicleConfig.hpp.
     struct TireConfig
     {
         // Simplified Pacejka Magic Formula: y = D * sin(C * atan(B*x - E*(B*x - atan(B*x))))
@@ -73,6 +82,7 @@ namespace horizon
         float lowSpeedRegularization = 1.2f;    // m/s stabilizer for slip denominator near standstill
     };
 
+    /// @brief Public struct DrivetrainConfig declared in VehicleConfig.hpp.
     struct DrivetrainConfig
     {
         DrivetrainLayout layout = DrivetrainLayout::AWD;
@@ -98,6 +108,7 @@ namespace horizon
         };
     };
 
+    /// @brief Public struct BrakeConfig declared in VehicleConfig.hpp.
     struct BrakeConfig
     {
         float maxBrakeTorque = 6400.0f;         // Total service brake torque across all 4 wheels (Nm, ~1.05g peak)
@@ -114,6 +125,7 @@ namespace horizon
         float brakeFallRate = 12.0f;            // Pedal release rate (1/s)
     };
 
+    /// @brief Public struct VehicleConfig declared in VehicleConfig.hpp.
     struct VehicleConfig
     {
         std::string name = "HorizonGT_RoadCar";

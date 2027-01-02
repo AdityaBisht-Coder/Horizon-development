@@ -1,3 +1,7 @@
+/**
+ * @file VehicleDrivetrain.hpp
+ * @brief Engine torque curve, clutch, differential, and automatic/manual gearbox model.
+ */
 #pragma once
 
 #include "horizon/Physics/VehiclePhysics/VehicleConfig.hpp"
@@ -9,6 +13,7 @@ namespace horizon
 {
     // Engine torque curve, clutch coupling, manual/automatic transmission, differential split,
     // service brake distribution, handbrake locking, and ABS-ready modulation.
+    /// @brief Public class VehicleDrivetrain declared in VehicleDrivetrain.hpp.
     class VehicleDrivetrain
     {
     public:

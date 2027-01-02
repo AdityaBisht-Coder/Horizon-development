@@ -2,24 +2,36 @@ using System;
 
 namespace Horizon.Core
 {
+    /// <summary>
+    /// Turn-signal and hazard indicator state for <see cref="VehicleVisualController"/>.
+    /// </summary>
     public enum VehicleIndicatorMode
     {
+        /// <summary>All indicators disabled.</summary>
         Off = 0,
+        /// <summary>Left turn signal active.</summary>
         Left = 1,
+        /// <summary>Right turn signal active.</summary>
         Right = 2,
+        /// <summary>Both left and right hazard lights active.</summary>
         Hazard = 3
     }
 
+    /// <summary>
+    /// Transform motion mode applied by a <see cref="VehiclePartRig"/>.
+    /// </summary>
     public enum VehiclePartMotion
     {
+        /// <summary>Rotates the bound node around its local axis in degrees.</summary>
         Rotate = 0,
+        /// <summary>Translates the bound node along its local axis in meters.</summary>
         Translate = 1
     }
 
     /// <summary>
     /// Cached, rest-pose-anchored animated vehicle node binding.
-    /// Zero heap allocations and zero hierarchy searches during Update().
-    /// Safe when optional nodes are missing or destroyed.
+    /// Performs zero heap allocations and zero hierarchy searches during <c>Update()</c>,
+    /// and safely no-ops when optional nodes are missing or destroyed.
     /// </summary>
     public struct VehiclePartRig
     {
@@ -36,8 +48,22 @@ namespace Horizon.Core
         private bool invert;
         private bool valid;
 
+        /// <summary>Gets whether this rig currently references a valid bound node.</summary>
         public bool IsValid => valid && entityId != 0;
 
+        /// <summary>
+        /// Searches under <paramref name="root"/> for <paramref name="childName"/> and caches its rest pose and motion limits.
+        /// </summary>
+        /// <param name="root">Root vehicle entity.</param>
+        /// <param name="childName">Exact child node name to bind.</param>
+        /// <param name="axis">Local rotation or translation axis (normalized internally).</param>
+        /// <param name="min">Minimum clamped value.</param>
+        /// <param name="max">Maximum clamped value.</param>
+        /// <param name="animSpeed">Smoothing speed (exponential rate or linear units/sec; <c>0</c> snaps immediately).</param>
+        /// <param name="mode">Whether to rotate or translate the bound node.</param>
+        /// <param name="exponentialSmooth"><c>true</c> for exponential smoothing; <c>false</c> for linear move-towards.</param>
+        /// <param name="invertSign"><c>true</c> to negate the applied value relative to <paramref name="axis"/>.</param>
+        /// <param name="neutralValue">Initial clamped value before updates begin.</param>
         public void Bind(
             Entity root,
             string childName,
@@ -73,12 +99,14 @@ namespace Horizon.Core
             valid = true;
         }
 
+        /// <summary>Clears the cached node binding without modifying the scene entity.</summary>
         public void Unbind()
         {
             entityId = 0;
             valid = false;
         }
 
+        /// <summary>Restores the bound node to its cached rest position and rotation.</summary>
         public void ResetToRest()
         {
             if (!IsValid) return;
@@ -89,6 +117,9 @@ namespace Horizon.Core
             currentValue = Math.Clamp(0f, minValue, maxValue);
         }
 
+        /// <summary>Advances the bound node smoothly toward <paramref name="rawTarget"/> clamped to configured limits.</summary>
+        /// <param name="rawTarget">Unclamped desired angle (degrees) or offset (meters).</param>
+        /// <param name="dt">Elapsed frame delta time in seconds.</param>
         public void UpdateTarget(float rawTarget, float dt)
         {
             if (!IsValid) return;
@@ -124,6 +155,8 @@ namespace Horizon.Core
             }
         }
 
+        /// <summary>Sets a wrapped rotation angle in degrees (<c>[0, 360)</c>) directly around the cached local axis.</summary>
+        /// <param name="angleDeg">Target rotation angle in degrees.</param>
         public void SetDirectAngle(float angleDeg)
         {
             if (!IsValid) return;
@@ -137,53 +170,91 @@ namespace Horizon.Core
     }
 
     /// <summary>
-    /// Reusable, zero-ABI-break C# vehicle animation controller built on Horizon ABI v3/v4.
-    /// Consumes telemetry from Vehicle.GetTelemetry() (never computes physics itself).
-    /// Subclass or attach directly and configure node names matching any GLB asset.
+    /// Reusable, vehicle-independent C# animation controller built on Horizon Engine C-ABI v3/v4.
+    /// Consumes telemetry from <see cref="Vehicle.GetTelemetry"/> (never computes physics itself).
+    /// Configure node-name fields to match any GLB vehicle hierarchy.
     /// </summary>
     public class VehicleVisualController : GameBehaviour
     {
+        /// <summary>Child node name for the steering wheel pivot.</summary>
         [SerializeField] public string SteeringWheelNode = "SteeringWheel_Pivot";
+        /// <summary>Child node name for the front-left steering pivot.</summary>
         [SerializeField] public string WheelFLSteerNode = "FrontLeft_SteeringPivot";
+        /// <summary>Child node name for the front-right steering pivot.</summary>
         [SerializeField] public string WheelFRSteerNode = "FrontRight_SteeringPivot";
+        /// <summary>Child node name for the front-left spinning wheel node.</summary>
         [SerializeField] public string WheelFLSpinNode = "FrontLeft_WheelSpin";
+        /// <summary>Child node name for the front-right spinning wheel node.</summary>
         [SerializeField] public string WheelFRSpinNode = "FrontRight_WheelSpin";
+        /// <summary>Child node name for the rear-left spinning wheel node.</summary>
         [SerializeField] public string WheelRLSpinNode = "RearLeft_WheelSpin";
+        /// <summary>Child node name for the rear-right spinning wheel node.</summary>
         [SerializeField] public string WheelRRSpinNode = "RearRight_WheelSpin";
+        /// <summary>Child node name for the front-left suspension pivot.</summary>
         [SerializeField] public string SuspensionFLNode = "Suspension_FL_Pivot";
+        /// <summary>Child node name for the front-right suspension pivot.</summary>
         [SerializeField] public string SuspensionFRNode = "Suspension_FR_Pivot";
+        /// <summary>Child node name for the rear-left suspension pivot.</summary>
         [SerializeField] public string SuspensionRLNode = "Suspension_RL_Pivot";
+        /// <summary>Child node name for the rear-right suspension pivot.</summary>
         [SerializeField] public string SuspensionRRNode = "Suspension_RR_Pivot";
+        /// <summary>Child node name for the left door hinge pivot.</summary>
         [SerializeField] public string LeftDoorNode = "Door_Left_Pivot";
+        /// <summary>Child node name for the right door hinge pivot.</summary>
         [SerializeField] public string RightDoorNode = "Door_Right_Pivot";
+        /// <summary>Child node name for the bonnet/hood hinge pivot.</summary>
         [SerializeField] public string BonnetNode = "Bonnet_Pivot";
+        /// <summary>Child node name for the boot/trunk hinge pivot.</summary>
         [SerializeField] public string BootNode = "Boot_Pivot";
+        /// <summary>Child node name for the accelerator pedal pivot.</summary>
         [SerializeField] public string AcceleratorPedalNode = "Pedal_Accelerator_Pivot";
+        /// <summary>Child node name for the brake pedal pivot.</summary>
         [SerializeField] public string BrakePedalNode = "Pedal_Brake_Pivot";
+        /// <summary>Child node name for the gear selector lever pivot.</summary>
         [SerializeField] public string GearLeverNode = "GearSelector_Pivot";
+        /// <summary>Child node name for the speedometer needle pivot.</summary>
         [SerializeField] public string SpeedometerNeedleNode = "Speedometer_Needle";
+        /// <summary>Child node name for the tachometer needle pivot.</summary>
         [SerializeField] public string TachometerNeedleNode = "Tachometer_Needle";
 
+        /// <summary>Speed value in km/h mapped to full speedometer deflection.</summary>
         [SerializeField] public float MaxSpeedKmh = 240f;
+        /// <summary>Engine RPM mapped to full tachometer deflection.</summary>
         [SerializeField] public float MaxEngineRpm = 8000f;
+        /// <summary>Maximum steering wheel rotation angle in degrees each direction.</summary>
         [SerializeField] public float SteeringWheelMaxDeg = 360f;
+        /// <summary>Maximum opening angle for doors in degrees.</summary>
         [SerializeField] public float DoorOpenDeg = 68f;
+        /// <summary>Maximum opening angle for the bonnet in degrees.</summary>
         [SerializeField] public float BonnetOpenDeg = 60f;
+        /// <summary>Maximum opening angle for the boot in degrees.</summary>
         [SerializeField] public float BootOpenDeg = 58f;
+        /// <summary>When <c>true</c>, polls <see cref="Vehicle.GetTelemetry"/> automatically during <see cref="Update"/>.</summary>
         [SerializeField] public bool AutoReadVehicleTelemetry = true;
 
-        // Public animation targets (drivable directly from gameplay scripts or AI)
+        /// <summary>Normalized steering input target (<c>-1..1</c>).</summary>
         public float SteeringInput;
+        /// <summary>Normalized throttle input target (<c>0..1</c>).</summary>
         public float ThrottleInput;
+        /// <summary>Normalized brake input target (<c>0..1</c>).</summary>
         public float BrakeInput;
+        /// <summary>Displayed vehicle speed in km/h.</summary>
         public float VehicleSpeedKmh;
+        /// <summary>Displayed engine speed in RPM.</summary>
         public float EngineRpm;
+        /// <summary>Active gear index (default <c>1</c>).</summary>
         public int Gear = 1;
+        /// <summary>Normalized left door opening target (<c>0..1</c>).</summary>
         public float LeftDoorTarget;
+        /// <summary>Normalized right door opening target (<c>0..1</c>).</summary>
         public float RightDoorTarget;
+        /// <summary>Normalized bonnet opening target (<c>0..1</c>).</summary>
         public float BonnetTarget;
+        /// <summary>Normalized boot opening target (<c>0..1</c>).</summary>
         public float BootTarget;
+        /// <summary>Headlight toggle state.</summary>
         public bool HeadlightState;
+        /// <summary>Active turn-signal or hazard mode.</summary>
         public VehicleIndicatorMode IndicatorState;
 
         private VehiclePartRig steeringWheel;
@@ -195,17 +266,32 @@ namespace Horizon.Core
         private VehiclePartRig speedNeedle, tachNeedle;
         private bool bound;
 
+        /// <summary>Sets the left door target to open (<c>1.0</c>).</summary>
         public void OpenLeftDoor() => LeftDoorTarget = 1f;
+        /// <summary>Sets the left door target to closed (<c>0.0</c>).</summary>
         public void CloseLeftDoor() => LeftDoorTarget = 0f;
+        /// <summary>Sets the right door target to open (<c>1.0</c>).</summary>
         public void OpenRightDoor() => RightDoorTarget = 1f;
+        /// <summary>Sets the right door target to closed (<c>0.0</c>).</summary>
         public void CloseRightDoor() => RightDoorTarget = 0f;
+        /// <summary>Sets the bonnet target to open (<c>1.0</c>).</summary>
         public void OpenBonnet() => BonnetTarget = 1f;
+        /// <summary>Sets the bonnet target to closed (<c>0.0</c>).</summary>
         public void CloseBonnet() => BonnetTarget = 0f;
+        /// <summary>Sets the boot target to open (<c>1.0</c>).</summary>
         public void OpenBoot() => BootTarget = 1f;
+        /// <summary>Sets the boot target to closed (<c>0.0</c>).</summary>
         public void CloseBoot() => BootTarget = 0f;
+
+        /// <summary>Sets the headlight state.</summary>
+        /// <param name="on"><c>true</c> to turn headlights on.</param>
         public void SetHeadlights(bool on) => HeadlightState = on;
+
+        /// <summary>Sets the active indicator or hazard mode.</summary>
+        /// <param name="mode">Desired indicator mode.</param>
         public void SetIndicators(VehicleIndicatorMode mode) => IndicatorState = mode;
 
+        /// <summary>Binds all configured child node names under <see cref="GameBehaviour.Entity"/>.</summary>
         public void BindParts()
         {
             if (!Entity.IsValid) return;
@@ -232,11 +318,13 @@ namespace Horizon.Core
             bound = true;
         }
 
+        /// <inheritdoc/>
         public override void Start()
         {
             BindParts();
         }
 
+        /// <inheritdoc/>
         public override void Update(float deltaTime)
         {
             if (!bound) BindParts();

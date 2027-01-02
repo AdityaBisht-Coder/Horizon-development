@@ -519,7 +519,7 @@ endif()
 
 add_executable(WorldAndGameTest tests/WorldAndGameTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
 target_include_directories(WorldAndGameTest PRIVATE include external/glad/include external/stb external/cgltf)
-target_link_libraries(WorldAndGameTest PRIVATE OpenGL::GL)
+target_link_libraries(WorldAndGameTest PRIVATE OpenGL::GL imgui)
 if(HORIZON_ENABLE_JOLT)
     target_link_libraries(WorldAndGameTest PRIVATE HorizonJolt)
 endif()
@@ -619,7 +619,7 @@ target_link_libraries(MaterialAssetTest PRIVATE OpenGL::GL)
 if(ROSLYN_CSC AND DOTNET_SHARED_DIRS)
     add_executable(ScriptingTest tests/ScriptingTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
     target_include_directories(ScriptingTest PRIVATE include external/glad/include external/stb external/cgltf)
-    target_link_libraries(ScriptingTest PRIVATE OpenGL::GL)
+    target_link_libraries(ScriptingTest PRIVATE OpenGL::GL imgui)
     if(HORIZON_ENABLE_JOLT)
         target_link_libraries(ScriptingTest PRIVATE HorizonJolt)
     endif()
@@ -640,7 +640,7 @@ endif()
 
 add_executable(ProjectOpenHotfixTest tests/ProjectOpenHotfixTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
 target_include_directories(ProjectOpenHotfixTest PRIVATE include external/glad/include external/stb external/cgltf)
-target_link_libraries(ProjectOpenHotfixTest PRIVATE OpenGL::GL)
+target_link_libraries(ProjectOpenHotfixTest PRIVATE OpenGL::GL imgui)
 if(HORIZON_ENABLE_JOLT)
     target_link_libraries(ProjectOpenHotfixTest PRIVATE HorizonJolt)
 endif()
@@ -650,7 +650,7 @@ endif()
 
 add_executable(StabilityV37Test tests/StabilityV37Test.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
 target_include_directories(StabilityV37Test PRIVATE include external/glad/include external/stb external/cgltf)
-target_link_libraries(StabilityV37Test PRIVATE OpenGL::GL)
+target_link_libraries(StabilityV37Test PRIVATE OpenGL::GL imgui)
 if(HORIZON_ENABLE_JOLT)
     target_link_libraries(StabilityV37Test PRIVATE HorizonJolt)
 endif()
@@ -660,7 +660,7 @@ endif()
 
 add_executable(ProjectAndSystemsTest tests/ProjectAndSystemsTest.cpp external/glad/src/gl.c ${HORIZON_CORE_SOURCES})
 target_include_directories(ProjectAndSystemsTest PRIVATE include external/glad/include external/stb external/cgltf)
-target_link_libraries(ProjectAndSystemsTest PRIVATE OpenGL::GL)
+target_link_libraries(ProjectAndSystemsTest PRIVATE OpenGL::GL imgui)
 if(HORIZON_ENABLE_JOLT)
     target_link_libraries(ProjectAndSystemsTest PRIVATE HorizonJolt)
 endif()
@@ -721,7 +721,7 @@ add_executable(AnimationAndCameraV373Test
     ${HORIZON_CORE_SOURCES}
 )
 target_include_directories(AnimationAndCameraV373Test PRIVATE include external/glad/include external/stb external/cgltf)
-target_link_libraries(AnimationAndCameraV373Test PRIVATE OpenGL::GL)
+target_link_libraries(AnimationAndCameraV373Test PRIVATE OpenGL::GL imgui)
 if(HORIZON_ENABLE_JOLT)
     target_link_libraries(AnimationAndCameraV373Test PRIVATE HorizonJolt)
 endif()
@@ -875,7 +875,7 @@ if(HORIZON_ENABLE_JOLT)
         ${HORIZON_CORE_SOURCES}
     )
     target_include_directories(JoltRuntimeTest PRIVATE include external/glad/include external/stb external/cgltf)
-    target_link_libraries(JoltRuntimeTest PRIVATE HorizonJolt OpenGL::GL)
+    target_link_libraries(JoltRuntimeTest PRIVATE HorizonJolt OpenGL::GL imgui)
     if(WIN32)
         target_link_libraries(JoltRuntimeTest PRIVATE winmm psapi)
     endif()
@@ -1147,7 +1147,8 @@ if(HORIZON_ENABLE_JOLT)
         target_compile_options(Phase11AudioAndPhysicsTest PRIVATE /W4)
     endif()
     add_test(NAME Phase11AudioAndPhysicsTest COMMAND Phase11AudioAndPhysicsTest WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-    if(WIN32)
+    option(HORIZON_BUILD_AUDIO_PROBES "Build optional interactive audio device probe tools when sources are present" OFF)
+    if(WIN32 AND HORIZON_BUILD_AUDIO_PROBES AND EXISTS "${CMAKE_SOURCE_DIR}/tools/AudioDeviceProbe/AudioDeviceProbe.cpp")
         add_executable(AudioDeviceProbe
             tools/AudioDeviceProbe/AudioDeviceProbe.cpp
             src/Audio/AudioEngine.cpp
@@ -1182,18 +1183,20 @@ if(HORIZON_ENABLE_JOLT)
         set_tests_properties(HybridAudioBackendTest PROPERTIES
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_FMOD_CORE_LIB_DIR};PATH=path_list_prepend:${_FMOD_STUDIO_LIB_DIR}"
         )
-        add_executable(FmodDeviceProbe
-            tools/FmodDeviceProbe/FmodDeviceProbe.cpp
-            src/Audio/AudioEngine.cpp
-            src/Audio/BuiltInAudioBackend.cpp
-            src/Audio/FmodAudioBackend.cpp
-            src/Audio/AudioBackendFactory.cpp
-            src/Audio/VehicleAudio.cpp
-        )
-        target_include_directories(FmodDeviceProbe PRIVATE include)
-        target_link_libraries(FmodDeviceProbe PRIVATE HorizonFmodDeps winmm mfplat mfreadwrite mfuuid ole32)
-        if(MSVC)
-            target_compile_options(FmodDeviceProbe PRIVATE /W4)
+        if(HORIZON_BUILD_AUDIO_PROBES AND EXISTS "${CMAKE_SOURCE_DIR}/tools/FmodDeviceProbe/FmodDeviceProbe.cpp")
+            add_executable(FmodDeviceProbe
+                tools/FmodDeviceProbe/FmodDeviceProbe.cpp
+                src/Audio/AudioEngine.cpp
+                src/Audio/BuiltInAudioBackend.cpp
+                src/Audio/FmodAudioBackend.cpp
+                src/Audio/AudioBackendFactory.cpp
+                src/Audio/VehicleAudio.cpp
+            )
+            target_include_directories(FmodDeviceProbe PRIVATE include)
+            target_link_libraries(FmodDeviceProbe PRIVATE HorizonFmodDeps winmm mfplat mfreadwrite mfuuid ole32)
+            if(MSVC)
+                target_compile_options(FmodDeviceProbe PRIVATE /W4)
+            endif()
         endif()
     endif()
 endif()

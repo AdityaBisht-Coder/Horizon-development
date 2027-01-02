@@ -1,3 +1,7 @@
+/**
+ * @file PhysicsWorld.hpp
+ * @brief Built-in spatial-hash broadphase, AABB/Sphere/Capsule narrowphase, raycasts, and PhysicsStats.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -9,6 +13,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct CollisionEvent declared in PhysicsWorld.hpp.
     struct CollisionEvent
     {
         std::uint64_t bodyA = 0;
@@ -18,6 +23,7 @@ namespace horizon
         float penetration = 0.0f;
     };
 
+    /// @brief Public struct RaycastHit declared in PhysicsWorld.hpp.
     struct RaycastHit
     {
         std::uint64_t objectId = 0;
@@ -26,6 +32,7 @@ namespace horizon
         Vec3 normal;
     };
 
+    /// @brief Public struct PhysicsStats declared in PhysicsWorld.hpp.
     struct PhysicsStats
     {
         std::size_t totalBodies = 0;
@@ -36,6 +43,7 @@ namespace horizon
         double stepTimeMs = 0.0;
     };
 
+    /// @brief Public class PhysicsWorld declared in PhysicsWorld.hpp.
     class PhysicsWorld
     {
     public:

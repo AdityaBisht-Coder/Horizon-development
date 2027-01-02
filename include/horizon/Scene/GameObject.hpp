@@ -1,3 +1,7 @@
+/**
+ * @file GameObject.hpp
+ * @brief Scene entity holding unique ID, hierarchy parent, and attached components.
+ */
 #pragma once
 
 #include "horizon/Scene/AudioSource.hpp"
@@ -15,6 +19,7 @@
 
 namespace horizon
 {
+    /// @brief Public class GameObject declared in GameObject.hpp.
     class GameObject
     {
     public:

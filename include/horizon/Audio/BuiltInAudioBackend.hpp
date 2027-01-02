@@ -1,3 +1,7 @@
+/**
+ * @file BuiltInAudioBackend.hpp
+ * @brief IAudioBackend implementation wrapping the built-in AudioEngine.
+ */
 #pragma once
 
 #include "horizon/Audio/AudioBackend.hpp"

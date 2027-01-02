@@ -1,0 +1,136 @@
+name: Documentation & Metadata Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.md"
+      - "documentation/**"
+      - ".github/**"
+      - "include/horizon/Core/Version.hpp"
+      - "include/horizon/Assets/AssetRegistry.hpp"
+  pull_request:
+    branches: [main]
+    paths:
+      - "**.md"
+      - "documentation/**"
+      - ".github/**"
+      - "include/horizon/Core/Version.hpp"
+      - "include/horizon/Assets/AssetRegistry.hpp"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-docs:
+    name: Validate Handbook Sources, Version Sync & Links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML parser
+        run: python -m pip install --disable-pip-version-check pyyaml
+
+      - name: Validate GitHub YAML workflows & templates
+        run: |
+          python - <<'PY'
+          import pathlib, yaml
+          files = sorted(pathlib.Path(".github").rglob("*.yml")) + sorted(pathlib.Path(".github").rglob("*.yaml"))
+          assert files, "No YAML files found in .github/"
+          for p in files:
+              data = yaml.safe_load(p.read_text(encoding="utf-8"))
+              assert isinstance(data, dict), f"{p}: top-level YAML must be a mapping"
+              print(f"OK YAML: {p}")
+          PY
+
+      - name: Compile-check handbook Python sources
+        run: |
+          python -m py_compile documentation/build_handbook.py documentation/diagrams/horizon_diagrams.py documentation/content/*.py documentation/content_v2/*.py
+          echo "OK Python syntax"
+
+      - name: Check version/ABI/registry factual consistency & local Markdown links
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+
+          ver_txt = pathlib.Path("include/horizon/Core/Version.hpp").read_text(encoding="utf-8")
+          m_ver = re.search(r'kVersionString\s*=\s*"([^"]+)"', ver_txt)
+          m_abi = re.search(r'kScriptingAbiVersion\s*=\s*(\d+)', ver_txt)
+          reg_txt = pathlib.Path("include/horizon/Assets/AssetRegistry.hpp").read_text(encoding="utf-8")
+          m_reg = re.search(r'kAssetRegistryFormatVersion\s*=\s*(\d+)', reg_txt)
+          assert m_ver and m_abi and m_reg, "Failed to parse version constants from headers"
+          ver, abi, reg = m_ver.group(1), m_abi.group(1), m_reg.group(1)
+          print(f"Header truth: version={ver}, ABI={abi}, Registry={reg}")
+
+          errors = []
+          def is_private_local_doc(p: pathlib.Path) -> bool:
+              return p.name.upper().startswith("HORIZON_DRIVE_")
+
+          public_docs = [
+              p for p in sorted(pathlib.Path("docs").rglob("*.md"))
+              if not is_private_local_doc(p)
+          ]
+
+          # Guard against known stale regressions in active docs & handbook builder
+          active_files = [
+              pathlib.Path("README.md"),
+              pathlib.Path("BUILDING.md"),
+              pathlib.Path("CONTRIBUTING.md"),
+              *public_docs,
+              pathlib.Path("documentation/build_handbook.py"),
+              *sorted(pathlib.Path("documentation/content").glob("*.py")),
+              *sorted(pathlib.Path("documentation/content_v2").glob("*.py")),
+          ]
+          for p in active_files:
+              txt = p.read_text(encoding="utf-8")
+              if re.search(r"kScriptingAbiVersion\s*=\s*2\b", txt):
+                  errors.append(f"{p}: stale kScriptingAbiVersion = 2 (expected {abi})")
+              if re.search(r"HORIZON_ASSET_REGISTRY\s+1\b(?!\/)", txt):
+                  errors.append(f"{p}: stale HORIZON_ASSET_REGISTRY 1 (expected {reg})")
+
+          # Verify local relative Markdown links exist across recursive docs/**/*.md
+          link_targets = [
+              pathlib.Path("README.md"),
+              pathlib.Path("BUILDING.md"),
+              pathlib.Path("CONTRIBUTING.md"),
+              pathlib.Path("SECURITY.md"),
+              pathlib.Path("CODE_OF_CONDUCT.md"),
+              pathlib.Path("THIRD_PARTY_NOTICES.md"),
+              pathlib.Path("ATTRIBUTIONS.md"),
+              *public_docs,
+          ]
+          def strip_code(text: str) -> str:
+              text = re.sub(r"```.*?```", "", text, flags=re.S)
+              text = re.sub(r"`[^`]*`", "", text)
+              return text
+
+          link_re = re.compile(r'\]\(([^)]+)\)')
+          for p in link_targets:
+              if not p.exists():
+                  errors.append(f"Missing required doc: {p}")
+                  continue
+              txt = strip_code(p.read_text(encoding="utf-8"))
+              for raw in link_re.findall(txt):
+                  tgt = raw.strip().split("#")[0]
+                  if not tgt or tgt.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  resolved = (p.parent / tgt).resolve()
+                  if not resolved.exists():
+                      errors.append(f"{p}: broken relative link -> {raw}")
+
+          if errors:
+              print("FAILURES:")
+              for e in errors:
+                  print(" -", e)
+              sys.exit(1)
+          print(f"OK: Checked {len(link_targets)} Markdown files and version/ABI/registry guards.")
+          PY

@@ -1,3 +1,7 @@
+/**
+ * @file GltfLoader.hpp
+ * @brief glTF 2.0 and GLB binary model loader backed by vendored cgltf.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -12,6 +16,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct GltfEmbeddedImage declared in GltfLoader.hpp.
     struct GltfEmbeddedImage
     {
         int imageIndex = -1;
@@ -23,6 +28,7 @@ namespace horizon
         std::string error; // Non-empty if decoding failed or MIME type is unsupported
     };
 
+    /// @brief Public struct GltfMaterialInfo declared in GltfLoader.hpp.
     struct GltfMaterialInfo
     {
         std::string name;
@@ -66,6 +72,7 @@ namespace horizon
         std::string resolvedOcclusionKey;
     };
 
+    /// @brief Public struct GltfNodeMesh declared in GltfLoader.hpp.
     struct GltfNodeMesh
     {
         std::string name;
@@ -79,6 +86,7 @@ namespace horizon
         bool hasMesh() const noexcept { return mesh != nullptr; }
     };
 
+    /// @brief Public struct GltfImportData declared in GltfLoader.hpp.
     struct GltfImportData
     {
         std::string sourcePath;
@@ -91,6 +99,7 @@ namespace horizon
         std::size_t totalTriangles = 0;
     };
 
+    /// @brief Public class GltfLoader declared in GltfLoader.hpp.
     class GltfLoader
     {
     public:

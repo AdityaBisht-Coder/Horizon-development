@@ -1,3 +1,7 @@
+/**
+ * @file EditorHistory.hpp
+ * @brief Grouped undo/redo transaction history including material undo patches.
+ */
 #pragma once
 
 #include "horizon/Scene/World.hpp"
@@ -11,6 +15,7 @@ namespace horizon
 {
     // Lightweight sidecar attached to an undo/redo entry when a reusable .hmat
     // asset is edited, keeping World, AssetManager cache, and .hmat on disk in sync.
+    /// @brief Public struct MaterialUndoPatch declared in EditorHistory.hpp.
     struct MaterialUndoPatch
     {
         std::string relativePath;
@@ -18,6 +23,7 @@ namespace horizon
         std::string afterFileContents;
     };
 
+    /// @brief Public class EditorHistory declared in EditorHistory.hpp.
     class EditorHistory
     {
     public:

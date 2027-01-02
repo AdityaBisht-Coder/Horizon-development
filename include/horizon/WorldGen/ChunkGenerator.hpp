@@ -1,3 +1,7 @@
+/**
+ * @file ChunkGenerator.hpp
+ * @brief Deterministic terrain chunk, road strip, and prop instance generator (C++ library).
+ */
 #pragma once
 
 #include "horizon/Renderer/Texture.hpp"
@@ -10,12 +14,14 @@
 
 namespace horizon::worldgen
 {
+    /// @brief Public struct PropInstanceData declared in ChunkGenerator.hpp.
     struct PropInstanceData
     {
         Mat4 transform{};
         Vec3 tint{ 1.0f, 1.0f, 1.0f };
     };
 
+    /// @brief Public struct ChunkData declared in ChunkGenerator.hpp.
     struct ChunkData
     {
         ChunkCoord coord{};
@@ -64,6 +70,7 @@ namespace horizon::worldgen
         double generationMs = 0.0;
     };
 
+    /// @brief Public class ChunkGenerator declared in ChunkGenerator.hpp.
     class ChunkGenerator
     {
     public:

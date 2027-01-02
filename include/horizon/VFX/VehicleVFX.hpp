@@ -1,3 +1,7 @@
+/**
+ * @file VehicleVFX.hpp
+ * @brief Physics-driven tire smoke, dust, skid-mark, brake, and exhaust VFX state.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -13,6 +17,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration VfxParticleKind declared in VehicleVFX.hpp.
     enum class VfxParticleKind : std::uint8_t
     {
         TyreSmoke = 0,
@@ -25,6 +30,7 @@ namespace horizon
         BrakeDust = 7
     };
 
+    /// @brief Public struct VfxParticle declared in VehicleVFX.hpp.
     struct VfxParticle
     {
         Vec3 position{};
@@ -44,6 +50,7 @@ namespace horizon
     };
 
     // Flat GPU-ready particle instance (40 bytes/instance, tightly packed).
+    /// @brief Public struct ParticleGpuInstance declared in VehicleVFX.hpp.
     struct ParticleGpuInstance
     {
         float posX = 0.0f;
@@ -59,6 +66,7 @@ namespace horizon
     };
 
     // Flat GPU-ready skid mark vertex (32 bytes/vertex, 6 vertices per segment).
+    /// @brief Public struct SkidGpuVertex declared in VehicleVFX.hpp.
     struct SkidGpuVertex
     {
         float posX = 0.0f;
@@ -71,6 +79,7 @@ namespace horizon
         float edgeU = 0.0f; // -1..+1 across tyre width for feathered tread profile
     };
 
+    /// @brief Public struct VehicleVfxConfig declared in VehicleVFX.hpp.
     struct VehicleVfxConfig
     {
         std::size_t maxParticles = 1024;
@@ -122,6 +131,7 @@ namespace horizon
         [[nodiscard]] static VehicleVfxConfig defaultVehicle();
     };
 
+    /// @brief Public struct VehicleVfxDiagnostics declared in VehicleVFX.hpp.
     struct VehicleVfxDiagnostics
     {
         std::size_t activeParticles = 0;
@@ -157,6 +167,7 @@ namespace horizon
     };
 
     // Headless, zero-allocation (post-configure), deterministic physics-driven VFX simulation.
+    /// @brief Public class VehicleVFXSystem declared in VehicleVFX.hpp.
     class VehicleVFXSystem
     {
     public:

@@ -1,3 +1,7 @@
+/**
+ * @file ScriptComponent.hpp
+ * @brief Attached C# script reference and persisted SerializeField values.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -9,6 +13,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct SerializedScriptField declared in ScriptComponent.hpp.
     struct SerializedScriptField
     {
         std::string name;
@@ -20,6 +25,7 @@ namespace horizon
         Vec3 vec3Value;
     };
 
+    /// @brief Public struct ScriptComponent declared in ScriptComponent.hpp.
     struct ScriptComponent
     {
         std::string typeName;

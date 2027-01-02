@@ -1,3 +1,7 @@
+/**
+ * @file ViewportInteraction.hpp
+ * @brief Viewport ray picking, rectangle bounds, snap settings, and gizmo basis helpers.
+ */
 #pragma once
 
 #include "horizon/Camera.hpp"
@@ -12,6 +16,7 @@ namespace horizon
 {
     // Strict priority state machine governing viewport input (v0.32+).
     // Priority order: Active Gizmo Drag > Camera Orbit/Pan > Object Selection > Editor UI.
+    /// @brief Public enumeration ViewportInteractionMode declared in ViewportInteraction.hpp.
     enum class ViewportInteractionMode
     {
         Idle = 0,
@@ -21,6 +26,7 @@ namespace horizon
         ObjectPick
     };
 
+    /// @brief Public struct ViewportRect declared in ViewportInteraction.hpp.
     struct ViewportRect
     {
         float x = 0.0f;
@@ -29,6 +35,7 @@ namespace horizon
         float height = 1.0f;
     };
 
+    /// @brief Public struct ViewportSnapSettings declared in ViewportInteraction.hpp.
     struct ViewportSnapSettings
     {
         bool enabled = false;
@@ -37,12 +44,14 @@ namespace horizon
         float scale = 0.1f;
     };
 
+    /// @brief Public struct ScreenPoint declared in ViewportInteraction.hpp.
     struct ScreenPoint
     {
         float x = 0.0f;
         float y = 0.0f;
     };
 
+    /// @brief Public struct PickResult declared in ViewportInteraction.hpp.
     struct PickResult
     {
         std::uint64_t objectId = 0;
@@ -52,12 +61,14 @@ namespace horizon
         bool hit() const noexcept { return objectId != 0; }
     };
 
+    /// @brief Public struct GizmoBasis declared in ViewportInteraction.hpp.
     struct GizmoBasis
     {
         std::array<Vec3, 3> axes{ Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1) };
         float scale = 1.0f;
     };
 
+    /// @brief Public class ViewportInteraction declared in ViewportInteraction.hpp.
     class ViewportInteraction
     {
     public:

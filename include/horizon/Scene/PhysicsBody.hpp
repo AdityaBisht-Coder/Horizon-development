@@ -1,3 +1,7 @@
+/**
+ * @file PhysicsBody.hpp
+ * @brief Entity physics body type and collider shape component.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -6,6 +10,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration BodyType declared in PhysicsBody.hpp.
     enum class BodyType
     {
         Static,
@@ -13,6 +18,7 @@ namespace horizon
         Kinematic
     };
 
+    /// @brief Public enumeration ColliderShape declared in PhysicsBody.hpp.
     enum class ColliderShape
     {
         Box,
@@ -20,6 +26,7 @@ namespace horizon
         Capsule
     };
 
+    /// @brief Public struct PhysicsBody declared in PhysicsBody.hpp.
     struct PhysicsBody
     {
         bool enabled = false;
