@@ -1147,7 +1147,8 @@ if(HORIZON_ENABLE_JOLT)
         target_compile_options(Phase11AudioAndPhysicsTest PRIVATE /W4)
     endif()
     add_test(NAME Phase11AudioAndPhysicsTest COMMAND Phase11AudioAndPhysicsTest WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-    if(WIN32)
+    option(HORIZON_BUILD_AUDIO_PROBES "Build optional interactive audio device probe tools when sources are present" OFF)
+    if(WIN32 AND HORIZON_BUILD_AUDIO_PROBES AND EXISTS "${CMAKE_SOURCE_DIR}/tools/AudioDeviceProbe/AudioDeviceProbe.cpp")
         add_executable(AudioDeviceProbe
             tools/AudioDeviceProbe/AudioDeviceProbe.cpp
             src/Audio/AudioEngine.cpp
@@ -1182,18 +1183,20 @@ if(HORIZON_ENABLE_JOLT)
         set_tests_properties(HybridAudioBackendTest PROPERTIES
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_FMOD_CORE_LIB_DIR};PATH=path_list_prepend:${_FMOD_STUDIO_LIB_DIR}"
         )
-        add_executable(FmodDeviceProbe
-            tools/FmodDeviceProbe/FmodDeviceProbe.cpp
-            src/Audio/AudioEngine.cpp
-            src/Audio/BuiltInAudioBackend.cpp
-            src/Audio/FmodAudioBackend.cpp
-            src/Audio/AudioBackendFactory.cpp
-            src/Audio/VehicleAudio.cpp
-        )
-        target_include_directories(FmodDeviceProbe PRIVATE include)
-        target_link_libraries(FmodDeviceProbe PRIVATE HorizonFmodDeps winmm mfplat mfreadwrite mfuuid ole32)
-        if(MSVC)
-            target_compile_options(FmodDeviceProbe PRIVATE /W4)
+        if(HORIZON_BUILD_AUDIO_PROBES AND EXISTS "${CMAKE_SOURCE_DIR}/tools/FmodDeviceProbe/FmodDeviceProbe.cpp")
+            add_executable(FmodDeviceProbe
+                tools/FmodDeviceProbe/FmodDeviceProbe.cpp
+                src/Audio/AudioEngine.cpp
+                src/Audio/BuiltInAudioBackend.cpp
+                src/Audio/FmodAudioBackend.cpp
+                src/Audio/AudioBackendFactory.cpp
+                src/Audio/VehicleAudio.cpp
+            )
+            target_include_directories(FmodDeviceProbe PRIVATE include)
+            target_link_libraries(FmodDeviceProbe PRIVATE HorizonFmodDeps winmm mfplat mfreadwrite mfuuid ole32)
+            if(MSVC)
+                target_compile_options(FmodDeviceProbe PRIVATE /W4)
+            endif()
         endif()
     endif()
 endif()
