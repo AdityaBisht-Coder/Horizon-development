@@ -1,3 +1,7 @@
+/**
+ * @file CityMapLoader.hpp
+ * @brief Static city mesh and collision loader with clean unload parity.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"

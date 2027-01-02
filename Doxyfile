@@ -1,0 +1,89 @@
+# Doxygen configuration for Horizon Engine (v0.39.2)
+# Run from repository root:
+#   doxygen Doxyfile
+# Output:
+#   build/docs/cpp/html/index.html
+
+PROJECT_NAME           = "Horizon Engine"
+PROJECT_NUMBER         = "0.39.2"
+PROJECT_BRIEF          = "Lightweight C++20, OpenGL 3.3 Core & C# CoreCLR (ABI v4) 3D Game Engine"
+OUTPUT_DIRECTORY       = build/docs/cpp
+CREATE_SUBDIRS         = NO
+ALLOW_UNICODE_NAMES    = YES
+OUTPUT_LANGUAGE        = English
+
+# Input discovery (public headers only — exclude internals, vendor, and proprietary assets)
+INPUT                  = docs/api/doxygen-mainpage.md \
+                         include/horizon
+FILE_PATTERNS          = *.hpp *.h *.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = docs/api/doxygen-mainpage.md
+EXCLUDE_PATTERNS       = */external/* */third_party/* */apps/* */benchmarks/* */build/* */dist/*
+EXCLUDE_SYMBOLS        = *::detail *::detail::*
+
+# Extraction policy
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_PROTECTED      = NO
+EXTRACT_PACKAGE        = NO
+EXTRACT_STATIC         = YES
+EXTRACT_LOCAL_CLASSES  = NO
+EXTRACT_ANON_NSPACES   = NO
+HIDE_UNDOC_MEMBERS     = NO
+HIDE_UNDOC_CLASSES     = NO
+SHOW_INCLUDE_FILES     = YES
+JAVADOC_AUTOBRIEF      = YES
+QT_AUTOBRIEF           = NO
+MULTILINE_CPP_IS_BRIEF = NO
+BUILTIN_STL_SUPPORT    = YES
+CASE_SENSE_NAMES       = NO
+SORT_MEMBER_DOCS       = YES
+SORT_BRIEF_DOCS        = NO
+INLINE_INFO            = YES
+
+# Markdown & cross-referencing
+MARKDOWN_SUPPORT       = YES
+TOC_INCLUDE_HEADINGS   = 3
+AUTOLINK_SUPPORT       = YES
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+REFERENCES_LINK_SOURCE = YES
+ALPHABETICAL_INDEX     = YES
+
+# Output formats
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+HTML_FILE_EXTENSION    = .html
+HTML_COLORSTYLE        = DARK
+HTML_DYNAMIC_SECTIONS  = YES
+GENERATE_TREEVIEW      = YES
+SEARCHENGINE           = YES
+SERVER_BASED_SEARCH    = NO
+GENERATE_LATEX         = NO
+GENERATE_MAN           = NO
+GENERATE_XML           = NO
+
+# Diagrams (built-in class/collaboration diagrams always on; Graphviz dot optional via HAVE_DOT=YES)
+HAVE_DOT               = NO
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = YES
+GROUP_GRAPHS           = YES
+INCLUDE_GRAPH          = YES
+INCLUDED_BY_GRAPH      = YES
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+GRAPHICAL_HIERARCHY    = YES
+DIRECTORY_GRAPH        = YES
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+
+# Warnings & hygiene
+QUIET                  = NO
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = NO
+WARN_FORMAT            = "$file:$line: $text"

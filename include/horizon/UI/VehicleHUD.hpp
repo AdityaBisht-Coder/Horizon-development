@@ -1,3 +1,7 @@
+/**
+ * @file VehicleHUD.hpp
+ * @brief Classic analog instrument cluster and telemetry HUD configuration.
+ */
 #pragma once
 
 #include "horizon/Camera/VehicleCameraController.hpp"
@@ -17,6 +21,7 @@ namespace horizon
     struct TextureData;
 
     // Configurable ranges, needle dynamics, and interior dial styling (no scattered magic numbers).
+    /// @brief Public struct VehicleHUDConfig declared in VehicleHUD.hpp.
     struct VehicleHUDConfig
     {
         float maxSpeedKmh = 240.0f;
@@ -49,6 +54,7 @@ namespace horizon
     };
 
     // Real vehicle lighting tell-tale states (forwarded from VehicleLightingController).
+    /// @brief Public struct VehicleHUDLightingInputs declared in VehicleHUD.hpp.
     struct VehicleHUDLightingInputs
     {
         bool headlightsOn = false;
@@ -60,6 +66,7 @@ namespace horizon
     };
 
     // Authoritative, camera-independent vehicle instrument snapshot collected once per frame.
+    /// @brief Public struct VehicleInstrumentData declared in VehicleHUD.hpp.
     struct VehicleInstrumentData
     {
         float speedKmhMagnitude = 0.0f;      // Always >= 0 (from authoritative t.speedKmh / signed velocity)
@@ -82,6 +89,7 @@ namespace horizon
 
     // Smoothed needle animation state shared across Chase, Free, and Interior cameras.
     // Never resets on camera-mode switch.
+    /// @brief Public struct VehicleGaugeState declared in VehicleHUD.hpp.
     struct VehicleGaugeState
     {
         float speedDisplayKmh = 0.0f;
@@ -97,6 +105,7 @@ namespace horizon
         bool initialized = false;
     };
 
+    /// @brief Public struct InteriorDashboardStatus declared in VehicleHUD.hpp.
     struct InteriorDashboardStatus
     {
         bool speedoDialBound = false;
@@ -110,6 +119,7 @@ namespace horizon
 
     // Modular classic sports-car HUD & instrument cluster controller.
     // Pure C++20 core (zero GL/ImGui headers) so unit tests run headlessly.
+    /// @brief Public class VehicleHUD declared in VehicleHUD.hpp.
     class VehicleHUD
     {
     public:
@@ -178,6 +188,7 @@ namespace horizon
     // Screen-space classic sports-car ImGui renderer (implemented in src/UI/VehicleHudImGui.cpp).
     // - Chase / Free modes: complete screen-space analog speedometer, tachometer, gear, digital readouts & tell-tales.
     // - Interior mode: compact supporting gear/warning/lighting strip ONLY (NO duplicate speedometer or tachometer).
+    /// @brief Public class VehicleHudRenderer declared in VehicleHUD.hpp.
     class VehicleHudRenderer
     {
     public:

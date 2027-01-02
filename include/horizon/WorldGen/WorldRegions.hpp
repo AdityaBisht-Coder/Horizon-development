@@ -1,3 +1,7 @@
+/**
+ * @file WorldRegions.hpp
+ * @brief Regional lake, tarn, road class, and graph node definitions.
+ */
 #pragma once
 // Phase 10: the designed geography around the city. Everything here is a pure function of world
 // coordinates and the seed, so chunks can be generated in any order on any thread.
@@ -40,6 +44,7 @@ namespace horizon::worldgen::regions
     inline float westStreamX(float z) noexcept { return -1180.0f + 70.0f * std::sin(z / 210.0f + 1.3f) + 24.0f * std::sin(z / 71.0f); }
     struct Lake { float x, z, r; };
     inline constexpr Lake kLakes[2] = { { 900.0f, 1130.0f, 210.0f }, { -360.0f, 1140.0f, 75.0f } };
+    /// @brief Public struct Tarn declared in WorldRegions.hpp.
     struct Tarn { float x, z, r, level; };                  // mountain water above sea level
     inline constexpr Tarn kTarns[2] = { { -110.0f, -1745.0f, 34.0f, 122.0f }, { 640.0f, -1735.0f, 28.0f, 138.0f } };
 
@@ -145,6 +150,7 @@ namespace horizon::worldgen::regions
     inline constexpr float kMaxGrade[4] = { 0.08f, 0.075f, 0.09f, 0.11f };
 
     struct Sample { float x, y, z, tx, tz, hw, bank; RoadClass cls; bool bridge; };
+    /// @brief Public struct Edge declared in WorldRegions.hpp.
     struct Edge { int a, b, first, count; float length; };  // samples[first .. first+count)
     struct Node { float x, z, y; bool fixed; int degree; };
 
@@ -152,8 +158,10 @@ namespace horizon::worldgen::regions
     // A landmark after snapping: a point on a road, its direction, and which side the site is on.
     struct Placed { Site type; int sample; float x, y, z, tx, tz, side, halfWidth; const char* name; };
     // Level paved ground beside a road (car parks, viewpoints, the proving ground).
+    /// @brief Public struct Pad declared in WorldRegions.hpp.
     struct Pad { float cx, cz, y, slope, tx, tz, halfLong, halfWide; };   // y rises by slope per metre along t
 
+    /// @brief Public struct Network declared in WorldRegions.hpp.
     struct Network
     {
         std::vector<Node> nodes;

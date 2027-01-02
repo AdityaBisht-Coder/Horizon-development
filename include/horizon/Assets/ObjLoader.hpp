@@ -1,3 +1,7 @@
+/**
+ * @file ObjLoader.hpp
+ * @brief Wavefront OBJ mesh loader.
+ */
 #pragma once
 
 #include "horizon/Scene/Mesh.hpp"
@@ -7,6 +11,7 @@
 
 namespace horizon
 {
+    /// @brief Public class ObjLoader declared in ObjLoader.hpp.
     class ObjLoader
     {
     public:

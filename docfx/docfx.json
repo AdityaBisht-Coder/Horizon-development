@@ -1,0 +1,51 @@
+{
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": ".",
+          "files": [
+            "Horizon.Core.csproj"
+          ]
+        }
+      ],
+      "dest": "api",
+      "properties": {
+        "TargetFramework": "net8.0"
+      },
+      "disableGitFeatures": true,
+      "disableDefaultFilter": false
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": [
+          "api/**.yml",
+          "api/index.md"
+        ]
+      },
+      {
+        "files": [
+          "index.md",
+          "toc.yml"
+        ]
+      }
+    ],
+    "dest": "../build/docs/csharp/_site",
+    "globalMetadata": {
+      "_appTitle": "Horizon.Core — C# SDK Reference (v0.39.2, ABI v4)",
+      "_appFooter": "Horizon Engine v0.39.2 • MIT License • Managed C# SDK (C-ABI v4)",
+      "_enableSearch": true,
+      "_disableContribution": true
+    },
+    "template": [
+      "default",
+      "modern"
+    ],
+    "fileMetadata": {},
+    "sitemap": {
+      "baseUrl": "https://horizon-development.pages.dev/api/csharp/"
+    }
+  }
+}

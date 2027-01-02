@@ -1,3 +1,7 @@
+/**
+ * @file MaterialAsset.hpp
+ * @brief Reusable .hmat PBR material asset (HORIZON_MATERIAL 1) and texture slot definitions.
+ */
 #pragma once
 
 #include "horizon/Scene/Material.hpp"
@@ -9,18 +13,21 @@ namespace horizon
 {
     inline constexpr int kMaterialAssetFormatVersion = 1;
 
+    /// @brief Public enumeration TextureFilterMode declared in MaterialAsset.hpp.
     enum class TextureFilterMode
     {
         Linear,
         Nearest
     };
 
+    /// @brief Public enumeration TextureWrapMode declared in MaterialAsset.hpp.
     enum class TextureWrapMode
     {
         Repeat,
         ClampToEdge
     };
 
+    /// @brief Public struct MaterialAsset declared in MaterialAsset.hpp.
     struct MaterialAsset
     {
         int formatVersion = kMaterialAssetFormatVersion;

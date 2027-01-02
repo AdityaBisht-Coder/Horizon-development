@@ -1,3 +1,7 @@
+/**
+ * @file Shader.hpp
+ * @brief OpenGL 3.3 Core GLSL shader program wrapper with cached uniform lookups.
+ */
 #pragma once
 
 #include <string>
@@ -5,6 +9,7 @@
 
 namespace horizon
 {
+    /// @brief Compiles, links, binds, and manages uniforms for a GLSL vertex/fragment program.
     class Shader
     {
     public:

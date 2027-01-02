@@ -1,3 +1,7 @@
+/**
+ * @file ScriptInterop.hpp
+ * @brief Stable C-ABI v4 native function table and compile-time layout-checked POD structs.
+ */
 #pragma once
 
 #include <cstdint>
@@ -10,6 +14,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration ScriptFieldType declared in ScriptInterop.hpp.
     enum class ScriptFieldType : std::int32_t
     {
         Float = 0,
@@ -19,6 +24,7 @@ namespace horizon
         Vec3 = 4
     };
 
+    /// @brief Public struct ScriptVec3 declared in ScriptInterop.hpp.
     struct ScriptVec3
     {
         float x = 0.0f;
@@ -26,6 +32,7 @@ namespace horizon
         float z = 0.0f;
     };
 
+    /// @brief Public struct ScriptFieldInfo declared in ScriptInterop.hpp.
     struct ScriptFieldInfo
     {
         char name[64]{};
@@ -33,6 +40,7 @@ namespace horizon
     };
 
     // Vehicle Physics telemetry (ABI v4 — tightly packed 4-byte aligned PODs)
+    /// @brief Public struct ScriptVehicleWheelTelemetry declared in ScriptInterop.hpp.
     struct ScriptVehicleWheelTelemetry
     {
         float compression = 0.0f;
@@ -54,6 +62,7 @@ namespace horizon
         ScriptVec3 contactNormal{};
     };
 
+    /// @brief Public struct ScriptVehicleTelemetry declared in ScriptInterop.hpp.
     struct ScriptVehicleTelemetry
     {
         ScriptVec3 position{};
@@ -80,6 +89,7 @@ namespace horizon
 
     // Stable C-ABI native callback table passed from C++20 to Horizon.Runtime.dll.
     // All entity references use stable uint64_t GameObject IDs (never raw pointers).
+    /// @brief Public struct HorizonNativeApi declared in ScriptInterop.hpp.
     struct HorizonNativeApi
     {
         std::uint32_t abiVersion;
@@ -251,6 +261,7 @@ namespace horizon
     };
 
     // Managed host entry points exported via [UnmanagedCallersOnly] in Horizon.Runtime.dll.
+    /// @brief Public struct ManagedHostFunctions declared in ScriptInterop.hpp.
     struct ManagedHostFunctions
     {
         std::int32_t (HORIZON_SCRIPT_CALL* initialize)(const HorizonNativeApi* api) = nullptr;

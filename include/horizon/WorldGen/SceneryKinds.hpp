@@ -1,3 +1,7 @@
+/**
+ * @file SceneryKinds.hpp
+ * @brief Procedural scenery category enumeration.
+ */
 #pragma once
 // Phase 9 scenery tags.
 //
@@ -12,6 +16,7 @@
 
 namespace horizon::worldgen::scenery
 {
+    /// @brief Public enumeration Kind declared in SceneryKinds.hpp.
     enum class Kind : int
     {
         Natural = 0,

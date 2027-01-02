@@ -1,3 +1,7 @@
+/**
+ * @file CityAndHorizon.hpp
+ * @brief Regional city tile layout helpers.
+ */
 #pragma once
 // Phase 10: the preserved city (loaded from a runtime copy built by tools/convert_city.py) and a
 // coarse horizon mesh so the ranges stay visible beyond the streamed chunks.

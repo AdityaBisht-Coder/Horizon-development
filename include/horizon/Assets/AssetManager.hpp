@@ -1,3 +1,7 @@
+/**
+ * @file AssetManager.hpp
+ * @brief Project asset caching, import/reimport pipeline, GUID-safe rename/move, and diagnostics.
+ */
 #pragma once
 
 #include "horizon/Assets/AssetRegistry.hpp"
@@ -17,6 +21,7 @@ namespace horizon
 {
     class World;
 
+    /// @brief Public struct AssetLoadDiagnostic declared in AssetManager.hpp.
     struct AssetLoadDiagnostic
     {
         std::string key;
@@ -24,6 +29,7 @@ namespace horizon
         std::string message;
     };
 
+    /// @brief Public class AssetManager declared in AssetManager.hpp.
     class AssetManager
     {
     public:

@@ -1,10 +1,15 @@
 
+/**
+ * @file Input.hpp
+ * @brief GLFW-backed keyboard, mouse button, cursor delta, and scroll-wheel polling wrapper.
+ */
 #pragma once
 
 struct GLFWwindow;
 
 namespace horizon
 {
+    /// @brief Polls keyboard, mouse, scroll delta, and cursor-capture state for a GLFW window.
     class Input
     {
     public:

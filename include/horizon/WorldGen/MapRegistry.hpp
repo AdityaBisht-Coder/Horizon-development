@@ -1,3 +1,7 @@
+/**
+ * @file MapRegistry.hpp
+ * @brief Playable map metadata discovery and registry.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -9,6 +13,7 @@
 
 namespace horizon::worldgen
 {
+    /// @brief Public enumeration MapCategory declared in MapRegistry.hpp.
     enum class MapCategory : std::uint8_t
     {
         City = 0,
@@ -23,6 +28,7 @@ namespace horizon::worldgen
     [[nodiscard]] const char* mapCategoryToString(MapCategory category) noexcept;
     [[nodiscard]] bool parseMapCategory(const std::string& text, MapCategory& outCategory) noexcept;
 
+    /// @brief Public enumeration MapColliderMode declared in MapRegistry.hpp.
     enum class MapColliderMode : std::uint8_t
     {
         AllSolidSplit = 0, // Split upward drivable surface (DryAsphalt) vs walls/buildings (Gravel) into 2 static Jolt bodies
@@ -36,6 +42,7 @@ namespace horizon::worldgen
 
     // Data-driven entry describing a playable (or clearly marked future) Horizon Drive environment.
     // Adding a future city or geographical region only requires registering a new .hmap config.
+    /// @brief Public struct MapDefinition declared in MapRegistry.hpp.
     struct MapDefinition
     {
         std::string id;
@@ -84,6 +91,7 @@ namespace horizon::worldgen
         std::string skipMaterialName = "Background"; // Skip sky/backdrop dummy meshes from collision
     };
 
+    /// @brief Public class MapRegistry declared in MapRegistry.hpp.
     class MapRegistry
     {
     public:

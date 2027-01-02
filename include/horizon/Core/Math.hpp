@@ -1,3 +1,7 @@
+/**
+ * @file Math.hpp
+ * @brief Right-handed 3D math primitives (Vec3, Mat4, AABB, Ray) and angle helpers.
+ */
 #pragma once
 
 #include <algorithm>
@@ -6,18 +10,22 @@
 
 namespace horizon
 {
+    /// @brief Mathematical constant pi in single precision.
     inline constexpr float kPi = 3.14159265358979323846f;
 
+    /// @brief Converts an angle from degrees to radians.
     [[nodiscard]] inline constexpr float toRadians(float degrees) noexcept
     {
         return degrees * kPi / 180.0f;
     }
 
+    /// @brief Converts an angle from radians to degrees.
     [[nodiscard]] inline constexpr float toDegrees(float radians) noexcept
     {
         return radians * 180.0f / kPi;
     }
 
+    /// @brief Returns true when two floats differ by at most @p epsilon.
     [[nodiscard]] inline bool nearlyEqual(
         float a,
         float b,
@@ -27,6 +35,7 @@ namespace horizon
         return std::fabs(a - b) <= epsilon;
     }
 
+    /// @brief Three-component floating-point vector in Horizon Engine's right-handed coordinate space.
     struct Vec3
     {
         float x;
@@ -185,6 +194,7 @@ namespace horizon
         return v * scalar;
     }
 
+    /// @brief Column-major 4x4 transformation and projection matrix.
     struct Mat4
     {
         std::array<float, 16> m{};
@@ -429,6 +439,7 @@ namespace horizon
         }
     };
 
+    /// @brief Axis-aligned bounding box defined by minimum and maximum corner points.
     struct AABB
     {
         Vec3 min;
@@ -494,6 +505,7 @@ namespace horizon
         }
     };
 
+    /// @brief Infinite half-line ray with origin and normalized direction vector.
     struct Ray
     {
         Vec3 origin;

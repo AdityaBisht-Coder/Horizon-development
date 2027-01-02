@@ -1,3 +1,7 @@
+/**
+ * @file JoltPhysicsBackend.hpp
+ * @brief Jolt Physics v5.7.0 backend adapter, vehicle configuration, and tyre grip settings.
+ */
 #pragma once
 
 #include "horizon/Physics/PhysicsBackend.hpp"

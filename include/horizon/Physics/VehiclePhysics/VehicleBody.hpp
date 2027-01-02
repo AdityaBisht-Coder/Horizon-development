@@ -1,3 +1,7 @@
+/**
+ * @file VehicleBody.hpp
+ * @brief 6-DOF rigid chassis state for the built-in 120 Hz vehicle physics backend.
+ */
 #pragma once
 
 #include "horizon/Animation/AnimationSystem.hpp"
@@ -8,6 +12,7 @@ namespace horizon
 {
     // 6-DOF rigid-body chassis with semi-implicit Euler integration, world-space inertia tensor,
     // quaternion orientation, and previous-state snapshot for frame-rate-independent interpolation.
+    /// @brief Public class VehicleBody declared in VehicleBody.hpp.
     class VehicleBody
     {
     public:

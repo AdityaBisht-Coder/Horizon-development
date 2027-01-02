@@ -1,3 +1,7 @@
+/**
+ * @file InputMap.hpp
+ * @brief Named input action and axis mapping built on top of raw GLFW polling.
+ */
 #pragma once
 
 #include <string>
@@ -6,6 +10,7 @@
 
 namespace horizon
 {
+    /// @brief Public class InputMap declared in InputMap.hpp.
     class InputMap
     {
     public:

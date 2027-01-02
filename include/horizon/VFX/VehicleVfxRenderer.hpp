@@ -1,3 +1,7 @@
+/**
+ * @file VehicleVfxRenderer.hpp
+ * @brief OpenGL 3.3 renderer for VehicleVFX particles and skid ribbons.
+ */
 #pragma once
 
 #include "horizon/Camera.hpp"
@@ -13,6 +17,7 @@ namespace horizon
     // Lightweight OpenGL 3.3 Core renderer for VehicleVFXSystem.
     // Renders ALL skid marks in 1 batched draw call and ALL particles in 1 instanced draw call.
     // Zero external textures required (uses procedural feathered rubber-tread & soft fBM puff shaders).
+    /// @brief Public class VehicleVfxRenderer declared in VehicleVfxRenderer.hpp.
     class VehicleVfxRenderer
     {
     public:

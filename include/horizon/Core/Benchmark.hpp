@@ -1,3 +1,7 @@
+/**
+ * @file Benchmark.hpp
+ * @brief Automated benchmark scenarios, warm-up/measurement session runner, and CSV/JSON export.
+ */
 #pragma once
 
 #include <cstddef>
@@ -7,17 +11,20 @@
 
 namespace horizon
 {
+    /// @brief Built-in reproducible benchmark scene scenarios.
     enum class BenchmarkScenario
     {
-        Empty,
-        Locomotive55Mesh,
-        LargeObjectCount,
-        TextureHeavy,
-        MaterialHeavy
+        Empty,            ///< Minimal empty baseline scene.
+        Locomotive55Mesh, ///< Multi-mesh textured GLB import stress test.
+        LargeObjectCount, ///< High entity/draw-call scene.
+        TextureHeavy,     ///< High texture-memory and sampling workload.
+        MaterialHeavy     ///< Many unique PBR material switches.
     };
 
+    /// @brief Converts a BenchmarkScenario enum value to its display/export name.
     const char* benchmarkScenarioToString(BenchmarkScenario s) noexcept;
 
+    /// @brief Per-frame measurement recorded during a BenchmarkSession.
     struct BenchmarkSample
     {
         double cpuFrameMs = 0.0;
@@ -29,6 +36,7 @@ namespace horizon
         double workingSetMb = 0.0;
     };
 
+    /// @brief Aggregated statistics for a completed benchmark scenario run.
     struct BenchmarkResult
     {
         std::string scenarioName;
@@ -64,6 +72,7 @@ namespace horizon
         std::string toJson() const;
     };
 
+    /// @brief Stateful runner separating warm-up frames from measured benchmark samples.
     class BenchmarkSession
     {
     public:

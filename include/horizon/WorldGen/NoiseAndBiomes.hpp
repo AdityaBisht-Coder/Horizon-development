@@ -1,9 +1,14 @@
+/**
+ * @file NoiseAndBiomes.hpp
+ * @brief Seeded multi-octave procedural height and biome sampling.
+ */
 #pragma once
 
 #include "horizon/WorldGen/WorldGenConfig.hpp"
 
 namespace horizon::worldgen
 {
+    /// @brief Public class NoiseField declared in NoiseAndBiomes.hpp.
     class NoiseField
     {
     public:

@@ -1,3 +1,7 @@
+/**
+ * @file VehiclePhysics.hpp
+ * @brief Built-in 120 Hz vehicle simulation controller, inputs, debug lines, and telemetry.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -14,6 +18,7 @@
 
 namespace horizon
 {
+    /// @brief Public struct VehicleInputs declared in VehiclePhysics.hpp.
     struct VehicleInputs
     {
         float throttle = 0.0f;  // 0..1
@@ -22,6 +27,7 @@ namespace horizon
         bool handbrake = false;
     };
 
+    /// @brief Public struct VehicleDebugLine declared in VehiclePhysics.hpp.
     struct VehicleDebugLine
     {
         Vec3 start;
@@ -29,6 +35,7 @@ namespace horizon
         Vec3 color;
     };
 
+    /// @brief Public struct VehicleWallSegment declared in VehiclePhysics.hpp.
     struct VehicleWallSegment
     {
         Vec3 a;
@@ -38,6 +45,7 @@ namespace horizon
         float friction = 0.45f;
     };
 
+    /// @brief Public struct VehicleStaticBox declared in VehiclePhysics.hpp.
     struct VehicleStaticBox
     {
         AABB box;
@@ -47,6 +55,7 @@ namespace horizon
     };
 
     // Flat POD telemetry snapshot safe for Editor UI & C# ABI marshaling.
+    /// @brief Public struct VehicleTelemetry declared in VehiclePhysics.hpp.
     struct VehicleTelemetry
     {
         Vec3 position = Vec3(0.0f, 0.0f, 0.0f);
@@ -80,6 +89,7 @@ namespace horizon
     class PhysicsWorld;
 
     // Complete 120 Hz fixed-timestep vehicle dynamics simulation (zero heap allocations inside stepFixed).
+    /// @brief Public class VehiclePhysics declared in VehiclePhysics.hpp.
     class VehiclePhysics
     {
     public:

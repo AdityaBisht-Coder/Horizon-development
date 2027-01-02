@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Horizon.Core</AssemblyName>
+    <RootNamespace>Horizon.Core</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS2023</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\managed\Horizon.Core\Types.cs" Link="Types.cs" />
+    <Compile Include="..\managed\Horizon.Core\EngineApi.cs" Link="EngineApi.cs" />
+    <Compile Include="..\managed\Horizon.Core\VehicleAnimation.cs" Link="VehicleAnimation.cs" />
+  </ItemGroup>
+</Project>

@@ -1,3 +1,7 @@
+/**
+ * @file EnvironmentSystems.hpp
+ * @brief Gribb-Hartmann frustum culling, atmospheric fog settings, and multi-level LOD groups.
+ */
 #pragma once
 
 #include "horizon/Core/Math.hpp"
@@ -18,6 +22,7 @@ namespace horizon
     // -------------------------------------------------------------------------
     // Camera Frustum (Gribb-Hartmann extraction, 6 inward-facing unit planes)
     // -------------------------------------------------------------------------
+    /// @brief Public struct Plane declared in EnvironmentSystems.hpp.
     struct Plane
     {
         Vec3 normal = Vec3(0.0f, 1.0f, 0.0f);
@@ -27,6 +32,7 @@ namespace horizon
         [[nodiscard]] float signedDistance(const Vec3& p) const noexcept;
     };
 
+    /// @brief Public class Frustum declared in EnvironmentSystems.hpp.
     class Frustum
     {
     public:
@@ -56,6 +62,7 @@ namespace horizon
     // -------------------------------------------------------------------------
     // Atmospheric Fog Settings (Linear / Exp / Exp2 + optional height falloff)
     // -------------------------------------------------------------------------
+    /// @brief Public enumeration FogMode declared in EnvironmentSystems.hpp.
     enum class FogMode
     {
         None = 0,
@@ -76,6 +83,7 @@ namespace horizon
         return "None";
     }
 
+    /// @brief Public struct FogSettings declared in EnvironmentSystems.hpp.
     struct FogSettings
     {
         FogMode mode = FogMode::None;
@@ -94,6 +102,7 @@ namespace horizon
     // -------------------------------------------------------------------------
     // Level of Detail (LOD) — Real Mesh-Backed Levels with Hysteresis
     // -------------------------------------------------------------------------
+    /// @brief Public struct LODLevel declared in EnvironmentSystems.hpp.
     struct LODLevel
     {
         std::shared_ptr<Mesh> mesh;
@@ -102,6 +111,7 @@ namespace horizon
         Material material{};        // Optional simplified/impostor material for distant LODs
     };
 
+    /// @brief Public struct LODGroup declared in EnvironmentSystems.hpp.
     struct LODGroup
     {
         std::vector<LODLevel> levels;
@@ -121,6 +131,7 @@ namespace horizon
     // -------------------------------------------------------------------------
     // GPU Instanced Rendering Batch (static & dynamic repeated environment props)
     // -------------------------------------------------------------------------
+    /// @brief Public struct InstanceData declared in EnvironmentSystems.hpp.
     struct InstanceData
     {
         Mat4 model = Mat4::identity();
@@ -135,6 +146,7 @@ namespace horizon
         float tintAndPad[4]{ 1.0f, 1.0f, 1.0f, 1.0f };
     };
 
+    /// @brief Public class InstancedGroup declared in EnvironmentSystems.hpp.
     class InstancedGroup
     {
     public:

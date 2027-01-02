@@ -1,3 +1,7 @@
+/**
+ * @file SceneryMeshes.hpp
+ * @brief Procedural scenery mesh builder and material swatch helpers.
+ */
 #pragma once
 // Phase 9 procedural scenery meshes: buildings, road furniture and extra vegetation.
 // No asset files are needed. Every part takes its colour from one 8x8 palette texture, so a
@@ -16,6 +20,7 @@
 
 namespace horizon::worldgen::scenery
 {
+    /// @brief Public enum Swatch declared in SceneryMeshes.hpp.
     enum Swatch : int
     {
         Bark, DarkWood, PaleWood, LeafDark, LeafMid, LeafLight, Stone, Concrete,
@@ -48,6 +53,7 @@ namespace horizon::worldgen::scenery
         return tex;
     }
 
+    /// @brief Public struct Builder declared in SceneryMeshes.hpp.
     struct Builder
     {
         std::vector<Vertex> verts;

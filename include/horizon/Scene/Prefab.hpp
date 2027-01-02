@@ -1,3 +1,7 @@
+/**
+ * @file Prefab.hpp
+ * @brief Reusable .hprefab serialization and instantiation helpers.
+ */
 #pragma once
 
 #include "horizon/Scene/World.hpp"
@@ -8,6 +12,7 @@
 
 namespace horizon
 {
+    /// @brief Public class Prefab declared in Prefab.hpp.
     class Prefab
     {
     public:

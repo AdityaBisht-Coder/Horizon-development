@@ -1,3 +1,7 @@
+/**
+ * @file EditorPreferences.hpp
+ * @brief Persistent editor preferences and recent project history.
+ */
 #pragma once
 
 #include <cstddef>
@@ -10,6 +14,7 @@ namespace horizon
     inline constexpr int kEditorPreferencesFormatVersion = 1;
     inline constexpr std::size_t kMaxRecentProjects = 10;
 
+    /// @brief Public struct RecentProjectEntry declared in EditorPreferences.hpp.
     struct RecentProjectEntry
     {
         std::string name;
@@ -17,6 +22,7 @@ namespace horizon
         std::string lastOpenedUtc;
     };
 
+    /// @brief Public struct EditorPreferences declared in EditorPreferences.hpp.
     struct EditorPreferences
     {
         int formatVersion = kEditorPreferencesFormatVersion;

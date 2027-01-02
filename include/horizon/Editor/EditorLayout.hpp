@@ -1,3 +1,7 @@
+/**
+ * @file EditorLayout.hpp
+ * @brief Versioned editor panel layout configuration (editor_layout.ini / HORIZON_LAYOUT 1).
+ */
 #pragma once
 
 #include <filesystem>
@@ -7,6 +11,7 @@ namespace horizon
 {
     inline constexpr int kEditorLayoutFormatVersion = 1;
 
+    /// @brief Public struct EditorLayoutConfig declared in EditorLayout.hpp.
     struct EditorLayoutConfig
     {
         int formatVersion = kEditorLayoutFormatVersion;

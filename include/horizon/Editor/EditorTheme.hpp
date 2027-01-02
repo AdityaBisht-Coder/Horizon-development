@@ -1,3 +1,7 @@
+/**
+ * @file EditorTheme.hpp
+ * @brief Horizon Studio Graphite and Antique Brass Dear ImGui color theme.
+ */
 #pragma once
 
 namespace horizon
@@ -20,6 +24,7 @@ namespace horizon
         inline constexpr float kMutedR  = 0.549f, kMutedG  = 0.541f, kMutedB  = 0.518f;
     }
 
+    /// @brief Public class EditorTheme declared in EditorTheme.hpp.
     class EditorTheme
     {
     public:

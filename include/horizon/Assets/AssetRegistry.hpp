@@ -1,3 +1,7 @@
+/**
+ * @file AssetRegistry.hpp
+ * @brief Asset Registry v2 (HORIZON_ASSET_REGISTRY 2) manifest, FNV-1a GUID records, and PathResolver.
+ */
 #pragma once
 
 #include <cstdint>
@@ -8,6 +12,7 @@
 
 namespace horizon
 {
+    /// @brief Public enumeration AssetType declared in AssetRegistry.hpp.
     enum class AssetType
     {
         Unknown,
@@ -25,6 +30,7 @@ namespace horizon
 
     inline constexpr int kAssetRegistryFormatVersion = 2;
 
+    /// @brief Public struct AssetRecord declared in AssetRegistry.hpp.
     struct AssetRecord
     {
         std::string guid;
@@ -39,6 +45,7 @@ namespace horizon
         std::vector<std::string> dependencies;  // Referenced .bin / texture URIs (v0.34+)
     };
 
+    /// @brief Public struct AssetScanReport declared in AssetRegistry.hpp.
     struct AssetScanReport
     {
         std::size_t discovered = 0;
@@ -49,6 +56,7 @@ namespace horizon
         std::vector<std::string> warnings;
     };
 
+    /// @brief Public class PathResolver declared in AssetRegistry.hpp.
     class PathResolver
     {
     public:
@@ -77,6 +85,7 @@ namespace horizon
         );
     };
 
+    /// @brief Public class AssetRegistry declared in AssetRegistry.hpp.
     class AssetRegistry
     {
     public:

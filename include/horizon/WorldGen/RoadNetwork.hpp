@@ -1,3 +1,7 @@
+/**
+ * @file RoadNetwork.hpp
+ * @brief Connected procedural road graph sampling and clearance helpers.
+ */
 #pragma once
 
 #include "horizon/Scene/Mesh.hpp"
@@ -8,6 +12,7 @@
 
 namespace horizon::worldgen
 {
+    /// @brief Public class RoadNetwork declared in RoadNetwork.hpp.
     class RoadNetwork
     {
     public:
