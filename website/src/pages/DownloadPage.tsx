@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, BookOpen, ChevronDown, Download, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Archive, BookOpen, ChevronDown, Download, ExternalLink, FileCheck2, ShieldCheck } from 'lucide-react';
 import { CodeBlock } from '../components/CodeBlock';
 import { FAQ_ITEMS, PREVIOUS_RELEASES, SITE } from '../data/site';
 
@@ -11,192 +11,140 @@ export function DownloadPage() {
       <section className="page-hero">
         <div className="container">
           <div className="eyebrow">Release Center · {SITE.versionTag}</div>
-          <h1>Download Horizon Engine</h1>
+          <h1>Releases &amp; Downloads</h1>
           <p>
-            Free, open source, and MIT licensed. Download the Windows x64 installer or the official
-            57-page PDF handbook—both verified directly from this workspace.
+            Official public MIT releases for Windows x64—FMOD-free with Jolt Physics v5.7.0
+            enabled by default and zero proprietary game assets.
           </p>
         </div>
       </section>
 
       <section className="section-tight">
         <div className="container">
-          <div className="grid grid-2" style={{ marginBottom: '2rem' }}>
-            <div className="card card-static" style={{ borderTop: '3px solid var(--brass)' }}>
-              <span className="pill pill-brass" style={{ marginBottom: '0.8rem' }}>Recommended · Windows x64</span>
-              <h2 style={{ margin: '0 0 0.45rem', color: 'var(--silver-bright)', fontSize: '1.45rem' }}>
+          <div className="grid grid-2" style={{ marginBottom: '1.75rem' }}>
+            <div className="card card-static" style={{ borderTop: '2px solid var(--brass)' }}>
+              <span className="pill pill-brass" style={{ marginBottom: '0.75rem' }}>
+                Latest Stable · Windows x64
+              </span>
+              <h2 style={{ margin: '0 0 0.45rem', color: 'var(--text-bright)', fontSize: '1.4rem' }}>
                 Horizon Engine {SITE.versionTag} Setup
               </h2>
-              <p style={{ marginBottom: '1rem', fontSize: '0.92rem' }}>
-                Official Inno Setup 6.7.3 wizard with .NET 8+ runtime check, selectable components
-                (Core, Examples, Documentation), Start Menu shortcuts, optional Desktop icon, and
-                safe uninstallation that preserves user projects.
+              <p style={{ marginBottom: '0.9rem', fontSize: '0.9rem' }}>
+                Inno Setup 6 wizard hosted directly on GitHub Releases. Includes Horizon Studio,
+                managed C# assemblies, the <code className="inline-code">SkyCollectorCS</code>{' '}
+                example, and .NET 8+ runtime detection.
               </p>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.77rem', color: 'var(--silver-muted)', marginBottom: '1.1rem', wordBreak: 'break-all' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.73rem', color: 'var(--text-muted)', marginBottom: '1rem', wordBreak: 'break-all' }}>
                 <div>File: {SITE.installerName}</div>
                 <div>Size: {SITE.installerSize}</div>
                 <div>SHA-256: {SITE.installerSha256}</div>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-                <a href={SITE.installerFile} download={SITE.installerName} className="btn btn-primary">
-                  <Download size={16} /> Download Installer
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+                <a href={SITE.installerUrl} className="btn btn-primary btn-sm">
+                  <Download size={15} /> Download Installer
                 </a>
-                <a href={SITE.releasesUrl} target="_blank" rel="noreferrer" className="btn btn-secondary">
-                  GitHub Releases <ExternalLink size={14} />
+                <a href={SITE.checksumsUrl} className="btn btn-secondary btn-sm">
+                  <FileCheck2 size={14} /> Checksums
+                </a>
+                <a href={SITE.releaseV0392Url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+                  Release Page <ExternalLink size={12} />
                 </a>
               </div>
             </div>
 
             <div className="card card-static">
-              <span className="pill" style={{ marginBottom: '0.8rem' }}>Official Documentation · PDF</span>
-              <h2 style={{ margin: '0 0 0.45rem', color: 'var(--silver-bright)', fontSize: '1.45rem' }}>
+              <span className="pill" style={{ marginBottom: '0.75rem' }}>Official Documentation · PDF</span>
+              <h2 style={{ margin: '0 0 0.45rem', color: 'var(--text-bright)', fontSize: '1.4rem' }}>
                 Official Handbook {SITE.versionTag}
               </h2>
-              <p style={{ marginBottom: '1rem', fontSize: '0.92rem' }}>
-                35 chapters across 8 parts—updated for v0.37.1 with Welcome Screen, Asset Browser,
-                Material Editor (.hmat), async GPU Profiler &amp; Benchmarks, transactional project opening,
-                viewport camera, ray-based object picking, Move/Rotate/Scale gizmos, undo/redo, PBR rendering,
-                spatial-grid physics, C++20, C# scripting, tutorial, and API reference.
+              <p style={{ marginBottom: '0.9rem', fontSize: '0.9rem' }}>
+                58-page technical reference covering installation, Horizon Studio workflows,
+                rendering, PBR materials, asset registry v2, physics, audio, C++20, and C# scripting.
               </p>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.77rem', color: 'var(--silver-muted)', marginBottom: '1.1rem', wordBreak: 'break-all' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.73rem', color: 'var(--text-muted)', marginBottom: '1rem', wordBreak: 'break-all' }}>
                 <div>File: {SITE.handbookName}</div>
                 <div>Size: {SITE.handbookSize}</div>
                 <div>SHA-256: {SITE.handbookSha256}</div>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-                <a href={SITE.handbookFile} download={SITE.handbookName} className="btn btn-secondary">
-                  <BookOpen size={16} /> Download PDF Handbook
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+                <a href={SITE.handbookFile} download={SITE.handbookName} className="btn btn-secondary btn-sm">
+                  <BookOpen size={14} /> Download PDF
                 </a>
-                <a href={SITE.repoUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">
-                  Source Code <ExternalLink size={14} />
+                <a href={SITE.handbookReleaseUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+                  GitHub Mirror <ExternalLink size={12} />
                 </a>
               </div>
             </div>
           </div>
 
           <div className="callout callout-warn">
-            <strong>Unsigned Development Build &amp; Hosting Note:</strong> The local installer is not yet
-            Authenticode code-signed, so Windows SmartScreen may show an unknown publisher prompt. Always
-            verify the SHA-256 hash or compile from source using <code className="inline-code">tools/build_installer.ps1</code>.
+            <strong>Unsigned Community Build:</strong> The Windows installer is not yet Authenticode
+            code-signed, so SmartScreen may display an unknown publisher prompt. Verify the SHA-256
+            checksum or compile from source using <code className="inline-code">BUILDING.md</code>.
           </div>
 
-          <h2 style={{ margin: '2.25rem 0 0.75rem', color: 'var(--silver-bright)' }}>System Requirements</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Requirement</th>
-                  <th>Minimum Verified</th>
-                  <th>Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>Operating System</strong></td>
-                  <td>Windows 10 / 11 (64-bit x64)</td>
-                  <td>Enforced by installer.</td>
-                </tr>
-                <tr>
-                  <td><strong>Graphics GPU</strong></td>
-                  <td>OpenGL 3.3 Core compatible</td>
-                  <td>Supports integrated Intel graphics (use Low preset for oldest GPUs).</td>
-                </tr>
-                <tr>
-                  <td><strong>Runtime Dependency</strong></td>
-                  <td>.NET 8.0 (x64) Runtime or newer major (.NET 9/10)</td>
-                  <td>
-                    Required for CoreCLR C# hosting (<a href={SITE.dotnetUrl} target="_blank" rel="noreferrer">Official Microsoft download</a>). Full SDK is NOT required to run.
-                  </td>
-                </tr>
-                <tr>
-                  <td><strong>Optional Script Compiler</strong></td>
-                  <td>VS Build Tools Roslyn <code className="inline-code">csc.exe</code> or .NET SDK</td>
-                  <td>Only needed when compiling new C# scripts or building C++ source.</td>
-                </tr>
-              </tbody>
-            </table>
+          <h2 style={{ margin: '2.25rem 0 0.7rem', color: 'var(--text-bright)' }}>
+            Release Notes — {SITE.versionTag}
+          </h2>
+          <div className="card card-static">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+              <ShieldCheck size={17} style={{ color: 'var(--brass-bright)' }} />
+              <h3 style={{ margin: 0 }}>Jolt Physics Runtime Connection &amp; Vehicle Dynamics</h3>
+            </div>
+            <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.25rem', color: 'var(--text)', fontSize: '0.9rem' }}>
+              <li>Connected <code className="inline-code">HorizonJolt</code> (Jolt Physics v5.7.0, MIT) directly to <code className="inline-code">ScriptEngine</code> via an isolated PIMPL state with zero Jolt header leaks.</li>
+              <li>Added <code className="inline-code">--physics horizon|jolt</code> CLI flag and Editor backend selector; built-in Horizon Physics remains the default with zero silent fallback.</li>
+              <li>Fixed Jolt anti-roll bar stiffness units, applied lateral tire forces at the contact patch, and regularized low-speed longitudinal slip.</li>
+              <li>Preserved <code className="inline-code">kScriptingAbiVersion = 4</code>, <code className="inline-code">HORIZON_SCENE 2</code>, and <code className="inline-code">.hveh</code> compatibility across all C# scripts.</li>
+            </ul>
+            <div style={{ marginTop: '0.9rem' }}>
+              <a href={SITE.changelogUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+                Full CHANGELOG.md <ExternalLink size={12} />
+              </a>
+            </div>
           </div>
 
-          <h2 style={{ margin: '2.25rem 0 0.75rem', color: 'var(--silver-bright)' }}>Quick Install &amp; Build Commands</h2>
+          <h2 style={{ margin: '2.25rem 0 0.7rem', color: 'var(--text-bright)' }}>Build Requirements &amp; Quick Start</h2>
           <CodeBlock
             lang="powershell"
-            label="Verify .NET runtime & build from source"
-            code={`dotnet --list-runtimes\n\n# Or build Horizon Engine v${SITE.version} from source (x64 Native Tools prompt)\ncmake -S . -B build/release -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release\ncmake --build build/release\nctest --test-dir build/release --output-on-failure`}
+            label="Verify checksum, .NET runtime, or build from source"
+            code={`Get-FileHash .\\HorizonEngine-${SITE.version}-Setup.exe -Algorithm SHA256\ndotnet --list-runtimes\n\n# Build public MIT Release from source (x64 Native Tools prompt)\ncmake -S . -B build/release_nofmod -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DHORIZON_ENABLE_FMOD=OFF\ncmake --build build/release_nofmod --target Horizon`}
           />
 
-          <div className="card card-static" style={{ marginTop: '2rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <ShieldCheck size={18} style={{ color: 'var(--brass-bright)' }} />
-              <h3 style={{ margin: 0 }}>Release Notes — {SITE.versionTag} (Complete Viewport Interaction System)</h3>
-            </div>
-            <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.25rem', color: 'var(--silver)', fontSize: '0.92rem' }}>
-              <li>Pivot-based camera controls: RMB orbit (clamped ±89°), MMB pan, wheel zoom, <code className="inline-code">F</code> focus, and <code className="inline-code">Home</code> reset—hover never rotates the camera.</li>
-              <li>Exact Gauss-Jordan unprojection + double-sided Möller–Trumbore ray-vs-triangle picking with meshless light proxies and <code className="inline-code">Ctrl+Click</code> multi-selection.</li>
-              <li>Interactive 3D Move (4-fin cones), Rotate (48-segment rings), and Scale (3D end-cubes + brass uniform center handle) gizmos with Local/Global toggle and configurable <code className="inline-code">SnapCfg</code>.</li>
-              <li>Strict <code className="inline-code">ViewportInteractionMode</code> priority state machine, <code className="inline-code">Escape</code> cancel restore, and single-entry multi-object undo/redo transactions.</li>
-              <li>Verified with 14/14 Release &amp; Debug CTest suites (including <code className="inline-code">ViewportInteractionTest</code>), Inno Setup installer upgrade QA, and 57-page PDF Handbook.</li>
-            </ul>
-          </div>
-
-          <h2 style={{ margin: '2.5rem 0 0.75rem', color: 'var(--silver-bright)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Archive size={20} style={{ color: 'var(--brass-bright)' }} /> Previous Releases Archive
+          <h2 style={{ margin: '2.5rem 0 0.7rem', color: 'var(--text-bright)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Archive size={19} style={{ color: 'var(--brass-bright)' }} /> Previous Releases
           </h2>
-          <p style={{ margin: '0 0 1.1rem', color: 'var(--silver-muted)', fontSize: '0.93rem' }}>
-            Historical release artifacts preserved intact. Only genuine available binaries are linked—unavailable
-            historical packages are labeled explicitly rather than redirected.
+          <p style={{ margin: '0 0 1rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            Archived releases linked directly to tracked repository artifacts and official GitHub Release tags.
           </p>
           <div className="grid grid-2">
             {PREVIOUS_RELEASES.map((rel) => (
               <article key={rel.version} className="card card-static">
-                <span className="pill" style={{ marginBottom: '0.65rem' }}>{rel.tag} · Archived</span>
-                <h3 style={{ margin: '0 0 0.35rem', color: 'var(--silver-bright)' }}>
-                  Horizon Engine {rel.tag}
-                </h3>
-                <p style={{ margin: '0 0 0.55rem', fontSize: '0.88rem', color: 'var(--brass-bright)' }}>
-                  {rel.title}
-                </p>
-                <p style={{ margin: '0 0 0.9rem', fontSize: '0.88rem' }}>{rel.notes}</p>
-                {(rel.installer || rel.handbook) ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                    {rel.installer ? (
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.73rem', color: 'var(--silver-muted)', wordBreak: 'break-all' }}>
-                        <div>Installer: {rel.installer.name} · {rel.installer.size}</div>
-                        <div>SHA-256: {rel.installer.sha256}</div>
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: '0.8rem', color: 'var(--silver-muted)' }}>Installer binary: Unavailable</div>
-                    )}
-                    {rel.handbook ? (
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.73rem', color: 'var(--silver-muted)', wordBreak: 'break-all' }}>
-                        <div>Handbook: {rel.handbook.name} · {rel.handbook.size}</div>
-                        <div>SHA-256: {rel.handbook.sha256}</div>
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: '0.8rem', color: 'var(--silver-muted)' }}>PDF handbook: Unavailable</div>
-                    )}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.35rem' }}>
-                      {rel.installer && (
-                        <a href={rel.installer.href} download={rel.installer.name} className="btn btn-secondary btn-sm">
-                          <Download size={14} /> Installer ({rel.tag})
-                        </a>
-                      )}
-                      {rel.handbook && (
-                        <a href={rel.handbook.href} download={rel.handbook.name} className="btn btn-ghost btn-sm">
-                          <BookOpen size={14} /> Handbook ({rel.tag})
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ fontSize: '0.84rem', color: 'var(--silver-muted)', fontStyle: 'italic' }}>
-                    {rel.archiveNote}
-                  </div>
-                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.55rem' }}>
+                  <span className="pill">{rel.tag}</span>
+                  <a href={rel.releaseUrl} target="_blank" rel="noreferrer" style={{ fontSize: '0.76rem', fontFamily: 'var(--font-mono)' }}>
+                    GitHub Release <ExternalLink size={11} style={{ display: 'inline', verticalAlign: 'middle' }} />
+                  </a>
+                </div>
+                <h3 style={{ margin: '0 0 0.25rem' }}>{rel.title}</h3>
+                <p style={{ margin: '0 0 0.85rem', fontSize: '0.86rem' }}>{rel.notes}</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                  {rel.installer && (
+                    <a href={rel.installer.href} download={rel.installer.name} className="btn btn-secondary btn-sm">
+                      <Download size={13} /> Installer
+                    </a>
+                  )}
+                  {rel.handbook && (
+                    <a href={rel.handbook.href} download={rel.handbook.name} className="btn btn-ghost btn-sm">
+                      <BookOpen size={13} /> Handbook PDF
+                    </a>
+                  )}
+                </div>
               </article>
             ))}
           </div>
 
-          <h2 style={{ margin: '2.5rem 0 0.85rem', color: 'var(--silver-bright)' }}>Frequently Asked Questions</h2>
+          <h2 style={{ margin: '2.5rem 0 0.8rem', color: 'var(--text-bright)' }}>Frequently Asked Questions</h2>
           <div className="faq-list">
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaq === idx;
@@ -210,11 +158,10 @@ export function DownloadPage() {
                   >
                     <span>{item.q}</span>
                     <ChevronDown
-                      size={18}
+                      size={17}
                       style={{
                         flexShrink: 0,
                         transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.18s ease',
                         color: 'var(--brass-bright)',
                       }}
                     />

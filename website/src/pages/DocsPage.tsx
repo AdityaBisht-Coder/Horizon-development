@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Search } from 'lucide-react';
+import { BookOpen, ExternalLink, Search } from 'lucide-react';
 import { CodeBlock } from '../components/CodeBlock';
 import { DOC_SECTIONS, DocBlock } from '../data/docs';
-import { SITE } from '../data/site';
+import { DOC_PORTAL_LINKS, SITE } from '../data/site';
 
 function renderBlock(blk: DocBlock, idx: number) {
   switch (blk.type) {
@@ -89,24 +89,23 @@ export function DocsPage() {
     });
   }, [query]);
 
-  const activeSection =
-    filtered.find((s) => s.id === activeId) ?? filtered[0] ?? null;
+  const activeSection = filtered.find((s) => s.id === activeId) ?? filtered[0] ?? null;
 
   return (
     <>
       <section className="page-hero">
         <div className="container" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '1rem' }}>
           <div>
-            <div className="eyebrow">Documentation Portal · {SITE.versionTag}</div>
-            <h1>Horizon Engine Documentation</h1>
+            <div className="eyebrow">Documentation · {SITE.versionTag}</div>
+            <h1>Technical Documentation</h1>
             <p>
-              Searchable technical guides sourced directly from the official Markdown guides and
-              verified v0.37.1 source tree.
+              Searchable quick reference synced with the repository Markdown guides, Doxygen C++
+              headers, DocFX C# XML docs, and Official Technical Handbook ({SITE.versionTag}).
             </p>
           </div>
-          <a href={SITE.handbookFile} download={SITE.handbookName} className="btn btn-secondary">
-            <BookOpen size={16} />
-            Download Full PDF Handbook
+          <a href={SITE.handbookFile} download={SITE.handbookName} className="btn btn-secondary btn-sm">
+            <BookOpen size={15} />
+            PDF Handbook ({SITE.versionTag})
           </a>
         </div>
       </section>
@@ -114,7 +113,7 @@ export function DocsPage() {
       <div className="container docs-layout">
         <aside className="docs-sidebar" aria-label="Documentation navigation">
           <div className="docs-search">
-            <Search size={15} />
+            <Search size={14} />
             <input
               type="search"
               value={query}
@@ -135,30 +134,45 @@ export function DocsPage() {
               </button>
             ))}
             {filtered.length === 0 && (
-              <p style={{ fontSize: '0.84rem', color: 'var(--silver-muted)', margin: '0.5rem 0' }}>
+              <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)', margin: '0.5rem 0' }}>
                 No matching sections for “{query}”.
               </p>
             )}
+          </div>
+
+          <div style={{ marginTop: '1.1rem', paddingTop: '0.9rem', borderTop: '1px solid var(--border)' }}>
+            <div style={{ fontSize: '0.7rem', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--brass-bright)', marginBottom: '0.5rem' }}>
+              Full Guides on GitHub
+            </div>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              {DOC_PORTAL_LINKS.filter((l) => l.external).map((l) => (
+                <li key={l.title}>
+                  <a href={l.href} target="_blank" rel="noreferrer" style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                    {l.title} <ExternalLink size={10} />
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </aside>
 
         <article className="docs-article">
           {activeSection ? (
             <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem', marginBottom: '0.6rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', marginBottom: '0.6rem' }}>
                 <span className="pill pill-brass">{SITE.versionTag}</span>
-                <span className="pill" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }}>
+                <span className="pill" style={{ fontSize: '0.7rem' }}>
                   Source: {activeSection.sourceRef}
                 </span>
               </div>
               <h2>{activeSection.title}</h2>
-              <p style={{ color: 'var(--silver-muted)', marginTop: 0, marginBottom: '1.25rem' }}>
+              <p style={{ color: 'var(--text-muted)', marginTop: 0, marginBottom: '1.15rem' }}>
                 {activeSection.summary}
               </p>
               {activeSection.blocks.map((blk, idx) => renderBlock(blk, idx))}
             </>
           ) : (
-            <p>Try clearing the search box to browse all documentation sections.</p>
+            <p>Clear the search box to browse all documentation sections.</p>
           )}
         </article>
       </div>

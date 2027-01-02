@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { FEATURE_CATEGORIES, FeatureStatus } from '../data/features';
+import { SITE } from '../data/site';
 
 const STATUS_META: Record<FeatureStatus, { label: string; cls: string }> = {
   implemented: { label: 'Implemented', cls: 'pill-ok' },
-  partial: { label: 'Partial / Scoped', cls: 'pill-partial' },
-  planned: { label: 'Planned / Not Implemented', cls: 'pill-planned' },
+  partial: { label: 'Scoped / Library', cls: 'pill-partial' },
+  planned: { label: 'Planned', cls: 'pill-planned' },
 };
 
 export function FeaturesPage() {
@@ -14,12 +15,12 @@ export function FeaturesPage() {
     <>
       <section className="page-hero">
         <div className="container">
-          <div className="eyebrow">Verified Against v0.37.1 Source</div>
-          <h1>Engine Features</h1>
+          <div className="eyebrow">Audited Against {SITE.versionTag} Source</div>
+          <h1>Technical Features</h1>
           <p>
-            Every capability listed below is audited directly against the Horizon Engine v0.37.1
-            codebase—clearly separating implemented systems, scoped partial features, and planned
-            future work.
+            Capabilities verified directly against the Horizon Engine {SITE.versionTag} repository—
+            distinguishing core runtime systems, library-only or scoped modules, and unscheduled
+            planned targets.
           </p>
         </div>
       </section>
@@ -31,10 +32,11 @@ export function FeaturesPage() {
               <button
                 key={st}
                 type="button"
+                aria-pressed={filter === st}
                 className={`filter-pill${filter === st ? ' active' : ''}`}
                 onClick={() => setFilter(st)}
               >
-                {st === 'all' ? 'All Features' : STATUS_META[st].label}
+                {st === 'all' ? 'All Systems' : STATUS_META[st].label}
               </button>
             ))}
           </div>
@@ -45,10 +47,10 @@ export function FeaturesPage() {
               if (visibleItems.length === 0) return null;
               return (
                 <section key={cat.id} aria-labelledby={`feat-${cat.id}`}>
-                  <h2 id={`feat-${cat.id}`} style={{ margin: '0 0 0.35rem', color: 'var(--silver-bright)', fontSize: '1.4rem' }}>
+                  <h2 id={`feat-${cat.id}`} style={{ margin: '0 0 0.3rem', color: 'var(--text-bright)', fontSize: '1.35rem' }}>
                     {cat.title}
                   </h2>
-                  <p style={{ margin: '0 0 1.1rem', color: 'var(--silver-muted)', fontSize: '0.95rem' }}>
+                  <p style={{ margin: '0 0 1rem', color: 'var(--text-muted)', fontSize: '0.93rem' }}>
                     {cat.description}
                   </p>
                   <div className="grid grid-2">
@@ -56,13 +58,14 @@ export function FeaturesPage() {
                       const sm = STATUS_META[it.status];
                       return (
                         <article key={it.name} className="card card-static">
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.6rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.55rem' }}>
                             <h3 style={{ margin: 0 }}>{it.name}</h3>
                             <span className={`pill ${sm.cls}`} style={{ flexShrink: 0 }}>{sm.label}</span>
                           </div>
-                          <p style={{ marginBottom: '0.65rem' }}>{it.summary}</p>
-                          <p style={{ fontSize: '0.84rem', color: 'var(--silver-muted)' }}>
-                            <strong style={{ color: 'var(--brass-bright)' }}>Practical use:</strong> {it.useCase}
+                          <p style={{ marginBottom: '0.6rem' }}>{it.summary}</p>
+                          <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>
+                            <strong style={{ color: 'var(--brass-bright)' }}>Why it matters:</strong>{' '}
+                            {it.whyItMatters}
                           </p>
                         </article>
                       );
