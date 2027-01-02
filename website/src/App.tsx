@@ -21,9 +21,9 @@ const VALID_ROUTES: PageRoute[] = [
 ];
 
 const ROUTE_TITLES: Record<PageRoute, string> = {
-  home: `${SITE.name} — Create Without Limits (${SITE.versionTag})`,
+  home: `${SITE.name} ${SITE.versionTag} — ${SITE.motto}`,
   features: `Features — ${SITE.name} ${SITE.versionTag}`,
-  download: `Download — ${SITE.name} ${SITE.versionTag}`,
+  download: `Releases & Downloads — ${SITE.name} ${SITE.versionTag}`,
   docs: `Documentation — ${SITE.name} ${SITE.versionTag}`,
   showcase: `Showcase — ${SITE.name} ${SITE.versionTag}`,
   roadmap: `Roadmap — ${SITE.name} ${SITE.versionTag}`,
@@ -62,7 +62,7 @@ export function App() {
         Skip to content
       </a>
       <Header route={route} onNavigate={navigate} />
-      <main id="main-content" key={route} className="page-shell">
+      <main id="main-content" className="page-shell">
         {route === 'home' && <HomePage onNavigate={navigate} />}
         {route === 'features' && <FeaturesPage />}
         {route === 'download' && <DownloadPage />}

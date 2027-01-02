@@ -1,6 +1,8 @@
 export const SITE = {
   name: 'Horizon Engine',
   editorName: 'Horizon Studio',
+  brand: 'Horizon Interactive',
+  motto: 'Going beyond the horizons.',
   version: '0.39.2',
   versionTag: 'v0.39.2',
   license: 'MIT',
@@ -10,21 +12,39 @@ export const SITE = {
   scriptingLang: 'C# (.NET 8+ CoreCLR, C-ABI v4)',
   sceneFormat: 'HORIZON_SCENE 2 (v1 compatible)',
   projectFormat: 'HORIZON_PROJECT 1',
+  materialFormat: 'HORIZON_MATERIAL 1 (.hmat)',
   registryFormat: 'HORIZON_ASSET_REGISTRY 2 (v1 compatible)',
+  websiteUrl: 'https://horizon-development.pages.dev/',
   repoUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development',
   releasesUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/releases',
+  releaseV0392Url: 'https://github.com/AdityaBisht-Coder/Horizon-development/releases/tag/v0.39.2',
+  issuesUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/issues',
+  contributingUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/CONTRIBUTING.md',
+  securityUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/SECURITY.md',
+  cocUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/CODE_OF_CONDUCT.md',
+  licenseUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/LICENSE',
+  noticesUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/THIRD_PARTY_NOTICES.md',
+  buildingUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/BUILDING.md',
+  changelogUrl: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/CHANGELOG.md',
+  docsBlobBase: 'https://github.com/AdityaBisht-Coder/Horizon-development/blob/main/docs',
   dotnetUrl: 'https://dotnet.microsoft.com/en-us/download/dotnet/8.0',
-  innoUrl: 'https://www.innosetup.com',
-  installerFile: './downloads/HorizonEngine-0.39.2-Setup.exe',
   installerName: 'HorizonEngine-0.39.2-Setup.exe',
+  installerUrl:
+    'https://github.com/AdityaBisht-Coder/Horizon-development/releases/download/v0.39.2/HorizonEngine-0.39.2-Setup.exe',
   installerSize: '3.38 MB (3,545,345 bytes)',
   installerSha256: 'FC2B8BE184C4707F116BA697C0686B35036CFA28F76A93DA7CBE811A386164BD',
-  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.39.2.pdf',
+  checksumsName: 'checksums-v0.39.2.txt',
+  checksumsUrl:
+    'https://github.com/AdityaBisht-Coder/Horizon-development/releases/download/v0.39.2/checksums-v0.39.2.txt',
   handbookName: 'HorizonEngine-Official-Documentation-v0.39.2.pdf',
-  handbookSize: '0.32 MB (58 pages)',
+  handbookFile: './downloads/HorizonEngine-Official-Documentation-v0.39.2.pdf',
+  handbookReleaseUrl:
+    'https://github.com/AdityaBisht-Coder/Horizon-development/releases/download/v0.39.2/HorizonEngine-Official-Documentation-v0.39.2.pdf',
+  handbookSize: '0.32 MB (337,525 bytes · 58 pages)',
   handbookSha256: 'C4FDC7DA6116E4A8DCDF82D415FD9D0429EB2E0D6E4A0B1BC721F2778E97C759',
   logo: './assets/horizon-logo.png',
-  testSummary: 'FMOD-free public MIT build + optional Jolt v5.7.0 (Release & Debug verified)',
+  testSuiteCount: '39 CTest targets',
+  testSummary: 'Public MIT build (FMOD OFF, Jolt v5.7.0 ON by default)',
 } as const;
 
 export type PageRoute =
@@ -37,13 +57,74 @@ export type PageRoute =
   | 'about';
 
 export const NAV_ITEMS: { id: PageRoute; label: string }[] = [
-  { id: 'home', label: 'Home' },
+  { id: 'home', label: 'Overview' },
   { id: 'features', label: 'Features' },
-  { id: 'download', label: 'Download' },
-  { id: 'docs', label: 'Documentation' },
+  { id: 'docs', label: 'Docs' },
   { id: 'showcase', label: 'Showcase' },
   { id: 'roadmap', label: 'Roadmap' },
   { id: 'about', label: 'About' },
+];
+
+export interface VerifiedScreenshot {
+  id: string;
+  src: string;
+  repoSource: string;
+  title: string;
+  shortLabel: string;
+  version: string;
+  caption: string;
+  alt: string;
+}
+
+/**
+ * All images are genuine Horizon Studio captures tracked inside this repository.
+ * Note: the v0.34.1 welcome-screen capture is intentionally omitted because it shows a local directory path.
+ */
+export const VERIFIED_SCREENSHOTS: VerifiedScreenshot[] = [
+  {
+    id: 'editor-scene',
+    src: './screenshots/editor_v034_populated.png',
+    repoSource: 'documentation/assets/editor_v034_populated.png',
+    title: 'Horizon Studio — Populated Scene & Asset Browser',
+    shortLabel: 'Editor Workspace',
+    version: 'v0.34.0 capture',
+    caption:
+      'Split-pane desktop editor with Hierarchy tree, OpenGL 3.3 Core Scene Viewport, Inspector, and thumbnail Asset Browser.',
+    alt: 'Horizon Studio displaying a populated 3D scene with a brass checker cube, steel grid floor, imported obelisk mesh, Hierarchy panel, and Asset Browser thumbnails.',
+  },
+  {
+    id: 'material-editor',
+    src: './screenshots/material_editor_v0350.png',
+    repoSource: 'documentation/assets/material_editor_v0350.png',
+    title: 'PBR Material Editor (.hmat) & Live FBO Preview',
+    shortLabel: 'Material Editor',
+    version: 'v0.36.0 capture',
+    caption:
+      'Dedicated Materials tab with isolated offscreen OpenGL FBO preview (Sphere/Cube/Plane), metallic/roughness/AO sliders, and texture slot bindings.',
+    alt: 'Horizon Studio Materials tab editing AntiqueBrass.hmat with a live spherical PBR preview, surface sliders, and albedo/normal texture slots.',
+  },
+  {
+    id: 'gpu-profiler',
+    src: './screenshots/profiler_v0370.png',
+    repoSource: 'documentation/assets/profiler_v0370.png',
+    title: 'Async GPU Profiler & Hardware Telemetry',
+    shortLabel: 'GPU Profiler',
+    version: 'v0.37.0 capture',
+    caption:
+      'Real-time FPS, CPU frame time, async GL_TIME_ELAPSED GPU pass breakdown (Shadow/Main), draw calls, and Win32 working-set tracking on Intel Arc 130T.',
+    alt: 'Horizon Studio Profiler tab over the Sky Collector scene showing 120 FPS, CPU 8.63 ms, GPU 0.44 ms across shadow and main passes, and 2x2 live graphs.',
+  },
+  {
+    id: 'glb-textures',
+    src: './screenshots/glb_textured_v0342.png',
+    repoSource: 'documentation/assets/glb_textured_v0342.png',
+    title: 'Embedded GLB Texture Pipeline (cgltf)',
+    shortLabel: 'GLB Importer',
+    version: 'v0.34.2 capture',
+    caption:
+      'Importing multi-node glTF/GLB assets with decoded embedded textures, hierarchy preservation, and per-frame draw/triangle reporting.',
+    alt: 'Horizon Studio showing an imported textured GLB locomotive model inside the 3D viewport with child nodes listed in the Hierarchy and profiler stats below.',
+  },
 ];
 
 export interface ArchiveRelease {
@@ -51,6 +132,7 @@ export interface ArchiveRelease {
   tag: string;
   title: string;
   notes: string;
+  releaseUrl: string;
   installer?: {
     name: string;
     href: string;
@@ -71,7 +153,9 @@ export const PREVIOUS_RELEASES: ArchiveRelease[] = [
     version: '0.37.1',
     tag: 'v0.37.1',
     title: 'Critical Reliability Hotfix',
-    notes: 'Transactional project open rollback, safe AssetRegistry persistence replacement, and startup-scene failure handling.',
+    notes:
+      'Transactional project opening with safe rollback, AssetManager::swap(), safe AssetRegistry replacement, and startup-scene failure handling.',
+    releaseUrl: `${SITE.releasesUrl}/tag/v0.37.1`,
     installer: {
       name: 'HorizonEngine-0.37.1-Setup.exe',
       href: './downloads/HorizonEngine-0.37.1-Setup.exe',
@@ -90,7 +174,8 @@ export const PREVIOUS_RELEASES: ArchiveRelease[] = [
     tag: 'v0.37.0',
     title: 'Stability, Reliability & Release Quality',
     notes:
-      'Atomic .hproj and editor_layout.ini writes, project name/path validation, clean state reset on project switch, synced MaterialUndoPatch undo/redo, duplicate GUID/path rejection in AssetRegistry, Profiler Min 0.00 ms fix, automated --run-benchmarks 5-scenario exports, and StabilityV37Test (18/18 suites).',
+      'Atomic .hproj and editor_layout.ini writes, strict name/path validation, clean state reset on project switch, synced MaterialUndoPatch undo/redo, duplicate GUID/path rejection, and --run-benchmarks CSV/JSON exports.',
+    releaseUrl: `${SITE.releasesUrl}/tag/v0.37.0`,
     installer: {
       name: 'HorizonEngine-0.37.0-Setup.exe',
       href: './downloads/HorizonEngine-0.37.0-Setup.exe',
@@ -109,13 +194,8 @@ export const PREVIOUS_RELEASES: ArchiveRelease[] = [
     tag: 'v0.36.0',
     title: 'Advanced Profiler & Performance Monitoring',
     notes:
-      'Async OpenGL 3.3 Core GL_TIME_ELAPSED query ring (GpuTimerRing), 2×2 real-time Profiler graphs (FPS, CPU ms, GPU ms, Win32 Working Set MB), GL state/texture binding cache, 5 reproducible Benchmark scenarios with CSV/JSON export, 5 persisted performance presets (Very Low–Custom with render scale), and ProfilerAdvancedTest (17/17 suites).',
-    installer: {
-      name: 'HorizonEngine-0.36.0-Setup.exe',
-      href: './downloads/HorizonEngine-0.36.0-Setup.exe',
-      size: '2.64 MB (2,763,689 bytes)',
-      sha256: '9FD5A7AECC7603D401EED01547CB18173CA1E73E34CECA4E773C909F0F131831',
-    },
+      'Async OpenGL 3.3 Core GL_TIME_ELAPSED query ring (GpuTimerRing), 2×2 live Profiler graphs, GL state/texture binding cache, 5 benchmark scenarios, and 5 persisted performance presets.',
+    releaseUrl: `${SITE.releasesUrl}/tag/v0.36.0`,
     handbook: {
       name: 'HorizonEngine-Official-Documentation-v0.36.0.pdf',
       href: './downloads/HorizonEngine-Official-Documentation-v0.36.0.pdf',
@@ -124,37 +204,12 @@ export const PREVIOUS_RELEASES: ArchiveRelease[] = [
     },
   },
   {
-    version: '0.35.0',
-    tag: 'v0.35.0',
-    title: 'Professional Material Editor',
-    notes:
-      'Reusable .hmat material asset format (HORIZON_MATERIAL 1), dedicated Materials tab with live isolated OpenGL 3.3 Core FBO preview (Sphere/Cube/Plane), live texture thumbnails with missing-file warnings, shared live propagation, GLB sub-mesh isolation, MAT_REF scene serialization with inline fallback, undo/redo transactions, and MaterialAssetTest (16/16 suites).',
-  },
-  {
-    version: '0.34.2',
-    tag: 'v0.34.2',
-    title: 'Embedded GLB Texture Pipeline Fix',
-    notes:
-      'Embedded GLB bufferView and base64 data: URI texture decoding (PNG/JPEG/BMP/TGA/PPM), MIME & magic-byte sniffing, split metallicRoughnessTexture channels, #node:<idx> sub-mesh caching, portable assets/imported/ extraction, and one-shot missing-texture warnings.',
-    installer: {
-      name: 'HorizonEngine-0.34.2-Setup.exe',
-      href: './downloads/HorizonEngine-0.34.2-Setup.exe',
-      size: '2.60 MB (2,727,386 bytes)',
-      sha256: 'C3EF03AC9D6EDED9A9E83BBD4DBC8057C220EE4004E93FCE63B38DC11984F471',
-    },
-  },
-  {
     version: '0.34.0',
     tag: 'v0.34.0',
     title: 'Complete Asset Pipeline',
     notes:
-      'PNG/JPEG via stb_image.h, glTF 2.0 & GLB via cgltf.h, 3-pane Asset Browser with OpenGL thumbnails and interactive 3D wireframe preview, Asset Registry v2, viewport drag-and-drop, and AssetPipelineTest (15/15 suites).',
-    installer: {
-      name: 'HorizonEngine-0.34.0-Setup.exe',
-      href: './downloads/HorizonEngine-0.34.0-Setup.exe',
-      size: '2.58 MB (2,703,607 bytes)',
-      sha256: '5543FD1F3909EEEE78FF44A221652792734D5B8F0BF19C2C9D30F795C4BF3E6E',
-    },
+      'PNG/JPEG via stb_image, glTF 2.0 & GLB via cgltf, 3-pane Asset Browser with OpenGL thumbnails and 3D wireframe preview, Asset Registry v2, and viewport drag-and-drop.',
+    releaseUrl: `${SITE.releasesUrl}/tag/v0.34.0`,
     handbook: {
       name: 'HorizonEngine-Official-Documentation-v0.34.0.pdf',
       href: './downloads/HorizonEngine-Official-Documentation-v0.34.0.pdf',
@@ -163,30 +218,12 @@ export const PREVIOUS_RELEASES: ArchiveRelease[] = [
     },
   },
   {
-    version: '0.33.0',
-    tag: 'v0.33.0',
-    title: 'Editor Refinement',
-    notes:
-      'Resizable 5 px splitters with versioned editor_layout.ini (HORIZON_LAYOUT 1), recursive tree Hierarchy with drag-and-drop parenting & cycle prevention, inline F2 rename, Shift+Click range select, multi-object mixed-value Inspector, guarded Q/W/E/R/F2/Ctrl+F/Ctrl+1/2/3 shortcuts, and EditorRefinementTest (15/15 suites).',
-    installer: {
-      name: 'HorizonEngine-0.33.0-Setup.exe',
-      href: './downloads/HorizonEngine-0.33.0-Setup.exe',
-      size: '2.50 MB (2,625,198 bytes)',
-      sha256: '13E6B2DCBE33CE7B5FDA11959E1BEFB1FA9DA55A6657E22BDB3308A2134D2772',
-    },
-    handbook: {
-      name: 'HorizonEngine-Official-Documentation-v0.33.0.pdf',
-      href: './downloads/HorizonEngine-Official-Documentation-v0.33.0.pdf',
-      size: '0.32 MB (57 pages)',
-      sha256: 'C7EC1EA066EF99475E71B935B305856FB72CD6C39A3B1B283D7612C2D1AF055D',
-    },
-  },
-  {
     version: '0.32.0',
     tag: 'v0.32.0',
-    title: 'Complete Viewport Interaction System',
+    title: 'Viewport Interaction System',
     notes:
-      'Pivot-based viewport camera (RMB orbit, MMB pan, wheel zoom, F focus, Home reset), exact Möller–Trumbore ray-based object picking with Ctrl+Click multi-select, interactive Move/Rotate (48-segment rings)/Scale gizmos, Local/Global toggle, SnapCfg, Escape cancel, and ViewportInteractionTest (14/14 suites).',
+      'Pivot-based viewport camera (RMB orbit, MMB pan, wheel zoom, F focus, Home reset), Möller–Trumbore ray picking, Move/Rotate/Scale gizmos, Local/Global toggle, and SnapCfg.',
+    releaseUrl: `${SITE.releasesUrl}/tag/v0.32.0`,
     installer: {
       name: 'HorizonEngine-0.32.0-Setup.exe',
       href: './downloads/HorizonEngine-0.32.0-Setup.exe',
@@ -203,9 +240,10 @@ export const PREVIOUS_RELEASES: ArchiveRelease[] = [
   {
     version: '0.31.0',
     tag: 'v0.31.0',
-    title: 'Stabilisation, Reliability & Engineering Improvement Release',
+    title: 'Stabilisation & Engineering Improvements',
     notes:
-      'Pre-edit EditorHistory transactions, Unsaved Changes modal, PathResolver & AssetRegistry (.hreg GUIDs), validate-before-unload C# hot-reload, spatial-hash physics broadphase, decoder hardening, atomic staged exports, Windows installer, and 56-page handbook.',
+      'Pre-edit EditorHistory transactions, Unsaved Changes modal, PathResolver & AssetRegistry (.hreg GUIDs), validate-before-unload C# hot-reload, spatial-hash physics broadphase, and atomic staged exports.',
+    releaseUrl: `${SITE.releasesUrl}/tag/v0.31.0`,
     installer: {
       name: 'HorizonEngine-0.31.0-Setup.exe',
       href: './downloads/HorizonEngine-0.31.0-Setup.exe',
@@ -219,41 +257,32 @@ export const PREVIOUS_RELEASES: ArchiveRelease[] = [
       sha256: '670F0092B340DC85392849407E23C28CCCAB20412541BE55E13D386F71B6B638',
     },
   },
-  {
-    version: '0.30.0',
-    tag: 'v0.30.0',
-    title: 'Game Development Platform & Modernization',
-    notes:
-      'Introduced ProjectManager (.hproj templates), BuildPipeline standalone export, CLI flags (--game, --scene, --version), SkyCollectorCS reference game, and standardized build/dist layout.',
-    archiveNote:
-      'No standalone Windows Setup installer or PDF handbook was published for v0.30.0 (preserved locally as a portable snapshot under dist/HorizonEngine-v0.30.0/).',
-  },
 ];
 
 export const FAQ_ITEMS = [
   {
     q: 'Is Horizon Engine completely free and open source?',
-    a: 'Yes. Horizon Engine is released under the permissive MIT License. There are no paid tiers, seat fees, subscriptions, or royalties for personal or commercial projects.',
+    a: 'Yes. Horizon Engine and Horizon Studio are released under the permissive MIT License with no subscriptions, royalties, or paywalled core features. Horizon Drive is a separate proprietary game built on Horizon Engine and is not included in the public repository or installers.',
   },
   {
     q: 'Do I need the full .NET SDK to run Horizon Studio or play exported games?',
-    a: 'No. Running Horizon Studio and playing exported games only requires the .NET 8.0 (x64) Runtime (or newer major version such as .NET 9 or .NET 10) with hostfxr.dll. A C# compiler (Visual Studio Build Tools Roslyn csc.exe or the .NET SDK) is only required if you compile new C# scripts.',
+    a: 'No. Running Horizon Studio and playing exported games only requires the .NET 8.0 (x64) Runtime (or newer major version such as .NET 9 or .NET 10) providing hostfxr.dll. A C# compiler (Visual Studio Roslyn csc.exe or the .NET SDK) is only required when compiling C# scripts.',
   },
   {
-    q: 'Will Horizon Engine run on low-end laptops and integrated Intel GPUs?',
-    a: 'Yes. OpenGL 3.3 Core is chosen specifically for broad compatibility with older and integrated graphics hardware. The Low quality preset disables shadows, PBR shading, skybox, and Soft Glow for maximum responsiveness.',
+    q: 'Which physics backends are available in v0.39.2?',
+    a: 'Horizon Engine ships two backends. The built-in spatial-hash AABB/Sphere/Capsule PhysicsWorld is the runtime default. Jolt Physics v5.7.0 (MIT) is compiled ON by default (HORIZON_ENABLE_JOLT=ON) and can be selected at launch with --physics jolt or inside the Editor for static MeshShape collision, raycasts, and wheeled vehicle dynamics.',
   },
   {
-    q: 'Which asset formats are currently supported?',
-    a: 'Verified supported formats in v0.37.1 are .obj, .gltf, and .glb 3D models; .png, .jpg/.jpeg, .bmp, .tga, and .ppm textures; .hmat PBR material assets; and uncompressed PCM .wav audio. FBX, skeletal glTF animations, MP3, and OGG decoders are not yet implemented.',
+    q: 'Which audio, 3D model, and texture formats are supported in v0.39.2?',
+    a: 'Verified formats include .obj, .gltf, and .glb 3D models (including embedded textures and KHR_materials_pbrSpecularGlossiness conversion); .png, .jpg/.jpeg, .bmp, .tga, .ppm, and Radiance .hdr environment textures; .hmat PBR material assets; PCM .wav audio; and Windows Media Foundation decoding for .mp3, .m4a, .aac, .wma, and .flac on Win32. .fbx, .exr, and .ogg decoders are not implemented.',
   },
   {
-    q: 'Are v0.31–v0.37.0 projects compatible with v0.37.1?',
-    a: 'Yes. HORIZON_PROJECT 1, HORIZON_SCENE 1/2, and HORIZON_ASSET_REGISTRY 1/2 files remain compatible. Opening an older project automatically scans assets/, updates asset_registry.hreg, and migrates in-project absolute paths to portable relative paths.',
+    q: 'Is FMOD Studio required or bundled?',
+    a: 'No. The built-in 32-voice stereo 44.1 kHz WaveOut software mixer with 3D spatial attenuation/panning is the default. An optional FmodAudioBackend adapter exists behind -DHORIZON_ENABLE_FMOD=ON (OFF by default), and no proprietary FMOD SDK binaries are bundled or downloaded.',
   },
   {
-    q: 'Does the installer delete my projects when upgrading or uninstalling?',
-    a: 'No. Keep your projects outside C:\\Program Files\\Horizon Engine (for example, Documents\\Horizon Projects). Upgrades, repairs, and uninstalls never delete user-created projects.',
+    q: 'Does upgrading or uninstalling remove my projects?',
+    a: 'No. Keep your projects outside Program Files (for example, Documents\\Horizon Projects). Upgrades and uninstalls never delete user-created project directories.',
   },
 ];
 
@@ -263,7 +292,7 @@ export const SHOWCASE_EXAMPLES = [
     name: 'SkyCollectorCS',
     badge: 'Official C# Example Game',
     summary:
-      'A complete playable 3D collectible reference project demonstrating .hproj configuration, PBR-lit arena geometry, trigger physics, built-in audio cues, and hot-reloadable C# scripts executed inside the real .NET 8+ CoreCLR host.',
+      'Playable 3D collectible project demonstrating .hproj configuration, PBR-lit arena geometry, trigger physics, built-in audio cues, and hot-reloadable C# scripts hosted inside .NET 8+ CoreCLR.',
     path: 'examples/SkyCollectorCS/',
     repoPath: `${SITE.repoUrl}/tree/main/examples/SkyCollectorCS`,
     files: [
@@ -275,20 +304,74 @@ export const SHOWCASE_EXAMPLES = [
       'HazardPatrol.cs',
     ],
     tech: ['C# CoreCLR', 'Horizon.Core.dll', 'HORIZON_SCENE 2', 'Trigger Physics', 'AudioEngine'],
-    controls: 'WASD / Arrows move · Space jump · Collect all coins · Avoid patrolling hazards',
-    accent: '#C59B4E',
+    controls: 'WASD / Arrows move · Space jump · Collect coins · Avoid patrolling hazards',
+    screenshot: './screenshots/profiler_v0370.png',
+    screenshotAlt: 'Horizon Studio displaying the Sky Collector arena scene with live GPU Profiler telemetry.',
   },
   {
     id: 'first-playable',
-    name: 'FirstPlayable — Horizon Sky Collector',
-    badge: 'Official Native Demo Scene',
+    name: 'FirstPlayable — Sky Collector (Native)',
+    badge: 'Official Native C++20 Scene',
     summary:
-      'The original native C++20 demo arena introduced in v0.20.0. Built entirely with Horizon’s native World, AssetManager, Mesh, Material, Light, PhysicsWorld, AudioEngine, Camera, and Editor systems—playable directly via F5 inside Horizon Studio.',
+      'The native C++20 reference arena built directly on World, AssetManager, Mesh, Material, Light, PhysicsWorld, AudioEngine, Camera, and Editor systems—playable immediately via F5 inside Horizon Studio.',
     path: 'examples/FirstPlayable/',
     repoPath: `${SITE.repoUrl}/tree/main/examples/FirstPlayable`,
     files: ['sky_collector.hscene', 'README.md'],
-    tech: ['C++20 Native', 'OpenGL 3.3', 'PlayableGame', '8 Coins', '2 Hazards'],
+    tech: ['C++20 Native', 'OpenGL 3.3 Core', 'PlayableGame', '8 Coins', '2 Hazards'],
     controls: 'WASD / Arrows move · Space jump · P pause · R restart · F5 / ESC return to editor',
-    accent: '#9A978F',
+  },
+];
+
+export interface DocPortalLink {
+  title: string;
+  description: string;
+  href: string;
+  kind: 'GitHub Guide' | 'PDF Handbook' | 'API Docs' | 'In-App Portal';
+  external: boolean;
+  internalRoute?: PageRoute;
+}
+
+export const DOC_PORTAL_LINKS: DocPortalLink[] = [
+  {
+    title: 'Official Technical Handbook (PDF)',
+    description: '58-page v0.39.2 handbook covering setup, editor workflows, rendering, physics, audio, and scripting.',
+    href: SITE.handbookFile,
+    kind: 'PDF Handbook',
+    external: false,
+  },
+  {
+    title: 'Getting Started & Installation',
+    description: 'System requirements, Windows setup, building from source, and creating your first project.',
+    href: `${SITE.docsBlobBase}/getting-started/installation.md`,
+    kind: 'GitHub Guide',
+    external: true,
+  },
+  {
+    title: 'Tutorials',
+    description: 'Step-by-step guides for C# collectible gameplay, GLB & PBR materials, and audio/profiling.',
+    href: `${SITE.docsBlobBase}/tutorials/01-collectible-game-cs.md`,
+    kind: 'GitHub Guide',
+    external: true,
+  },
+  {
+    title: 'Engine Architecture',
+    description: 'Subsystem ownership, rendering pipeline, Jolt Physics, Audio/FMOD, ABI v4, and WorldGen docs.',
+    href: `${SITE.docsBlobBase}/architecture/overview.md`,
+    kind: 'GitHub Guide',
+    external: true,
+  },
+  {
+    title: 'C++ & C# API Reference Portal',
+    description: 'Doxygen C++20 header documentation and DocFX managed Horizon.Core XML API portal.',
+    href: `${SITE.docsBlobBase}/api/index.md`,
+    kind: 'API Docs',
+    external: true,
+  },
+  {
+    title: 'Developer Guide & CLI Reference',
+    description: 'C++ extension rules, C# scripting workflow, CLI flags, CTest suites, and release packaging.',
+    href: `${SITE.docsBlobBase}/developer-guide/cli-reference.md`,
+    kind: 'GitHub Guide',
+    external: true,
   },
 ];
