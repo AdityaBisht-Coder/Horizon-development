@@ -77,6 +77,7 @@ PART = {
                      ["<code>--project</code>", "<code>&lt;path.hproj&gt;</code>", "Opens a project directly inside <b>Horizon Studio Editor</b> (transactional load; reports error without demo fallback if startup scene fails)."],
                      ["<code>--scene</code>", "<code>&lt;path.hscene&gt;</code>", "Opens a specific scene directly in Horizon Studio (reports error popup if load fails)."],
                      ["<code>--run-benchmarks</code>", "<code>&lt;outDir&gt;</code>", "Runs all 5 reproducible GPU benchmark scenarios (<code>Empty</code>, <code>Locomotive55Mesh</code>, <code>LargeObjectCount</code>, <code>TextureHeavy</code>, <code>MaterialHeavy</code>), restores original world, and exports CSV/JSON."],
+                     ["<code>--physics</code>", "<code>horizon|jolt</code>", "Selects the runtime physics backend (<code>horizon</code> default built-in AABB backend, or <code>jolt</code> Jolt Physics v5.7.0 backend; exits with code <code>1</code> on unknown value)."],
                      ["<code>--version</code>", "—", "Prints <code>Horizon Engine 0.39.2</code> and exits immediately with code <code>0</code>."],
                  ],
                  [0.18, 0.24, 0.58]),
@@ -86,9 +87,10 @@ PART = {
                  "Horizon.exe --project \"examples\\SkyCollectorCS\\SkyCollectorCS.hproj\"\n"
                  "Horizon.exe --game \"examples\\SkyCollectorCS\\SkyCollectorCS.hproj\"\n"
                  "Horizon.exe --scene \"examples\\FirstPlayable\\sky_collector.hscene\"\n"
+                 "Horizon.exe --physics jolt\n"
                  "Horizon.exe --run-benchmarks \"out\\benchmarks\\v0.39.2\"",
                  "Verified Horizon.exe command-line examples"),
-                ("callout", "NOTE", "<code>Horizon.exe</code> accepts <code>--project</code> for Editor Mode, <code>--game</code> for Standalone Play Mode, <code>--scene</code> for direct scene load, and <code>--run-benchmarks &lt;outDir&gt;</code> for automated hardware benchmarking. It does <b>not</b> accept a bare positional <code>.hproj</code> filename."),
+                ("callout", "NOTE", "<code>Horizon.exe</code> accepts <code>--project</code> for Editor Mode, <code>--game</code> for Standalone Play Mode, <code>--scene</code> for direct scene load, <code>--physics horizon|jolt</code> for backend selection, <code>--run-benchmarks &lt;outDir&gt;</code> for automated hardware benchmarking, and <code>--version</code>. It does <b>not</b> accept a bare positional <code>.hproj</code> filename."),
             ],
         },
         {
@@ -144,8 +146,8 @@ PART = {
                      ["Editor UI", "Dear ImGui <code>v1.91.9b</code> master branch (no floating <code>docking</code> branch); uses resizable split panes saved in <code>editor_layout.ini</code>."],
                      ["In-Game UI", "No built-in visual 2D Canvas/HUD widget editor for player score overlays."],
                      ["C# Scripting", "No built-in breakpoint debugger (use <code>/debug:portable</code> PDBs externally). CoreCLR ABI v4 exposes transforms, input, physics, and vehicle telemetry APIs."],
-                     ["Asset Formats", "No <code>.fbx</code>, skeletal glTF animations/rigs, <code>.mp3</code>, or <code>.ogg</code> decoders. Supported: <code>.obj</code>, <code>.gltf</code>, <code>.glb</code>, <code>.png</code>, <code>.jpg</code>/<code>.jpeg</code>, <code>.bmp</code>, <code>.tga</code>, <code>.ppm</code>, <code>.hmat</code>, PCM <code>.wav</code>."],
-                     ["Audio", "Public releases ship with the built-in software mixer (<code>winmm</code>). An optional compile-time FMOD Studio adapter (<code>HORIZON_ENABLE_FMOD=OFF</code>) is provided without bundled proprietary SDK files."],
+                     ["Asset Formats", "No <code>.fbx</code> or <code>.ogg</code> decoders. Supported: <code>.obj</code>, <code>.gltf</code>, <code>.glb</code>, <code>.png</code>, <code>.jpg</code>/<code>.jpeg</code>, <code>.bmp</code>, <code>.tga</code>, <code>.ppm</code>, <code>.hmat</code>, PCM <code>.wav</code>, and Win32 Media Foundation audio (<code>.mp3</code>, <code>.m4a</code>, <code>.aac</code>, <code>.wma</code>, <code>.flac</code>). <code>AnimationSystem</code> implements glTF keyframe/CPU-skinning evaluation in C++, but is not yet wired into Editor UI or main <code>Renderer</code> draw calls."],
+                     ["Audio", "Public releases ship with the built-in 32-voice stereo 44.1 kHz WaveOut mixer (<code>winmm</code>) + Windows Media Foundation decoder. An optional compile-time FMOD Studio adapter (<code>HORIZON_ENABLE_FMOD=OFF</code>) is provided without bundled proprietary SDK files."],
                      ["Packaging", "Unsigned local installer (no Authenticode certificate yet). Proprietary commercial games such as Horizon Drive are distributed separately and excluded from the public engine installer."],
                      ["Verification", "CTest suites verified in Release &amp; Debug (MSVC <code>/W4</code>); real GPU profiling verified on Intel Arc 130T (v0.34.1–v0.39.2)."],
                  ],
